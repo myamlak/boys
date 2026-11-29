@@ -20,7 +20,7 @@ cmake_minimum_required(VERSION 3.25)
 # gtest/benchmark tree is a warning — not a FATAL — when the feature
 # that needs it is OFF. See README.md, "Consuming as a submodule".
 
-project(boys VERSION 5.3.5 LANGUAGES CXX)
+project(boys VERSION 5.3.6 LANGUAGES CXX)
 
 if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(BOYS_TOP_LEVEL ON)
@@ -216,7 +216,9 @@ set(boysLibrarySources
     src/boys.cpp
     src/boys_defaults.cpp)
 if (BOYS_ISA_DISPATCH)
-    list(APPEND boysLibrarySources src/boys_dispatch.cpp)
+    # The dispatcher, and the guard's refusals: a carried tier names the refusals and the library
+    # defines them once, at the baseline tier, so no tier object carries the C runtime's printing.
+    list(APPEND boysLibrarySources src/boys_dispatch.cpp src/boys_tier_guard.cpp)
 else()
     list(APPEND boysLibrarySources
         src/boys_orders_simd.cpp
@@ -694,6 +696,27 @@ endif()
 # tier states it: -mfma is a licence to fuse a bare product-plus-add, and that licence is not this
 # flag set's to spend. The baseline unit inherits the program-wide pin from CMAKE_CXX_FLAGS and
 # from boys-tier.
+# The AVX2 + FMA tier's flag set on one target of a dispatch build: the vector flags, then the
+# contraction pin restated after them.
+function(boys_avx2_tier_flags target)
+    if (MSVC)
+        target_compile_options(${target} PRIVATE
+            $<$<COMPILE_LANGUAGE:CXX>:/arch:AVX2>)
+    else()
+        target_compile_options(${target} PRIVATE
+            $<$<COMPILE_LANGUAGE:CXX>:-mavx2;-mfma;-mf16c>)
+        if (DEFINED BOYS_SCALAR_CONTRACTS)
+            if (BOYS_SCALAR_CONTRACTS)
+                target_compile_options(${target} PRIVATE
+                    $<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=fast>)
+            else()
+                target_compile_options(${target} PRIVATE
+                    $<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>)
+            endif()
+        endif()
+    endif()
+endfunction()
+
 if (BOYS_ISA_DISPATCH)
     target_compile_definitions(boys PUBLIC BOYS_ISA_DISPATCH=1)
 
@@ -722,34 +745,37 @@ if (BOYS_ISA_DISPATCH)
         BOYS_SIMD_X86=1)
     target_compile_features(boys-tier-avx2 PRIVATE cxx_std_23)
     boys_strict_warnings(boys-tier-avx2)
-    if (MSVC)
-        target_compile_options(boys-tier-avx2 PRIVATE
-            $<$<COMPILE_LANGUAGE:CXX>:/arch:AVX2>)
-    else()
-        target_compile_options(boys-tier-avx2 PRIVATE
-            $<$<COMPILE_LANGUAGE:CXX>:-mavx2;-mfma;-mf16c>)
-        if (DEFINED BOYS_SCALAR_CONTRACTS)
-            if (BOYS_SCALAR_CONTRACTS)
-                target_compile_options(boys-tier-avx2 PRIVATE
-                    $<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=fast>)
-            else()
-                target_compile_options(boys-tier-avx2 PRIVATE
-                    $<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>)
-            endif()
-        endif()
-    endif()
-    # The option probe measures the vector option space, so it is compiled once, inside the AVX2
-    # unit (the design's source classification); it names the public entries, which in a dispatch
-    # build are the dispatcher's, and the AVX2 body this unit carries where it names a policy.
-    if (BOYS_BUILD_PROBE)
-        target_sources(boys-tier-avx2 PRIVATE src/boys_probe.cpp)
-    endif()
+    boys_avx2_tier_flags(boys-tier-avx2)
 
     target_sources(boys PRIVATE
         $<TARGET_OBJECTS:boys-tier-baseline>
         $<TARGET_OBJECTS:boys-tier-avx2>)
 
     unset(_boys_tier_support)
+
+    # The option probe measures the vector option space, so it is compiled at the AVX2 tier; it
+    # is a measurement program's library and not a tier: it holds strings, streams, vectors and
+    # the C runtime's printing, none of which a carried tier may define. In a dispatch build it
+    # is therefore its own library, boys::boys-probe, linked by the programs that call the probe
+    # (the suite, the boys-option-probe driver, example 07), and boys::boys carries the two
+    # tiers and nothing else at the vector flags. It registers with the guard as a carried AVX2
+    # unit, which is what its instantiations are.
+    if (BOYS_BUILD_PROBE)
+        add_library(boys-probe STATIC src/boys_probe.cpp)
+        add_library(boys::boys-probe ALIAS boys-probe)
+        set_property(TARGET boys-probe PROPERTY EXPORT_NAME boys-probe)
+        target_link_libraries(boys-probe PUBLIC boys)
+        target_include_directories(boys-probe PRIVATE src)
+        target_compile_definitions(boys-probe PRIVATE
+            BOYS_ISA_TIER_UNIT=1
+            BOYS_SIMD_X86=1)
+        target_compile_features(boys-probe PRIVATE cxx_std_23)
+        boys_strict_warnings(boys-probe)
+        boys_avx2_tier_flags(boys-probe)
+        if (MSVC)
+            target_compile_options(boys-probe PRIVATE /bigobj)
+        endif()
+    endif()
 
     # The test-only forcing hook (the Q-360 gate): the same input set through every carried tier.
     # A package build has BOYS_BUILD_TESTS=OFF, so a consumer's surface does not carry it; a test
@@ -895,6 +921,9 @@ if (BOYS_BUILD_TESTS)
         # is part of the suite in every build.
         tests/boys_dispatch_test.cpp)
     target_link_libraries(boys-tests PRIVATE boys gtest gtest_main)
+    if (TARGET boys-probe)
+        target_link_libraries(boys-tests PRIVATE boys-probe)
+    endif()
     target_include_directories(boys-tests PRIVATE src)
     target_compile_features(boys-tests PRIVATE cxx_std_23)
     # The directory the suite's reference grids are read from, the accuracy gate's
@@ -1853,6 +1882,9 @@ int main() {
     # probe's compilability; the numbers come from a local run.
     add_executable(boys-option-probe benchmarks/boys_option_probe.cpp)
     target_link_libraries(boys-option-probe PRIVATE boys)
+    if (TARGET boys-probe)
+        target_link_libraries(boys-option-probe PRIVATE boys-probe)
+    endif()
     target_compile_features(boys-option-probe PRIVATE cxx_std_20)
     # The content the report was taken from, read at configure time: a report read months later
     # is otherwise attributable to nothing, and nothing can hold one to the tree it describes.
@@ -1894,6 +1926,15 @@ int main() {
     endif()
     target_compile_definitions(boys-tests PRIVATE
         BOYS_DEFAULTS_SEAM_FILE="${BOYS_DEFAULTS_SEAM_FILE}")
+
+    # The cross-release record: one JSON line per runnable tier with the entry digest of every
+    # default entry. A patch release is built beside the release it follows and the two records
+    # are compared with tools/compare_entry_digests.py; docs/records/ keeps each comparison. It is
+    # a program and not a ctest case, because its subject is two trees and ctest sees one.
+    add_executable(boys-entry-digest-report tests/boys_entry_digest_report.cpp)
+    target_link_libraries(boys-entry-digest-report PRIVATE boys)
+    target_compile_features(boys-entry-digest-report PRIVATE cxx_std_23)
+    boys_strict_warnings(boys-entry-digest-report)
 
     add_executable(boys-defaults tests/boys_defaults.cpp)
     target_link_libraries(boys-defaults PRIVATE boys)
@@ -2390,6 +2431,12 @@ if (BUILD_EXAMPLES)
     foreach (example IN LISTS boysExamples)
         add_executable(boys-example-${example} examples/${example}.cpp)
         target_link_libraries(boys-example-${example} PRIVATE boys::boys)
+        # The one example that calls the option probe links the probe's own target where the
+        # build has one (a dispatch build: the probe is compiled at the vector tier and is not
+        # part of boys::boys there).
+        if (example STREQUAL "07_option_probe" AND TARGET boys-probe)
+            target_link_libraries(boys-example-${example} PRIVATE boys::boys-probe)
+        endif()
         boys_strict_warnings(boys-example-${example})
     endforeach()
 elseif (NOT BOYS_TOP_LEVEL)
@@ -2473,7 +2520,11 @@ if (BOYS_TOP_LEVEL)
 
     set(boysInstallCMakeDir "${CMAKE_INSTALL_LIBDIR}/cmake/boys")
 
-    install(TARGETS boys boys-tier
+    set(_boys_installed_targets boys boys-tier)
+    if (TARGET boys-probe)
+        list(APPEND _boys_installed_targets boys-probe)
+    endif()
+    install(TARGETS ${_boys_installed_targets}
         EXPORT boysTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
         LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"

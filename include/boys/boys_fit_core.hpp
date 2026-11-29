@@ -83,18 +83,18 @@ struct GranularityTag {};
 // Piece containing x for this order; the pieces partition [0, kX0).
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): (order, x) reads naturally.
 inline const detail::OrderPiece& FindPiece(int order, double x) noexcept {
-    const int first = detail::kPieceStart[order];
-    const int last = detail::kPieceStart[order + 1];
+    const int first = kDataOf<detail::kPieceStart>[order];
+    const int last = kDataOf<detail::kPieceStart>[order + 1];
 
     for (int i = first; i < last - 1; ++i)
     {
-        if (x < detail::kPieces[i].b)
+        if (x < kDataOf<detail::kPieces>[i].b)
         {
-            return detail::kPieces[i];
+            return kDataOf<detail::kPieces>[i];
         }
     }
 
-    return detail::kPieces[last - 1];
+    return kDataOf<detail::kPieces>[last - 1];
 }
 
 // The shipped partition is the per-order piecewise table the lane reads; the narrow one is derived
@@ -103,11 +103,11 @@ inline const detail::OrderPiece& FindPiece(int order, double x) noexcept {
 // name.
 struct ShippedRegionAPartition {
     static std::size_t PieceIndex(int order, double x) noexcept {
-        return static_cast<std::size_t>(&FindPiece(order, x) - detail::kPieces.data());
+        return static_cast<std::size_t>(&FindPiece(order, x) - kDataOf<detail::kPieces>);
     }
 
     static const detail::OrderPiece& PieceAt(std::size_t index) noexcept {
-        return detail::kPieces[index];
+        return kDataOf<detail::kPieces>[index];
     }
 };
 
@@ -115,28 +115,28 @@ struct ShippedRegionAPartition {
 // FindPiece, over the second partition's rows for the same order.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): (order, x) reads naturally.
 inline const detail::OrderPiece& FindNarrowAPiece(int order, double x) noexcept {
-    const int first = detail::kNarrowAPieceStart[order];
-    const int last = detail::kNarrowAPieceStart[order + 1];
+    const int first = kDataOf<detail::kNarrowAPieceStart>[order];
+    const int last = kDataOf<detail::kNarrowAPieceStart>[order + 1];
 
     for (int i = first; i < last - 1; ++i)
     {
-        if (x < detail::kNarrowAPieces[i].b)
+        if (x < kDataOf<detail::kNarrowAPieces>[i].b)
         {
-            return detail::kNarrowAPieces[i];
+            return kDataOf<detail::kNarrowAPieces>[i];
         }
     }
 
-    return detail::kNarrowAPieces[last - 1];
+    return kDataOf<detail::kNarrowAPieces>[last - 1];
 }
 
 struct NarrowRegionAPartition {
     static std::size_t PieceIndex(int order, double x) noexcept {
         return static_cast<std::size_t>(&FindNarrowAPiece(order, x)
-                                        - detail::kNarrowAPieces.data());
+                                        - kDataOf<detail::kNarrowAPieces>);
     }
 
     static const detail::OrderPiece& PieceAt(std::size_t index) noexcept {
-        return detail::kNarrowAPieces[index];
+        return kDataOf<detail::kNarrowAPieces>[index];
     }
 };
 
@@ -279,13 +279,13 @@ inline double RegionBExtendedSeed(double x) noexcept {
 
     if constexpr (kScheme == EvalScheme::kHorner)
     {
-        return FitSumMono<backend::ScalarFp64>(detail::kMonoExtendedBcoeffs.data(),
+        return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kMonoExtendedBcoeffs>,
                                                detail::kExtendedBDeg,
                                                t);
     }
     else
     {
-        return FitSumCheb<backend::ScalarFp64>(detail::kExtendedBcoeffs.data(),
+        return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kExtendedBcoeffs>,
                                                detail::kExtendedBDeg,
                                                t);
     }
@@ -318,12 +318,12 @@ template <typename T>
 inline T DivideByReciprocal(T a, T x, T invx) noexcept {
     const T quotient = a * invx;
 
-    if (std::isinf(x))
+    if (IsInf(x))
     {
         return quotient;
     }
 
-    return std::fma(std::fma(-quotient, x, a), invx, quotient);
+    return Fma(Fma(-quotient, x, a), invx, quotient);
 }
 
 // One divide in the form named, taking whichever of the divisor and its
@@ -420,7 +420,7 @@ inline double RegionAValue(int order, double x) noexcept {
 inline int NarrowBPieceOf(double x) noexcept {
     int piece = 0;
 
-    while (piece + 1 < detail::kNarrowBPieces && x >= detail::kNarrowBEdges[static_cast<std::size_t>(piece + 1)])
+    while (piece + 1 < detail::kNarrowBPieces && x >= kDataOf<detail::kNarrowBEdges>[static_cast<std::size_t>(piece + 1)])
     {
         ++piece;
     }
@@ -435,21 +435,21 @@ template <EvalScheme kScheme>
 inline double NarrowRegionBSeed(double x) noexcept {
     const int piece = NarrowBPieceOf(x);
     const std::size_t index = static_cast<std::size_t>(piece);
-    const double a = detail::kNarrowBEdges[index];
-    const double b = detail::kNarrowBEdges[index + 1];
+    const double a = kDataOf<detail::kNarrowBEdges>[index];
+    const double b = kDataOf<detail::kNarrowBEdges>[index + 1];
     const double t = 2.0 * (x - a) / (b - a) - 1.0;
     const std::size_t offset =
         index * (static_cast<std::size_t>(detail::kNarrowBDeg) + 1);
 
     if constexpr (kScheme == EvalScheme::kHorner)
     {
-        return FitSumMono<backend::ScalarFp64>(detail::kNarrowBMonoCoeffs.data() + offset,
+        return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kNarrowBMonoCoeffs> + offset,
                                                detail::kNarrowBDeg,
                                                t);
     }
     else
     {
-        return FitSumCheb<backend::ScalarFp64>(detail::kNarrowBcoeffs.data() + offset,
+        return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kNarrowBcoeffs> + offset,
                                                detail::kNarrowBDeg,
                                                t);
     }
@@ -465,11 +465,11 @@ inline double ShippedRegionBSeed(double x) noexcept {
 
     if constexpr (kScheme == EvalScheme::kHorner)
     {
-        return FitSumMono<backend::ScalarFp64>(detail::kMonoBcoeffs.data(), detail::kBDeg, t);
+        return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kMonoBcoeffs>, detail::kBDeg, t);
     }
     else
     {
-        return FitSumCheb<backend::ScalarFp64>(detail::kBcoeffs.data(), detail::kBDeg, t);
+        return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kBcoeffs>, detail::kBDeg, t);
     }
 }
 

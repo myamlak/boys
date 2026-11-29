@@ -7,6 +7,8 @@
 
 #include "boys/boys.hpp"
 
+#include "boys_backend_registry.hpp"
+
 #include <cstddef>
 
 // --- The carried tiers' entry declarations -----------------------------------
@@ -21,6 +23,14 @@ namespace kernel {
     BOYS_NOINLINE RETURN NAME PARAMS noexcept;
 
 #include "boys_tier_entries.hpp"
+
+/// The AVX2 tier's packed half of the backend table (src/boys_simd.cpp): two entries, written
+/// without asking the machine, because the caller below asks first.
+///
+/// \param out where the two entries are written
+///
+/// \returns 2
+std::size_t AppendPackedBackends(backend::BackendInfo* out) noexcept;
 
 } // namespace kernel
 
@@ -68,6 +78,21 @@ int g_forcedIsa = -1; ///< the tier the forcing gate named, or -1 for the dispat
 #endif
 
 } // namespace
+
+namespace boys::backend::detail {
+
+// The backend table's packed half in a dispatch build: the machine is asked here, at the baseline
+// tier, and the AVX2 tier's entry is entered only where it can run.
+std::size_t AppendPackedBackends(BackendInfo* out) noexcept {
+    if (!dispatch::CpuHasAvx2Fma())
+    {
+        return 0;
+    }
+
+    return ::boys::isa_avx2::kernel::AppendPackedBackends(out);
+}
+
+} // namespace boys::backend::detail
 
 namespace boys::dispatch {
 

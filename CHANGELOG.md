@@ -4,6 +4,26 @@ What changed between released versions of this library, newest first. The versio
 lives in one place, `CMakeLists.txt`'s `project(boys VERSION ...)`; `boys::VersionString()` answers it
 at run time.
 
+## 5.3.6
+
+**Every function a carried tier defines carries that tier's token.** A dispatch build compiles the
+baseline and AVX2 tiers from one source, and any inline function both objects define under one
+name is a COMDAT the linker may take from the AVX2 object and run on a processor without AVX2.
+At 5.3.5 the tier objects still defined such functions: the guard's `TierProbe` constructor, the
+`std::array` accessors of the fit tables, `std::exp`, `std::sqrt`, `std::fma` and `std::isinf` at
+`float`, `std::bit_cast`, the members of the `F16`/`Bf16` wrappers, the guard's printing refusals,
+and `AppendPackedBackends`. The check passed in Release because the optimizer inlined most of them
+and failed in a GCC Debug dispatch build. The tier bodies now call tokenized helpers (`BitCast`,
+`IsInf`, `ExpF`, `SqrtF`, `Fma`, `LoadHalf`/`StoreHalf`, `LoadBf16`/`StoreBf16`), read the tables
+through `detail::kDataOf`/`kSizeOf`, take `TierProbe` from the token, call the refusals out of line
+from `src/boys_tier_guard.cpp`, and leave the packed-backend availability check to the baseline
+caller. `tools/check_tier_symbols.py` asserts that no tier function lacks its token, with an empty
+allowlist, and reports the shared data symbols. The option probe is its own library,
+`boys::boys-probe`, in a dispatch build. No bound, figure, table, verdict or returned value moves:
+`boys-entry-digest-report`, a new program, prints the entry digest of every default entry at every
+runnable tier, and `docs/records/entry-digest-5.3.6.md` records it equal to 5.3.5's on every leg
+measured.
+
 ## 5.3.5
 
 **The accuracy gate's claim-book RESULT line names judged rows, not claims.** The line read

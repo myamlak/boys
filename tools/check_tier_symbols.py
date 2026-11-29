@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The two carried tiers are two sets of object files, and no function may live in both.
+"""The two carried tiers are two sets of object files: every function either defines is its own.
 
 WHAT IT CHECKS. A dispatch build compiles the library's bodies twice, once per tier, and links
 both into one image. A name defined by both tiers is one symbol in that image: the linker keeps
@@ -7,23 +7,27 @@ whichever definition it met first, so the tier the processor selected is not the
 runs, and on a machine without AVX2 the merged choice is an illegal instruction. The per-tier
 inline namespace token exists to give every tier-varying definition its own mangled name; this
 tool is the regression test for that property - it reads the symbol table of each tier's object
-files and fails when a first-party function name is defined by both.
+files and asserts two things about the functions they define.
 
-What is compared, and why the scope is stated rather than assumed:
+  (a) No first-party function name is defined by both tiers. The literal allowlist below
+      (HALF_MEMBERS) is empty since 5.3.6, and it stays the place a reviewed exception would be
+      named: the observed shared set must equal it.
+  (b) Every external function a tier's objects define carries that tier's own token
+      (`isa_avx2` or `isa_baseline`) in its mangled name - standard-library and C-runtime
+      functions included. Since 5.3.6 a tier body reaches the standard library only through
+      tokenized helpers (`kernel::BitCast`, `IsInf`, `ExpF`, `SqrtF`, `FmaF`), reads tables
+      through compile-time pointers (`detail::kDataOf`), moves half bits through the tokenized
+      codec, and names the guard's refusals instead of defining them. So an untokenized function
+      in a tier object is a body that escaped the token: one the linker may merge with another
+      tier's - or with a program's own copy at its own flags - and run on a processor it was not
+      compiled for. Before 5.3.6 these names were reported and not asserted, on the reasoning
+      that the token cannot be applied to them; the answer is that they can be made absent, and
+      they are.
 
-  * first-party function names are the assertion. A function carries executable instructions, and
-    one the linker can choose between is the failure section 2.2 of the design measured. The one
-    sharing accepted is the literal allowlist below: members of the public half-format wrapper
-    classes, whose mangled name carries their class and whose class is the API. The observed
-    shared set must equal that allowlist, filtered by the wrapper types this build compiles, so
-    a new shared name fails and so does an entry the tiers do not share;
-  * first-party data names are reported but not asserted. The coefficient tables are
-    tier-independent: both copies come from the same header and hold the same bytes, so the
-    linker's choice between them changes nothing that executes, and token-namespacing them would
-    put a second copy of every table in the image;
-  * standard-library and C-runtime names are reported but not asserted. Their inline definitions
-    are emitted by the compiler under this project's tier flags and cannot be given a boys token;
-    a correct implementation of the token cannot make them disjoint either.
+What is reported and not asserted: data names. The coefficient tables are tier-independent - both
+copies come from the same header and hold the same bytes, so the linker's choice between them
+changes nothing that executes, and token-namespacing them would put a second copy of every table
+in the image - and the guard's registry is one object by design.
 
 The names are read in the platform's own form and never demangled: a token is part of the mangled
 name, and a demangler that drops or reorders namespaces would hide exactly the difference this
@@ -44,9 +48,8 @@ class is defined, a function is the `()`-marked record, and an `UNDEF` record is
 not a definition. `nm` runs `<tool> --defined-only -g`: an uppercase type is a definition, `T`/`W`
 are functions and `D`/`B`/`R`/`S`/`G`/`V`/`C` are data.
 
-Exit status: 0 when the shared first-party function names equal the allowlist below, or when
---check was not asked for; 1 when they do not, and 1 when an object cannot be read or holds no
-symbols.
+Exit status: 0 when both assertions hold, or when --check was not asked for; 1 when either does
+not, and 1 when an object cannot be read or holds no symbols.
 """
 
 from __future__ import annotations
@@ -68,44 +71,36 @@ MSVC_SYMBOL = re.compile(
 NM_SYMBOL = re.compile(r"^\s*(?:[0-9A-Fa-f]+)?\s*([A-Za-z?])\s+(\S+)\s*$")
 
 NM_FUNCTIONS = "TW"
-NM_DATA = "DBRSGVC"
+NM_DATA = "DBRSGVCu"
 
-# The first-party functions this check accepts as defined by both tiers, and why each cannot be
-# given the tier token. Every one is a member of the public F16 or Bf16 wrapper class: its
-# mangled name carries the class, and the class is the public type, so tokenizing the member
-# would make boys::F16 two types, one per tier. The definitions are constexpr members of a class
-# defined in a header, and a constexpr member must be defined wherever it is constant-evaluated,
-# so they cannot move to one tier-independent unit either. Tier flags cannot change what they
-# compute: every body is integer bit manipulation (bit_cast, masks, shifts, integer compares)
-# with exact, rounding-free semantics, and the forced-tier digest covers the half lanes
-# (tests/entry_digest.hpp, SweepHalf).
+# The first-party functions this check accepts as defined by both tiers, each with the reason it
+# cannot carry the tier token. Empty: tier bodies convert halves through
+# detail::HalfCodec<kernel::TierTag>, whose instantiation carries the token, so no member of the
+# public half-format wrappers is odr-used by tier code, and an entry here would be reported stale
+# by the equality rule below.
 #
 # The set is asserted by equality, not by membership: the observed shared set must equal the
 # entries whose wrapper type this build compiles. A type is compiled when a symbol carrying its
 # class name is defined by either tier set; a toolchain with std::float16_t has no wrapper class
 # and so expects no entry. An entry whose type is compiled while the name is not shared is a
 # stale allowlist and fails the same way a new shared name does.
-HALF_MEMBERS = {
-    "??0F16@boys@@QEAA@M@Z": (
-        "F16", "F16(float): integer masks and shifts through FloatToHalf; no FP operation"),
-    "??0F16@boys@@QEAA@XZ": (
-        "F16", "F16(): value-initialises the bit pattern; no arithmetic"),
-    "??BF16@boys@@QEBAMXZ": (
-        "F16", "operator float: HalfToFloat builds the float bits and bit_casts; exact"),
-    "?FloatToHalf@F16@boys@@CAGM@Z": (
-        "F16", "FloatToHalf: bit_cast, masks, shifts, integer compares; no FP rounding"),
-    "?HalfToFloat@F16@boys@@CAMG@Z": (
-        "F16", "HalfToFloat: integer shifts into a float bit pattern, bit_cast; exact"),
-    "??0Bf16@boys@@QEAA@M@Z": (
-        "Bf16", "Bf16(float): integer rounding and masks through FloatToBf16; no FP operation"),
-    "??0Bf16@boys@@QEAA@XZ": (
-        "Bf16", "Bf16(): value-initialises the bit pattern; no arithmetic"),
-    "??BBf16@boys@@QEBAMXZ": (
-        "Bf16", "operator float: Bf16ToFloat shifts the bits and bit_casts; exact"),
-    "?FloatToBf16@Bf16@boys@@CAGM@Z": (
-        "Bf16", "FloatToBf16: mantissa rounded with integer arithmetic and masks; no FP operation"),
-    "?Bf16ToFloat@Bf16@boys@@CAMG@Z": (
-        "Bf16", "Bf16ToFloat: one shift into a float bit pattern, bit_cast; exact"),
+HALF_MEMBERS: dict[str, tuple[str, str]] = {}
+
+# The tier tokens, as they appear in a mangled name: the Itanium ABI spells a namespace as its
+# length and name (`8isa_avx2`), MSVC as `isa_avx2@`; the substring is common to both.
+TIER_TOKENS = {"baseline": "isa_baseline", "avx2": "isa_avx2"}
+
+# Functions a compiler generates on its own and no source names, admitted in a tier object with
+# the reason each is harmless there. Matched as exact names. A name added here is reviewed like a
+# change to a body; the MSVC legs are recorded in docs/records/tier-symbols-5.3.6.md.
+COMPILER_GENERATED: dict[str, str] = {
+    "__clang_call_terminate": "Clang's noexcept landing pad at -O0: a frame push and two calls "
+    "(__cxa_begin_catch, std::terminate), fixed by the compiler, with no instruction the tier "
+    "flags select; any copy the linker keeps runs on every x86-64 processor",
+    "??_H@YAXPEAX_K1P6APEAX0@Z@Z": "MSVC's vector-constructor iterator helper, generated for an "
+    "array of non-trivial elements: it calls a constructor through a function pointer and selects "
+    "no instruction the tier flags change; no source names it and any copy runs on every x86-64 "
+    "processor",
 }
 
 # How a compiled wrapper type is recognised: its class name inside a mangled boys symbol. The
@@ -233,6 +228,16 @@ def main() -> int:
     print(f"check_tier_symbols: vector {len(vector_paths)} objects, "
           f"{len(vector.functions)} functions and {len(vector.data)} data names")
 
+    untokenized = {tier: sorted(name for name in symbols.functions
+                                if TIER_TOKENS[tier] not in name
+                                and name not in COMPILER_GENERATED)
+                   for tier, symbols in (("baseline", baseline), ("avx2", vector))}
+    for tier, names in untokenized.items():
+        print(f"check_tier_symbols: {len(names)} {tier} functions carry no {TIER_TOKENS[tier]} "
+              "token")
+        for name in names:
+            print(f"  untokenized {tier} function: {name}")
+
     shared_functions = sorted(name for name in baseline.functions & vector.functions
                               if is_first_party(name))
     shared_data = sorted(name for name in baseline.data & vector.data
@@ -243,8 +248,8 @@ def main() -> int:
     print(f"check_tier_symbols: {len(shared_data)} first-party data names are defined by both "
           "tiers (reported, not asserted: the tier-independent tables hold identical bytes, and "
           "the one guard registry is an inline object the linker merges)")
-    print(f"check_tier_symbols: {len(shared_other)} standard-library names are defined by both "
-          "tiers (outside this project's token, reported and not asserted)")
+    print(f"check_tier_symbols: {len(shared_other)} names outside this project are defined by "
+          "both tiers (each is also an untokenized function or a data name, counted above)")
 
     # The allowlist is the assertion, not a filter: the observed set must equal the entries whose
     # wrapper type this build compiles, so a new shared name and a stale entry are both loud.
@@ -265,6 +270,12 @@ def main() -> int:
         for name in shared_allowed:
             print(f"  allowlisted: {name} - {HALF_MEMBERS[name][1]}")
 
+    any_untokenized = any(untokenized.values())
+    if any_untokenized:
+        print("FAIL: a tier object defines a function outside its tier's token; such a function "
+              "is one the linker may merge with another tier's copy, or with a program's own, and "
+              "run on a processor it was not compiled for")
+
     if unexpected or stale:
         for name in unexpected:
             print(f"  unexpected shared function: {name}")
@@ -277,9 +288,13 @@ def main() -> int:
               "has drifted is a check that no longer checks")
         return 1 if arguments.check else 0
 
+    if any_untokenized:
+        return 1 if arguments.check else 0
+
     if not observed:
-        print(f"PASS: the tiers share no first-party function name "
-              f"({len(baseline.functions)} against {len(vector.functions)} defined functions)")
+        print(f"PASS: the tiers share no first-party function name and every defined function "
+              f"carries its tier's token ({len(baseline.functions)} baseline against "
+              f"{len(vector.functions)} vector functions)")
         return 0
 
     print(f"PASS: the shared first-party function set equals the allowlist "

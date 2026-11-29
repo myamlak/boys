@@ -3,7 +3,7 @@
 // BOYS_ISA_TIER_UNIT; each entry is one call to the public template at the documented default
 // row, instantiated here at this tier's flags, and BOYS_NOINLINE keeps it a real function.
 
-#include "boys/boys.hpp"
+#include "boys_tier_lean.hpp"
 
 #include <cstddef>
 

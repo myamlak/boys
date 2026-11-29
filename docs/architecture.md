@@ -29,12 +29,13 @@ public entries) and `src/boys_dispatch.cpp` (the default entries, defined once a
 selected tier, and the selection itself). Per tier are `src/boys_tier_baseline.cpp` and
 `src/boys_tier_avx2.cpp`, each compiled at its own flags with the contraction pin restated after
 them, and each taking its own compiled copy of `src/boys_simd.cpp` and `src/boys_orders_simd.cpp`.
-`src/boys_probe.cpp` is compiled once, inside the AVX2 tier unit, because what it measures is the
-vector option space. The tier bodies are given distinct symbol names by the inline namespace
+`src/boys_probe.cpp` is compiled once, at the AVX2 flags, because what it measures is the vector
+option space; it is its own library, `boys::boys-probe`, linked by the programs that call the
+probe, so `boys::boys` carries the two tiers and nothing else at the vector flags. The tier bodies are given distinct symbol names by the inline namespace
 `boys::isa_baseline` or `boys::isa_avx2`; the tier-independent tables stay in `boys::detail`, and the
 tier guard's registry is one inline object outside the token. The checks that hold the split are
-`boys-tier-symbols` (`tools/check_tier_symbols.py`, one literal allowlist of necessarily-shared
-functions with a reason each), the `BoysDispatch` tests (both tiers carried, the processor's
+`boys-tier-symbols` (`tools/check_tier_symbols.py`: every function a tier object defines carries
+that tier's token, and the shared data symbols are reported, `docs/records/tier-symbols-5.3.6.md`), the `BoysDispatch` tests (both tiers carried, the processor's
 selection, and one digest over every default entry at each forced tier, `tests/entry_digest.hpp`),
 and the flag-independence row, which in this mode keeps only the `-O2` and `-O3` caller readings.
 The mode refuses `BUILD_CUDA` and a non-x86-64 target in CMake, with the reason in the message.

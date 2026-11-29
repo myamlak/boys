@@ -51,12 +51,12 @@ struct ChebyshevFit {
 
     // The band's orders are read from the band's seed, so this route's own
     // answer starts at the band's left edge.
-    static constexpr double kRegionAFitsFrom = detail::kTierThresholds[0];
+    static constexpr double kRegionAFitsFrom = kDataOf<detail::kTierThresholds>[0];
 
     static double EvalPiece(std::size_t index, double t) noexcept {
         if constexpr (kGranularity == FitGranularity::kCoarsest)
         {
-            const detail::OrderPiece& piece = detail::kPieces[index];
+            const detail::OrderPiece& piece = kDataOf<detail::kPieces>[index];
 
             if constexpr (kScheme == EvalScheme::kHorner)
             {
@@ -66,7 +66,7 @@ struct ChebyshevFit {
                               "this branch reads boys/boys_coefficients_d_coarse_mono.hpp: "
                               "include that header before boys/boys.hpp in the translation unit that names this "
                               "scheme and granularity");
-                return FitSumMono<backend::ScalarFp64>(detail::kMonoCoeffs.data() + piece.offset,
+                return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kMonoCoeffs> + piece.offset,
                                                        piece.deg,
                                                        t);
             }
@@ -78,14 +78,14 @@ struct ChebyshevFit {
                               "this branch reads boys/boys_coefficients_d_coarse_cheb.hpp: "
                               "include that header before boys/boys.hpp in the translation unit that names this "
                               "scheme and granularity");
-                return FitSumCheb<backend::ScalarFp64>(detail::kCoeffs.data() + piece.offset,
+                return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kCoeffs> + piece.offset,
                                                        piece.deg,
                                                        t);
             }
         }
         else if constexpr (kGranularity == FitGranularity::kNarrow)
         {
-            const detail::OrderPiece& piece = detail::kNarrowAPieces[index];
+            const detail::OrderPiece& piece = kDataOf<detail::kNarrowAPieces>[index];
 
             if constexpr (kScheme == EvalScheme::kHorner)
             {
@@ -96,7 +96,7 @@ struct ChebyshevFit {
                               "include that header before boys/boys.hpp in the translation unit that names this "
                               "scheme and granularity");
                 return FitSumMono<backend::ScalarFp64>(
-                    detail::kNarrowAMonoCoeffs.data() + piece.offset, piece.deg, t);
+                    kDataOf<detail::kNarrowAMonoCoeffs> + piece.offset, piece.deg, t);
             }
             else
             {
@@ -107,7 +107,7 @@ struct ChebyshevFit {
                               "include that header before boys/boys.hpp in the translation unit that names this "
                               "scheme and granularity");
                 return FitSumCheb<backend::ScalarFp64>(
-                    detail::kNarrowACoeffs.data() + piece.offset, piece.deg, t);
+                    kDataOf<detail::kNarrowACoeffs> + piece.offset, piece.deg, t);
             }
         }
         else if constexpr (kGranularity == FitGranularity::kUniform)
@@ -244,7 +244,7 @@ double ChebyshevValueWithDegrees(int order, double x, const DegreesArray& degree
     if constexpr (kGranularity == FitGranularity::kCoarsest)
     {
         const detail::OrderPiece& piece = FindPiece(order, x);
-        const std::ptrdiff_t index = &piece - detail::kPieces.data();
+        const std::ptrdiff_t index = &piece - kDataOf<detail::kPieces>;
         const int deg = degrees[static_cast<std::size_t>(index)];
         const double t = 2.0 * (x - piece.a) / (piece.b - piece.a) - 1.0;
 
@@ -256,7 +256,7 @@ double ChebyshevValueWithDegrees(int order, double x, const DegreesArray& degree
                           "this branch reads boys/boys_coefficients_d_coarse_mono.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
-            return FitSumMono<backend::ScalarFp64>(detail::kMonoCoeffs.data() + piece.offset,
+            return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kMonoCoeffs> + piece.offset,
                                                    deg,
                                                    t);
         }
@@ -268,7 +268,7 @@ double ChebyshevValueWithDegrees(int order, double x, const DegreesArray& degree
                           "this branch reads boys/boys_coefficients_d_coarse_cheb.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
-            return FitSumCheb<backend::ScalarFp64>(detail::kCoeffs.data() + piece.offset,
+            return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kCoeffs> + piece.offset,
                                                    deg,
                                                    t);
         }
@@ -276,7 +276,7 @@ double ChebyshevValueWithDegrees(int order, double x, const DegreesArray& degree
     else if constexpr (kGranularity == FitGranularity::kNarrow)
     {
         const detail::OrderPiece& piece = FindNarrowAPiece(order, x);
-        const std::ptrdiff_t index = &piece - detail::kNarrowAPieces.data();
+        const std::ptrdiff_t index = &piece - kDataOf<detail::kNarrowAPieces>;
         const int deg = degrees[static_cast<std::size_t>(index)];
         const double t = 2.0 * (x - piece.a) / (piece.b - piece.a) - 1.0;
 
@@ -289,7 +289,7 @@ double ChebyshevValueWithDegrees(int order, double x, const DegreesArray& degree
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
             return FitSumMono<backend::ScalarFp64>(
-                detail::kNarrowAMonoCoeffs.data() + piece.offset, deg, t);
+                kDataOf<detail::kNarrowAMonoCoeffs> + piece.offset, deg, t);
         }
         else
         {
@@ -300,7 +300,7 @@ double ChebyshevValueWithDegrees(int order, double x, const DegreesArray& degree
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
             return FitSumCheb<backend::ScalarFp64>(
-                detail::kNarrowACoeffs.data() + piece.offset, deg, t);
+                kDataOf<detail::kNarrowACoeffs> + piece.offset, deg, t);
         }
     }
     else if constexpr (kGranularity == FitGranularity::kUniform)
@@ -337,12 +337,12 @@ inline double ShippedRegionBSeedWithDegrees(double x,
     if constexpr (kScheme == EvalScheme::kHorner)
     {
         return FitSumMono<backend::ScalarFp64>(
-            detail::kMonoBcoeffs.data(), degrees[static_cast<std::size_t>(peakOrder)], t);
+            kDataOf<detail::kMonoBcoeffs>, degrees[static_cast<std::size_t>(peakOrder)], t);
     }
     else
     {
         return FitSumCheb<backend::ScalarFp64>(
-            detail::kBcoeffs.data(), degrees[static_cast<std::size_t>(peakOrder)], t);
+            kDataOf<detail::kBcoeffs>, degrees[static_cast<std::size_t>(peakOrder)], t);
     }
 }
 
@@ -363,8 +363,8 @@ inline double RegionBSeedWithDegrees(double x,
     else if constexpr (kGranularity == FitGranularity::kNarrow)
     {
         const std::size_t piece = static_cast<std::size_t>(NarrowBPieceOf(x));
-        const double a = detail::kNarrowBEdges[piece];
-        const double b = detail::kNarrowBEdges[piece + 1];
+        const double a = kDataOf<detail::kNarrowBEdges>[piece];
+        const double b = kDataOf<detail::kNarrowBEdges>[piece + 1];
         const double t = 2.0 * (x - a) / (b - a) - 1.0;
         const std::size_t offset = piece * (static_cast<std::size_t>(detail::kNarrowBDeg) + 1);
         const std::size_t degree =
@@ -373,13 +373,13 @@ inline double RegionBSeedWithDegrees(double x,
 
         if constexpr (kScheme == EvalScheme::kHorner)
         {
-            return FitSumMono<backend::ScalarFp64>(detail::kNarrowBMonoCoeffs.data() + offset,
+            return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kNarrowBMonoCoeffs> + offset,
                                                    static_cast<int>(degree),
                                                    t);
         }
         else
         {
-            return FitSumCheb<backend::ScalarFp64>(detail::kNarrowBcoeffs.data() + offset,
+            return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kNarrowBcoeffs> + offset,
                                                    static_cast<int>(degree),
                                                    t);
         }
@@ -409,11 +409,11 @@ inline double RegionBSeedWithDegrees(double x, int degree) noexcept {
     const double t = 2.0 * (x - kX0) / (kFlatHi - kX0) - 1.0;
     if constexpr (kScheme == EvalScheme::kHorner)
     {
-        return FitSumMono<backend::ScalarFp64>(detail::kMonoBcoeffs.data(), degree, t);
+        return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kMonoBcoeffs>, degree, t);
     }
     else
     {
-        return FitSumCheb<backend::ScalarFp64>(detail::kBcoeffs.data(), degree, t);
+        return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kBcoeffs>, degree, t);
     }
 }
 
@@ -424,7 +424,7 @@ inline double RegionBSeedWithDegrees(double x, int degree) noexcept {
 template <EvalScheme kScheme = kDefaultEvalScheme, typename DegreesArray>
 double NarrowRegionAValueWithDegrees(int order, double x, const DegreesArray& degrees) noexcept {
     const detail::OrderPiece& piece = FindNarrowAPiece(order, x);
-    const std::ptrdiff_t index = &piece - detail::kNarrowAPieces.data();
+    const std::ptrdiff_t index = &piece - kDataOf<detail::kNarrowAPieces>;
     const int deg = degrees[static_cast<std::size_t>(index)];
     const double t = 2.0 * (x - piece.a) / (piece.b - piece.a) - 1.0;
     if constexpr (kScheme == EvalScheme::kHorner)
@@ -435,7 +435,7 @@ double NarrowRegionAValueWithDegrees(int order, double x, const DegreesArray& de
                 kAlwaysFalse<std::integral_constant<EvalScheme, kScheme>>,
             "this read needs boys/boys_coefficients_d_narrow_mono.hpp: include that "
             "header before boys/boys.hpp in the translation unit that names this scheme");
-        return FitSumMono<backend::ScalarFp64>(detail::kNarrowAMonoCoeffs.data() + piece.offset,
+        return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kNarrowAMonoCoeffs> + piece.offset,
                                                deg,
                                                t);
     }
@@ -447,7 +447,7 @@ double NarrowRegionAValueWithDegrees(int order, double x, const DegreesArray& de
                 kAlwaysFalse<std::integral_constant<EvalScheme, kScheme>>,
             "this read needs boys/boys_coefficients_d_narrow_cheb.hpp: include that "
             "header before boys/boys.hpp in the translation unit that names this scheme");
-        return FitSumCheb<backend::ScalarFp64>(detail::kNarrowACoeffs.data() + piece.offset,
+        return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kNarrowACoeffs> + piece.offset,
                                                deg,
                                                t);
     }
@@ -456,19 +456,19 @@ double NarrowRegionAValueWithDegrees(int order, double x, const DegreesArray& de
 template <EvalScheme kScheme = kDefaultEvalScheme>
 inline double NarrowRegionBSeedWithDegrees(double x, int degree) noexcept {
     const std::size_t index = static_cast<std::size_t>(NarrowBPieceOf(x));
-    const double a = detail::kNarrowBEdges[index];
-    const double b = detail::kNarrowBEdges[index + 1];
+    const double a = kDataOf<detail::kNarrowBEdges>[index];
+    const double b = kDataOf<detail::kNarrowBEdges>[index + 1];
     const double t = 2.0 * (x - a) / (b - a) - 1.0;
     const std::size_t offset = index * (static_cast<std::size_t>(detail::kNarrowBDeg) + 1);
     if constexpr (kScheme == EvalScheme::kHorner)
     {
-        return FitSumMono<backend::ScalarFp64>(detail::kNarrowBMonoCoeffs.data() + offset,
+        return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kNarrowBMonoCoeffs> + offset,
                                                degree,
                                                t);
     }
     else
     {
-        return FitSumCheb<backend::ScalarFp64>(detail::kNarrowBcoeffs.data() + offset,
+        return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kNarrowBcoeffs> + offset,
                                                degree,
                                                t);
     }

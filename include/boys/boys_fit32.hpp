@@ -28,42 +28,42 @@ namespace kernel {
 // Float-lane piece lookup; see FindPiece.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): (order, x) reads naturally.
 inline const detail::f32::OrderPiece& FindPieceF32(int order, float x) noexcept {
-    const int first = detail::f32::kPieceStart[order];
-    const int last = detail::f32::kPieceStart[order + 1];
+    const int first = kDataOf<detail::f32::kPieceStart>[order];
+    const int last = kDataOf<detail::f32::kPieceStart>[order + 1];
 
     for (int i = first; i < last - 1; ++i)
     {
-        if (x < detail::f32::kPieces[i].b)
+        if (x < kDataOf<detail::f32::kPieces>[i].b)
         {
-            return detail::f32::kPieces[i];
+            return kDataOf<detail::f32::kPieces>[i];
         }
     }
 
-    return detail::f32::kPieces[last - 1];
+    return kDataOf<detail::f32::kPieces>[last - 1];
 }
 
 // Narrow-partition piece lookup; see FindPieceF32: the narrow pieces are cut per
 // order like the shipped ones, so the walk is the same over the narrow
 // piece-start table.
 inline const detail::f32::OrderPiece& FindNarrowPieceF32(int order, float x) noexcept {
-    const int first = detail::f32::kNarrowAPieceStartF32[order];
-    const int last = detail::f32::kNarrowAPieceStartF32[order + 1];
+    const int first = kDataOf<detail::f32::kNarrowAPieceStartF32>[order];
+    const int last = kDataOf<detail::f32::kNarrowAPieceStartF32>[order + 1];
 
     for (int i = first; i < last - 1; ++i)
     {
-        if (x < detail::f32::kNarrowAPiecesF32[i].b)
+        if (x < kDataOf<detail::f32::kNarrowAPiecesF32>[i].b)
         {
-            return detail::f32::kNarrowAPiecesF32[i];
+            return kDataOf<detail::f32::kNarrowAPiecesF32>[i];
         }
     }
 
-    return detail::f32::kNarrowAPiecesF32[last - 1];
+    return kDataOf<detail::f32::kNarrowAPiecesF32>[last - 1];
 }
 
 // Which narrow region-B piece an argument falls in; see NarrowBPieceOf, whose
 // walk this is over the float lane's own edges.
 inline int NarrowBPieceF32(float x) noexcept {
-    const float* edges = detail::f32::kNarrowBEdgesF32.data();
+    const float* edges = kDataOf<detail::f32::kNarrowBEdgesF32>;
     const int pieces = detail::f32::kNarrowBPiecesF32;
 
     for (int i = 0; i + 1 < pieces; ++i)
@@ -80,23 +80,23 @@ inline int NarrowBPieceF32(float x) noexcept {
 // Which rational narrow region-A piece an argument falls in; see FindPieceF32.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): (order, x) reads naturally.
 inline const detail::f32::RatPiece& FindNarrowRatPieceF32(int order, float x) noexcept {
-    const int first = detail::f32::kNarrowRatAPieceStartF32[order];
-    const int last = detail::f32::kNarrowRatAPieceStartF32[order + 1];
+    const int first = kDataOf<detail::f32::kNarrowRatAPieceStartF32>[order];
+    const int last = kDataOf<detail::f32::kNarrowRatAPieceStartF32>[order + 1];
 
     for (int i = first; i < last - 1; ++i)
     {
-        if (x < detail::f32::kNarrowRatAPiecesF32[i].b)
+        if (x < kDataOf<detail::f32::kNarrowRatAPiecesF32>[i].b)
         {
-            return detail::f32::kNarrowRatAPiecesF32[i];
+            return kDataOf<detail::f32::kNarrowRatAPiecesF32>[i];
         }
     }
 
-    return detail::f32::kNarrowRatAPiecesF32[last - 1];
+    return kDataOf<detail::f32::kNarrowRatAPiecesF32>[last - 1];
 }
 
 // Which narrow rational region-B piece an argument falls in.
 inline const detail::f32::RatPiece& FindNarrowRatBPieceF32(float x) noexcept {
-    const detail::f32::RatPiece* pieces = detail::f32::kNarrowRatBPiecesF32.data();
+    const detail::f32::RatPiece* pieces = kDataOf<detail::f32::kNarrowRatBPiecesF32>;
     const int count = detail::f32::kNarrowRatBPiecesCountF32;
 
     for (int i = 0; i + 2 <= count; ++i)
@@ -137,7 +137,7 @@ BoysForceInline float ChebyshevValueF32(int order, float x) noexcept {
                           "this branch reads boys/boys_coefficients_f32_coarse_mono.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
-            return FitSumMono<backend::ScalarFp32>(detail::f32::kMonoCoeffs.data() + piece.offset,
+            return FitSumMono<backend::ScalarFp32>(kDataOf<detail::f32::kMonoCoeffs> + piece.offset,
                                                    piece.deg,
                                                    t);
         }
@@ -149,7 +149,7 @@ BoysForceInline float ChebyshevValueF32(int order, float x) noexcept {
                           "this branch reads boys/boys_coefficients_f32_coarse_cheb.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
-            return FitSumCheb<backend::ScalarFp32>(detail::f32::kCoeffs.data() + piece.offset,
+            return FitSumCheb<backend::ScalarFp32>(kDataOf<detail::f32::kCoeffs> + piece.offset,
                                                    piece.deg,
                                                    t);
         }
@@ -168,7 +168,7 @@ BoysForceInline float ChebyshevValueF32(int order, float x) noexcept {
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
             return FitSumMono<backend::ScalarFp32>(
-                detail::f32::kNarrowAMonoCoeffsF32.data() + piece.offset, piece.deg, t);
+                kDataOf<detail::f32::kNarrowAMonoCoeffsF32> + piece.offset, piece.deg, t);
         }
         else
         {
@@ -179,7 +179,7 @@ BoysForceInline float ChebyshevValueF32(int order, float x) noexcept {
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
             return FitSumCheb<backend::ScalarFp32>(
-                detail::f32::kNarrowACoeffsF32.data() + piece.offset, piece.deg, t);
+                kDataOf<detail::f32::kNarrowACoeffsF32> + piece.offset, piece.deg, t);
         }
     }
     else if constexpr (kGranularity == FitGranularity::kUniform)
@@ -234,7 +234,7 @@ inline FlatPointF32 FlatLocateF32(float x) noexcept {
     const std::size_t index = static_cast<std::size_t>(iv);
 
     return FlatPointF32{index,
-                        static_cast<std::size_t>(detail::f32::kFlatOffsetsF32[index]),
+                        static_cast<std::size_t>(kDataOf<detail::f32::kFlatOffsetsF32>[index]),
                         2.0f * (u - static_cast<float>(iv)) - 1.0f};
 }
 
@@ -300,13 +300,13 @@ constexpr bool FlatRatPairsCarriedF32() noexcept
          iv < static_cast<std::size_t>(detail::f32::kFlatRatIntervalsF32);
          ++iv)
     {
-        const int m = detail::f32::kFlatRatNumDegF32[iv];
-        const int k = detail::f32::kFlatRatDenDegF32[iv];
+        const int m = kDataOf<detail::f32::kFlatRatNumDegF32>[iv];
+        const int k = kDataOf<detail::f32::kFlatRatDenDegF32>[iv];
 
-        if (m < 1 || k < 1 || detail::f32::kFlatRatStoredF32[iv] != m + 1 + k ||
-            detail::f32::kFlatRatOffsetsF32[iv + 1] -
-                    detail::f32::kFlatRatOffsetsF32[iv] !=
-                (kMaxBoysOrder + 1) * detail::f32::kFlatRatStoredF32[iv])
+        if (m < 1 || k < 1 || kDataOf<detail::f32::kFlatRatStoredF32>[iv] != m + 1 + k ||
+            kDataOf<detail::f32::kFlatRatOffsetsF32>[iv + 1] -
+                    kDataOf<detail::f32::kFlatRatOffsetsF32>[iv] !=
+                (kMaxBoysOrder + 1) * kDataOf<detail::f32::kFlatRatStoredF32>[iv])
         {
             return false;
         }
@@ -334,12 +334,12 @@ inline float RationalUniformOrderAtF32(const FlatPointF32& at, int l) noexcept {
                   "this read needs boys/boys_coefficients_f32_uniform_rat.hpp: include that "
                   "header before boys/boys.hpp in the translation unit that names the float uniform rational route");
     const std::size_t stored =
-        static_cast<std::size_t>(detail::f32::kFlatRatStoredF32[at.iv]);
-    const float* c = detail::f32::kFlatRatCoeffsF32.data() +
-                     static_cast<std::size_t>(detail::f32::kFlatRatOffsetsF32[at.iv]) +
+        static_cast<std::size_t>(kDataOf<detail::f32::kFlatRatStoredF32>[at.iv]);
+    const float* c = kDataOf<detail::f32::kFlatRatCoeffsF32> +
+                     static_cast<std::size_t>(kDataOf<detail::f32::kFlatRatOffsetsF32>[at.iv]) +
                      static_cast<std::size_t>(l) * stored;
-    const int m = detail::f32::kFlatRatNumDegF32[at.iv];
-    const int k = detail::f32::kFlatRatDenDegF32[at.iv];
+    const int m = kDataOf<detail::f32::kFlatRatNumDegF32>[at.iv];
+    const int k = kDataOf<detail::f32::kFlatRatDenDegF32>[at.iv];
     float num = c[m];
 
     for (int j = m - 1; j >= 0; --j)
@@ -370,7 +370,7 @@ float UniformOrderAtF32(const FlatPointF32& at, int l) noexcept {
     }
     else
     {
-        const int deg = detail::f32::kFlatDegsF32[at.iv];
+        const int deg = kDataOf<detail::f32::kFlatDegsF32>[at.iv];
         const std::size_t base =
             at.block + static_cast<std::size_t>(l) * static_cast<std::size_t>(deg + 1);
 
@@ -380,7 +380,7 @@ float UniformOrderAtF32(const FlatPointF32& at, int l) noexcept {
                               kAlwaysFalse<Policy>,
                           "this read needs boys/boys_coefficients_f32_uniform_mono.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this policy");
-            return FitSumMono<backend::ScalarFp32>(detail::f32::kFlatMonoCoeffsF32.data() + base,
+            return FitSumMono<backend::ScalarFp32>(kDataOf<detail::f32::kFlatMonoCoeffsF32> + base,
                                                    deg,
                                                    at.t);
         }
@@ -390,7 +390,7 @@ float UniformOrderAtF32(const FlatPointF32& at, int l) noexcept {
                               kAlwaysFalse<Policy>,
                           "this read needs boys/boys_coefficients_f32_uniform_cheb.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this policy");
-            return FitSumCheb<backend::ScalarFp32>(detail::f32::kFlatCoeffsF32.data() + base,
+            return FitSumCheb<backend::ScalarFp32>(kDataOf<detail::f32::kFlatCoeffsF32> + base,
                                                    deg,
                                                    at.t);
         }
@@ -428,13 +428,13 @@ inline float ShippedRegionBSeedF32(float x) noexcept {
 
     if constexpr (kScheme == EvalScheme::kHorner)
     {
-        return FitSumMono<backend::ScalarFp32>(detail::f32::kMonoBcoeffs.data(),
+        return FitSumMono<backend::ScalarFp32>(kDataOf<detail::f32::kMonoBcoeffs>,
                                                detail::f32::kBDeg,
                                                t);
     }
     else
     {
-        return FitSumCheb<backend::ScalarFp32>(detail::f32::kBcoeffs.data(),
+        return FitSumCheb<backend::ScalarFp32>(kDataOf<detail::f32::kBcoeffs>,
                                                detail::f32::kBDeg,
                                                t);
     }
@@ -451,8 +451,8 @@ inline float RegionBSeedF32(float x) noexcept {
     else if constexpr (kGranularity == FitGranularity::kNarrow)
     {
         const int index = NarrowBPieceF32(x);
-        const float a = detail::f32::kNarrowBEdgesF32[static_cast<std::size_t>(index)];
-        const float b = detail::f32::kNarrowBEdgesF32[static_cast<std::size_t>(index) + 1];
+        const float a = kDataOf<detail::f32::kNarrowBEdgesF32>[static_cast<std::size_t>(index)];
+        const float b = kDataOf<detail::f32::kNarrowBEdgesF32>[static_cast<std::size_t>(index) + 1];
         const float t = 2.0f * (x - a) / (b - a) - 1.0f;
         const std::size_t offset =
             static_cast<std::size_t>(index)
@@ -461,14 +461,14 @@ inline float RegionBSeedF32(float x) noexcept {
         if constexpr (kScheme == EvalScheme::kHorner)
         {
             return FitSumMono<backend::ScalarFp32>(
-                detail::f32::kNarrowBMonoCoeffsF32.data() + offset,
+                kDataOf<detail::f32::kNarrowBMonoCoeffsF32> + offset,
                 detail::f32::kNarrowBDegF32,
                 t);
         }
         else
         {
             return FitSumCheb<backend::ScalarFp32>(
-                detail::f32::kNarrowBcoeffsF32.data() + offset,
+                kDataOf<detail::f32::kNarrowBcoeffsF32> + offset,
                 detail::f32::kNarrowBDegF32,
                 t);
         }
@@ -499,7 +499,7 @@ float ChebyshevValueF32WithDegrees(int order, float x, const DegreesArray& degre
     if constexpr (kGranularity == FitGranularity::kCoarsest)
     {
         const detail::f32::OrderPiece& piece = FindPieceF32(order, x);
-        const std::ptrdiff_t index = &piece - detail::f32::kPieces.data();
+        const std::ptrdiff_t index = &piece - kDataOf<detail::f32::kPieces>;
         const float t = 2.0f * (x - piece.a) / (piece.b - piece.a) - 1.0f;
 
         if constexpr (kScheme == EvalScheme::kHorner)
@@ -511,7 +511,7 @@ float ChebyshevValueF32WithDegrees(int order, float x, const DegreesArray& degre
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
             return FitSumMono<backend::ScalarFp32>(
-                detail::f32::kMonoCoeffs.data() + piece.offset,
+                kDataOf<detail::f32::kMonoCoeffs> + piece.offset,
                 degrees[static_cast<std::size_t>(index)],
                 t);
         }
@@ -524,7 +524,7 @@ float ChebyshevValueF32WithDegrees(int order, float x, const DegreesArray& degre
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
             return FitSumCheb<backend::ScalarFp32>(
-                detail::f32::kCoeffs.data() + piece.offset,
+                kDataOf<detail::f32::kCoeffs> + piece.offset,
                 degrees[static_cast<std::size_t>(index)],
                 t);
         }
@@ -532,7 +532,7 @@ float ChebyshevValueF32WithDegrees(int order, float x, const DegreesArray& degre
     else if constexpr (kGranularity == FitGranularity::kNarrow)
     {
         const detail::f32::OrderPiece& piece = FindNarrowPieceF32(order, x);
-        const std::ptrdiff_t index = &piece - detail::f32::kNarrowAPiecesF32.data();
+        const std::ptrdiff_t index = &piece - kDataOf<detail::f32::kNarrowAPiecesF32>;
         const float t = 2.0f * (x - piece.a) / (piece.b - piece.a) - 1.0f;
 
         if constexpr (kScheme == EvalScheme::kHorner)
@@ -544,7 +544,7 @@ float ChebyshevValueF32WithDegrees(int order, float x, const DegreesArray& degre
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
             return FitSumMono<backend::ScalarFp32>(
-                detail::f32::kNarrowAMonoCoeffsF32.data() + piece.offset,
+                kDataOf<detail::f32::kNarrowAMonoCoeffsF32> + piece.offset,
                 degrees[static_cast<std::size_t>(index)],
                 t);
         }
@@ -557,7 +557,7 @@ float ChebyshevValueF32WithDegrees(int order, float x, const DegreesArray& degre
                           "that header before boys/boys.hpp in the translation unit that names this scheme and "
                           "granularity");
             return FitSumCheb<backend::ScalarFp32>(
-                detail::f32::kNarrowACoeffsF32.data() + piece.offset,
+                kDataOf<detail::f32::kNarrowACoeffsF32> + piece.offset,
                 degrees[static_cast<std::size_t>(index)],
                 t);
         }
@@ -595,12 +595,12 @@ inline float ShippedRegionBSeedF32WithDegrees(float x,
     if constexpr (kScheme == EvalScheme::kHorner)
     {
         return FitSumMono<backend::ScalarFp32>(
-            detail::f32::kMonoBcoeffs.data(), degrees[static_cast<std::size_t>(peakOrder)], t);
+            kDataOf<detail::f32::kMonoBcoeffs>, degrees[static_cast<std::size_t>(peakOrder)], t);
     }
     else
     {
         return FitSumCheb<backend::ScalarFp32>(
-            detail::f32::kBcoeffs.data(), degrees[static_cast<std::size_t>(peakOrder)], t);
+            kDataOf<detail::f32::kBcoeffs>, degrees[static_cast<std::size_t>(peakOrder)], t);
     }
 }
 
@@ -617,15 +617,15 @@ inline float RegionBSeedF32WithDegrees(float x,
     else if constexpr (kGranularity == FitGranularity::kNarrow)
     {
         const std::size_t piece = static_cast<std::size_t>(NarrowBPieceF32(x));
-        const float a = detail::f32::kNarrowBEdgesF32[piece];
-        const float b = detail::f32::kNarrowBEdgesF32[piece + 1];
+        const float a = kDataOf<detail::f32::kNarrowBEdgesF32>[piece];
+        const float b = kDataOf<detail::f32::kNarrowBEdgesF32>[piece + 1];
         const float t = 2.0f * (x - a) / (b - a) - 1.0f;
         const std::size_t offset =
             piece * (static_cast<std::size_t>(detail::f32::kNarrowBDegF32) + 1);
         if constexpr (kScheme == EvalScheme::kHorner)
         {
             return FitSumMono<backend::ScalarFp32>(
-                detail::f32::kNarrowBMonoCoeffsF32.data() + offset,
+                kDataOf<detail::f32::kNarrowBMonoCoeffsF32> + offset,
                 degrees[piece * (static_cast<std::size_t>(kMaxOrder) + 1)
                         + static_cast<std::size_t>(peakOrder)],
                 t);
@@ -633,7 +633,7 @@ inline float RegionBSeedF32WithDegrees(float x,
         else
         {
             return FitSumCheb<backend::ScalarFp32>(
-                detail::f32::kNarrowBcoeffsF32.data() + offset,
+                kDataOf<detail::f32::kNarrowBcoeffsF32> + offset,
                 degrees[piece * (static_cast<std::size_t>(kMaxOrder) + 1)
                         + static_cast<std::size_t>(peakOrder)],
                 t);
@@ -663,18 +663,18 @@ inline float RegionBSeedF32WithDegrees(float x,
 
 // Rational-route piece lookup; see FindPieceF32.
 inline const detail::f32::RatPiece& FindRatPieceF32(int order, float x) noexcept {
-    const int first = detail::f32::kRatAPieceStart[order];
-    const int last = detail::f32::kRatAPieceStart[order + 1];
+    const int first = kDataOf<detail::f32::kRatAPieceStart>[order];
+    const int last = kDataOf<detail::f32::kRatAPieceStart>[order + 1];
 
     for (int i = first; i < last - 1; ++i)
     {
-        if (x < detail::f32::kRatAPieces[i].b)
+        if (x < kDataOf<detail::f32::kRatAPieces>[i].b)
         {
-            return detail::f32::kRatAPieces[i];
+            return kDataOf<detail::f32::kRatAPieces>[i];
         }
     }
 
-    return detail::f32::kRatAPieces[last - 1];
+    return kDataOf<detail::f32::kRatAPieces>[last - 1];
 }
 
 // Region-A seed of the rational route: the stored numerator over one plus t
@@ -688,7 +688,7 @@ inline float RationalValueF32(int order, float x) noexcept {
                   "this read needs boys/boys_coefficients_f32_coarse_rat.hpp: include that "
                   "header before boys/boys.hpp in the translation unit that names the float shipped rational route");
     const detail::f32::RatPiece& piece = FindRatPieceF32(order, x);
-    const float* c = detail::f32::kRatACoeffs.data() + piece.offset;
+    const float* c = kDataOf<detail::f32::kRatACoeffs> + piece.offset;
     const int m = piece.numdeg;
     const int k = piece.dendeg;
     const float t = 2.0f * (x - piece.a) / (piece.b - piece.a) - 1.0f;
@@ -717,11 +717,11 @@ inline float RationalValueF32(int order, float x) noexcept {
 // Region-B seed of the rational route; see RegionBSeedF32.
 inline float RegionBSeedRationalF32(float x) noexcept {
     const float t = 2.0f * (x - static_cast<float>(kX0)) / static_cast<float>(kX1 - kX0) - 1.0f;
-    float num = detail::f32::kRatBnum[detail::f32::kRatBnumDeg];
+    float num = kDataOf<detail::f32::kRatBnum>[detail::f32::kRatBnumDeg];
 
     for (int j = detail::f32::kRatBnumDeg - 1; j >= 0; --j)
     {
-        num = backend::ScalarFp32::MulAdd(num, t, detail::f32::kRatBnum[j]);
+        num = backend::ScalarFp32::MulAdd(num, t, kDataOf<detail::f32::kRatBnum>[j]);
     }
 
     if constexpr (detail::f32::kRatBdenDeg == 0)
@@ -729,11 +729,11 @@ inline float RegionBSeedRationalF32(float x) noexcept {
         return num;
     }
 
-    float den = detail::f32::kRatBden[detail::f32::kRatBdenDeg - 1];
+    float den = kDataOf<detail::f32::kRatBden>[detail::f32::kRatBdenDeg - 1];
 
     for (int j = detail::f32::kRatBdenDeg - 2; j >= 0; --j)
     {
-        den = backend::ScalarFp32::MulAdd(den, t, detail::f32::kRatBden[j]);
+        den = backend::ScalarFp32::MulAdd(den, t, kDataOf<detail::f32::kRatBden>[j]);
     }
 
     den = backend::ScalarFp32::MulAdd(den, t, 1.0f);
@@ -781,8 +781,8 @@ inline float RationalPieceF32AtCut(std::size_t index, int numDeg, int denDeg, fl
                       "this branch reads boys/boys_coefficients_f32_coarse_rat.hpp: include "
                       "that header before boys/boys.hpp in the translation unit that names this scheme and "
                       "granularity");
-        const detail::f32::RatPiece& piece = detail::f32::kRatAPieces[index];
-        return RationalPieceF32AtCutBody(detail::f32::kRatACoeffs.data() + piece.offset,
+        const detail::f32::RatPiece& piece = kDataOf<detail::f32::kRatAPieces>[index];
+        return RationalPieceF32AtCutBody(kDataOf<detail::f32::kRatACoeffs> + piece.offset,
                                          piece.numdeg,
                                          numDeg,
                                          denDeg,
@@ -796,8 +796,8 @@ inline float RationalPieceF32AtCut(std::size_t index, int numDeg, int denDeg, fl
                       "this branch reads boys/boys_coefficients_f32_narrow_rat.hpp: include "
                       "that header before boys/boys.hpp in the translation unit that names this scheme and "
                       "granularity");
-        const detail::f32::RatPiece& piece = detail::f32::kNarrowRatAPiecesF32[index];
-        return RationalPieceF32AtCutBody(detail::f32::kNarrowRatACoeffsF32.data() + piece.offset,
+        const detail::f32::RatPiece& piece = kDataOf<detail::f32::kNarrowRatAPiecesF32>[index];
+        return RationalPieceF32AtCutBody(kDataOf<detail::f32::kNarrowRatACoeffsF32> + piece.offset,
                                          piece.numdeg,
                                          numDeg,
                                          denDeg,
@@ -829,11 +829,11 @@ inline float RationalPieceF32AtCut(std::size_t index, int numDeg, int denDeg, fl
 // one down. The shipped region holds one pair over the whole interval, the narrow one a pair per
 // piece; this lane's shipped pair at a cut is the fit the shipped and uniform share (ShippedRegionBSeed).
 inline float RationalSeedF32ShippedAtCut(int numDeg, int denDeg, float t) noexcept {
-    float num = detail::f32::kRatBnum[numDeg];
+    float num = kDataOf<detail::f32::kRatBnum>[numDeg];
 
     for (int j = numDeg - 1; j >= 0; --j)
     {
-        num = backend::ScalarFp32::MulAdd(num, t, detail::f32::kRatBnum[j]);
+        num = backend::ScalarFp32::MulAdd(num, t, kDataOf<detail::f32::kRatBnum>[j]);
     }
 
     if (denDeg == 0)
@@ -841,11 +841,11 @@ inline float RationalSeedF32ShippedAtCut(int numDeg, int denDeg, float t) noexce
         return num;
     }
 
-    float den = detail::f32::kRatBden[denDeg - 1];
+    float den = kDataOf<detail::f32::kRatBden>[denDeg - 1];
 
     for (int j = denDeg - 2; j >= 0; --j)
     {
-        den = backend::ScalarFp32::MulAdd(den, t, detail::f32::kRatBden[j]);
+        den = backend::ScalarFp32::MulAdd(den, t, kDataOf<detail::f32::kRatBden>[j]);
     }
 
     return num / backend::ScalarFp32::MulAdd(den, t, 1.0f);
@@ -865,8 +865,8 @@ inline float RationalSeedF32AtCut(std::size_t index, int numDeg, int denDeg, flo
                       "this branch reads boys/boys_coefficients_f32_narrow_rat.hpp: include "
                       "that header before boys/boys.hpp in the translation unit that names this scheme and "
                       "granularity");
-        const detail::f32::RatPiece& piece = detail::f32::kNarrowRatBPiecesF32[index];
-        const float* c = detail::f32::kNarrowRatBCoeffsF32.data() + piece.offset;
+        const detail::f32::RatPiece& piece = kDataOf<detail::f32::kNarrowRatBPiecesF32>[index];
+        const float* c = kDataOf<detail::f32::kNarrowRatBCoeffsF32> + piece.offset;
         float num = c[numDeg];
 
         for (int j = numDeg - 1; j >= 0; --j)
@@ -916,8 +916,8 @@ inline float RationalPieceNarrowF32AtCut(std::size_t index,
                       kAlwaysFalse<Tag>,
                   "this read needs boys/boys_coefficients_f32_narrow_rat.hpp: include that "
                   "header before boys/boys.hpp in the translation unit that names the float narrow rational route");
-    const detail::f32::RatPiece& piece = detail::f32::kNarrowRatAPiecesF32[index];
-    const float* c = detail::f32::kNarrowRatACoeffsF32.data() + piece.offset;
+    const detail::f32::RatPiece& piece = kDataOf<detail::f32::kNarrowRatAPiecesF32>[index];
+    const float* c = kDataOf<detail::f32::kNarrowRatACoeffsF32> + piece.offset;
     float num = c[numDeg];
 
     for (int j = numDeg - 1; j >= 0; --j)
@@ -951,8 +951,8 @@ inline float RationalSeedNarrowF32AtCut(std::size_t index,
                       kAlwaysFalse<Tag>,
                   "this read needs boys/boys_coefficients_f32_narrow_rat.hpp: include that "
                   "header before boys/boys.hpp in the translation unit that names the float narrow rational route");
-    const detail::f32::RatPiece& piece = detail::f32::kNarrowRatBPiecesF32[index];
-    const float* c = detail::f32::kNarrowRatBCoeffsF32.data() + piece.offset;
+    const detail::f32::RatPiece& piece = kDataOf<detail::f32::kNarrowRatBPiecesF32>[index];
+    const float* c = kDataOf<detail::f32::kNarrowRatBCoeffsF32> + piece.offset;
     float num = c[numDeg];
 
     for (int j = numDeg - 1; j >= 0; --j)
@@ -986,7 +986,7 @@ inline float RationalValueNarrowF32(int order, float x) noexcept {
                   "this read needs boys/boys_coefficients_f32_narrow_rat.hpp: include that "
                   "header before boys/boys.hpp in the translation unit that names the float narrow rational route");
     const detail::f32::RatPiece& piece = FindNarrowRatPieceF32(order, x);
-    const float* c = detail::f32::kNarrowRatACoeffsF32.data() + piece.offset;
+    const float* c = kDataOf<detail::f32::kNarrowRatACoeffsF32> + piece.offset;
     const int m = piece.numdeg;
     const int k = piece.dendeg;
     const float t = 2.0f * (x - piece.a) / (piece.b - piece.a) - 1.0f;
@@ -1021,7 +1021,7 @@ inline float RegionBSeedRationalNarrowF32(float x) noexcept {
                   "this read needs boys/boys_coefficients_f32_narrow_rat.hpp: include that "
                   "header before boys/boys.hpp in the translation unit that names the float narrow rational route");
     const detail::f32::RatPiece& piece = FindNarrowRatBPieceF32(x);
-    const float* c = detail::f32::kNarrowRatBCoeffsF32.data() + piece.offset;
+    const float* c = kDataOf<detail::f32::kNarrowRatBCoeffsF32> + piece.offset;
     const int m = piece.numdeg;
     const int k = piece.dendeg;
     const float t = 2.0f * (x - piece.a) / (piece.b - piece.a) - 1.0f;

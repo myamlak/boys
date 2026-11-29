@@ -48,6 +48,66 @@ inline namespace BOYS_DETAIL_ISA_NAMESPACE {
 
 namespace kernel {
 
+#if BoysFp16
+/// The tag a carried tier's half conversions are instantiated with: `detail::HalfCodec<TierTag>`
+/// is this tier's own copy of the codec, so its mangled name carries the tier token.
+struct TierTag {};
+
+/// A float stored to binary16, round-to-nearest-even, without calling a member of the public
+/// half class: the codec's tier copy, its bits moved into `F16` by `BitCast`. Where `F16` is
+/// `std::float16_t` the conversion is the compiler's, as it always was.
+///
+/// \param v the value to store
+///
+/// \returns `v` rounded to binary16
+inline F16 StoreHalf(float v) noexcept {
+#if defined(__cpp_lib_stdfloat)
+    return static_cast<F16>(v);
+#else
+    return BitCast<F16>(detail::HalfCodec<TierTag>::FloatToHalf(v));
+#endif
+}
+
+/// A binary16 value widened to float, exactly, without calling a member of the public half class.
+///
+/// \param h the value to widen
+///
+/// \returns `h` as a float
+inline float LoadHalf(F16 h) noexcept {
+#if defined(__cpp_lib_stdfloat)
+    return static_cast<float>(h);
+#else
+    return detail::HalfCodec<TierTag>::HalfToFloat(BitCast<std::uint16_t>(h));
+#endif
+}
+
+/// A float stored to bfloat16, round-to-nearest-even (the StoreHalf contract for bf16).
+///
+/// \param v the value to store
+///
+/// \returns `v` rounded to bfloat16
+inline Bf16 StoreBf16(float v) noexcept {
+#if defined(__cpp_lib_stdfloat)
+    return static_cast<Bf16>(v);
+#else
+    return BitCast<Bf16>(detail::HalfCodec<TierTag>::FloatToBf16(v));
+#endif
+}
+
+/// A bfloat16 value widened to float, exactly (the LoadHalf contract for bf16).
+///
+/// \param h the value to widen
+///
+/// \returns `h` as a float
+inline float LoadBf16(Bf16 h) noexcept {
+#if defined(__cpp_lib_stdfloat)
+    return static_cast<float>(h);
+#else
+    return detail::HalfCodec<TierTag>::Bf16ToFloat(BitCast<std::uint16_t>(h));
+#endif
+}
+#endif // BoysFp16
+
 constexpr double kBoysHalfSqrtPi = 0.886226925452758014; // sqrt(pi)/2
 constexpr float kBoysHalfSqrtPiF32 = 0.88622693f; // sqrt(pi)/2, single lane
 
@@ -141,7 +201,7 @@ inline double RegionBHalfExp(double x) noexcept {
         }
 
         const int k = static_cast<int>(kd);
-        return 0.5 * std::bit_cast<double>(static_cast<std::uint64_t>(1023 - k) << 52) * p;
+        return 0.5 * BitCast<double>(static_cast<std::uint64_t>(1023 - k) << 52) * p;
     }
 }
 
@@ -153,7 +213,7 @@ template <RegionBExp kExp>
 inline float RegionBHalfExpF32(float x) noexcept {
     if constexpr (kExp == RegionBExp::kAccurate)
     {
-        return 0.5f * std::exp(-x);
+        return 0.5f * ExpF(-x);
     }
     else
     {
@@ -170,7 +230,7 @@ inline float RegionBHalfExpF32(float x) noexcept {
 constexpr bool ScaledFarDegreesCarried() noexcept {
     for (std::size_t iv = 0; iv < static_cast<std::size_t>(detail::kScaledFarIntervals); ++iv)
     {
-        const int deg = detail::kScaledFarDegs[iv];
+        const int deg = kDataOf<detail::kScaledFarDegs>[iv];
 
         if (deg < 4 || deg % 2 != 0 || deg > detail::kScaledFarReadCap)
         {
@@ -241,7 +301,7 @@ inline FarPoint FarLocate(double x) noexcept {
     {
         const std::size_t mid = lo + (hi - lo) / 2;
 
-        if (x < detail::kScaledFarEdges[mid])
+        if (x < kDataOf<detail::kScaledFarEdges>[mid])
         {
             hi = mid;
         } else
@@ -250,19 +310,23 @@ inline FarPoint FarLocate(double x) noexcept {
         }
     }
 
-    const double a = detail::kScaledFarEdges[lo];
-    const double b = detail::kScaledFarEdges[lo + 1];
+    const double a = kDataOf<detail::kScaledFarEdges>[lo];
+    const double b = kDataOf<detail::kScaledFarEdges>[lo + 1];
 
     return FarPoint{
-        lo, static_cast<std::size_t>(detail::kScaledFarOffsets[lo]), 2.0 * (x - a) / (b - a) - 1.0};
+        lo, static_cast<std::size_t>(kDataOf<detail::kScaledFarOffsets>[lo]), 2.0 * (x - a) / (b - a) - 1.0};
 }
 
 /// One order off the scaled far table, at the split Clenshaw its coefficients
 /// were certified in - the same summation, operation for operation, as the
 /// generator measures the table's delivered error with.
 inline double ScaledFarOrderAt(const FarPoint& at, int l) noexcept {
-    const int deg = detail::kScaledFarDegs[at.iv];
-    const double* c = detail::kScaledFarCoeffs.data() + at.block +
+    const int deg = kDataOf<detail::kScaledFarDegs>[at.iv];
+    // The far coefficient table is the one group header the front door does not
+    // carry; keep this read in the pre-lean form so a header-only consumer that
+    // never calls the far path does not link the archive for it.
+    static constexpr const double* kFarData = detail::kScaledFarCoeffs.data();
+    const double* c = kFarData + at.block +
                       static_cast<std::size_t>(l) * static_cast<std::size_t>(deg + 1);
 
     return ClenshawSplit<backend::ScalarFp64>(c, deg, at.t);
@@ -350,7 +414,7 @@ inline double SeedCorrectionAt(double x) noexcept {
                          (detail::kSeedCorrectionX1 - detail::kSeedCorrectionX0) -
                      1.0;
 
-    return ClenshawSplit<backend::ScalarFp64>(detail::kSeedCorrectionCoeffs.data(),
+    return ClenshawSplit<backend::ScalarFp64>(kDataOf<detail::kSeedCorrectionCoeffs>,
                                               detail::kSeedCorrectionDeg, t);
 }
 
@@ -876,7 +940,7 @@ float SingleOrderF32Body(int n, float x) noexcept {
         return f;
     }
 
-    f = kBoysHalfSqrtPiF32 / std::sqrt(x);
+    f = kBoysHalfSqrtPiF32 / SqrtF(x);
     const float invx = StepReciprocal<kForm>(x);
 
     // The far step carries the exp(-x)/2 term the bare asymptotic step drops.
@@ -959,7 +1023,7 @@ void AllOrdersBody(int nmax, double x, double* out) noexcept {
             int served = 0;
 
             while (served < nmax &&
-                   x >= detail::kTierThresholds[static_cast<std::size_t>(served + 1)])
+                   x >= kDataOf<detail::kTierThresholds>[static_cast<std::size_t>(served + 1)])
             {
                 ++served;
             }
@@ -1052,7 +1116,7 @@ double SingleOrder(int n, double x) noexcept {
         // call runs changes, and the barrier in PolicyRegionAValue stays the one PolicyRegionBSeed's is.
         if (x < kX0)
         {
-            if (x >= detail::kTierThresholds[static_cast<std::size_t>(n)])
+            if (x >= kDataOf<detail::kTierThresholds>[static_cast<std::size_t>(n)])
             {
                 typename Fit::template BandSource<Policy::kDivision> source(x);
                 double f = 0.0;
@@ -1297,7 +1361,7 @@ void BoysFixedNImpl(
 
             if (xi < kX0)
             {
-                if (xi >= detail::kTierThresholds[static_cast<std::size_t>(n)])
+                if (xi >= kDataOf<detail::kTierThresholds>[static_cast<std::size_t>(n)])
                 {
                     double f = RegionBExtendedSeed<Policy::kScheme>(xi);
                     const double expx = 0.5 * std::exp(-xi);
@@ -1462,7 +1526,7 @@ void BoysAllOrdersF32Impl(int nmax, float x, float* out) noexcept {
                                                                 static_cast<double>(x));
                 out[nmax] = static_cast<float>(seed);
                 float f = out[nmax];
-                const float expx = 0.5f * std::exp(-x);
+                const float expx = 0.5f * ExpF(-x);
 
                 for (int l = nmax - 1; l >= 0; --l)
                 {
@@ -1501,7 +1565,7 @@ void BoysAllOrdersF32Impl(int nmax, float x, float* out) noexcept {
             return;
         }
 
-        float f = kBoysHalfSqrtPiF32 / std::sqrt(x);
+        float f = kBoysHalfSqrtPiF32 / SqrtF(x);
         out[0] = f;
 
         // The far step carries the exp(-x)/2 term the bare asymptotic step drops, the arm where
@@ -1725,7 +1789,7 @@ inline BoysPath BoysClassifyPath(double x, double tierSplit) noexcept {
 // The band split of the classification: the classification has to reproduce
 // the per-argument entry's dispatch, band and all.
 constexpr double BoysAllNTierSplit() noexcept {
-    return kTierThresholds[0];
+    return kDataOf<kTierThresholds>[0];
 }
 
 // out[order * count + i] = values[t], for the run's t-th argument. The
@@ -1794,7 +1858,7 @@ inline void BoysAllNBodyRegionAExtended(int nmax,
                                         double* plane) noexcept {
     int served = 0;
 
-    while (served < nmax && x >= kTierThresholds[static_cast<std::size_t>(served + 1)])
+    while (served < nmax && x >= kDataOf<kTierThresholds>[static_cast<std::size_t>(served + 1)])
     {
         ++served;
     }
@@ -2398,7 +2462,7 @@ void BoysAllNPartitionedImpl(int nmax,
     // select is the one it runs. At the scalar tier the grouped kernel is the extra indirection over
     // the scalar body and the runs are better served one group at a time.
     constexpr bool vectorTier = BOYS_ISA_AVX2_FMA != 0;
-    const double tierSplit = kTierThresholds[0];
+    const double tierSplit = kDataOf<kTierThresholds>[0];
 
     std::size_t* owned = nullptr;
 
@@ -2542,7 +2606,7 @@ void BoysAllNSortedPartitionedImpl(int nmax,
 
     // The tier is this unit's own flags, as in BoysAllNPartitionedImpl, whose reason is stated there.
     constexpr bool vectorTier = BOYS_ISA_AVX2_FMA != 0;
-    const double tierSplit = kTierThresholds[0];
+    const double tierSplit = kDataOf<kTierThresholds>[0];
 
     assert(x[0] >= 0.0);
 
@@ -2967,9 +3031,9 @@ F16 BoysSingleF16(int n, F16 x) noexcept {
                   "lane's arithmetic");
 
     assert(n >= 0 && n <= kMaxBoysOrder);
-    assert(x >= static_cast<F16>(0.0f));
-    return static_cast<F16>(detail::BoysSingleF32Impl<Policy>(
-        n, static_cast<float>(x)));
+    assert(kernel::LoadHalf(x) >= 0.0f);
+    return kernel::StoreHalf(detail::BoysSingleF32Impl<Policy>(
+        n, kernel::LoadHalf(x)));
 }
 
 template <EvalPolicyLike Policy>
@@ -2980,15 +3044,15 @@ void BoysAllOrdersF16(int nmax, F16 x, F16* out) noexcept {
                   "lane's arithmetic");
 
     assert(nmax >= 0 && nmax <= kMaxBoysOrder);
-    assert(x >= static_cast<F16>(0.0f));
+    assert(kernel::LoadHalf(x) >= 0.0f);
     assert(out != nullptr);
 
     float scratch[kMaxBoysOrder + 1];
-    detail::BoysAllOrdersF32Impl<Policy>(nmax, static_cast<float>(x), scratch);
+    detail::BoysAllOrdersF32Impl<Policy>(nmax, kernel::LoadHalf(x), scratch);
 
     for (int l = 0; l <= nmax; ++l)
     {
-        out[l] = static_cast<F16>(scratch[l]);
+        out[l] = kernel::StoreHalf(scratch[l]);
     }
 }
 
@@ -3000,9 +3064,9 @@ Bf16 BoysSingleBf16(int n, Bf16 x) noexcept {
                   "lane's arithmetic");
 
     assert(n >= 0 && n <= kMaxBoysOrder);
-    assert(x >= static_cast<Bf16>(0.0f));
-    return static_cast<Bf16>(detail::BoysSingleF32Impl<Policy>(
-        n, static_cast<float>(x)));
+    assert(kernel::LoadBf16(x) >= 0.0f);
+    return kernel::StoreBf16(detail::BoysSingleF32Impl<Policy>(
+        n, kernel::LoadBf16(x)));
 }
 
 template <EvalPolicyLike Policy>
@@ -3013,15 +3077,15 @@ void BoysAllOrdersBf16(int nmax, Bf16 x, Bf16* out) noexcept {
                   "lane's arithmetic");
 
     assert(nmax >= 0 && nmax <= kMaxBoysOrder);
-    assert(x >= static_cast<Bf16>(0.0f));
+    assert(kernel::LoadBf16(x) >= 0.0f);
     assert(out != nullptr);
 
     float scratch[kMaxBoysOrder + 1];
-    detail::BoysAllOrdersF32Impl<Policy>(nmax, static_cast<float>(x), scratch);
+    detail::BoysAllOrdersF32Impl<Policy>(nmax, kernel::LoadBf16(x), scratch);
 
     for (int l = 0; l <= nmax; ++l)
     {
-        out[l] = static_cast<Bf16>(scratch[l]);
+        out[l] = kernel::StoreBf16(scratch[l]);
     }
 }
 
@@ -3044,9 +3108,9 @@ void BoysFixedNF16(
 
     for (std::size_t i = 0; i < count; ++i)
     {
-        assert(x[i] >= static_cast<F16>(0.0f));
-        out[i * stride] = static_cast<F16>(
-            detail::BoysSingleF32Impl<Policy>(n, static_cast<float>(x[i])));
+        assert(kernel::LoadHalf(x[i]) >= 0.0f);
+        out[i * stride] = kernel::StoreHalf(
+            detail::BoysSingleF32Impl<Policy>(n, kernel::LoadHalf(x[i])));
     }
 }
 
@@ -3063,14 +3127,14 @@ void BoysAllNF16(int nmax, const F16* x, F16* out, std::size_t count) noexcept {
 
     for (std::size_t i = 0; i < count; ++i)
     {
-        assert(x[i] >= static_cast<F16>(0.0f));
+        assert(kernel::LoadHalf(x[i]) >= 0.0f);
 
         float row[kMaxBoysOrder + 1];
-        detail::BoysAllOrdersF32Impl<Policy>(nmax, static_cast<float>(x[i]), row);
+        detail::BoysAllOrdersF32Impl<Policy>(nmax, kernel::LoadHalf(x[i]), row);
 
         for (int l = 0; l <= nmax; ++l)
         {
-            out[static_cast<std::size_t>(l) * count + i] = static_cast<F16>(row[l]);
+            out[static_cast<std::size_t>(l) * count + i] = kernel::StoreHalf(row[l]);
         }
     }
 }
@@ -3089,14 +3153,14 @@ void BoysAllNAtOrdersF16(const int* n, const F16* x, F16* out, std::size_t count
     for (std::size_t i = 0; i < count; ++i)
     {
         assert(n[i] >= 0 && n[i] <= kMaxBoysOrder);
-        assert(x[i] >= static_cast<F16>(0.0f));
+        assert(kernel::LoadHalf(x[i]) >= 0.0f);
 
         float row[kMaxBoysOrder + 1];
-        detail::BoysAllOrdersF32Impl<Policy>(n[i], static_cast<float>(x[i]), row);
+        detail::BoysAllOrdersF32Impl<Policy>(n[i], kernel::LoadHalf(x[i]), row);
 
         for (int l = 0; l <= n[i]; ++l)
         {
-            out[static_cast<std::size_t>(l) * count + i] = static_cast<F16>(row[l]);
+            out[static_cast<std::size_t>(l) * count + i] = kernel::StoreHalf(row[l]);
         }
     }
 }
@@ -3120,9 +3184,9 @@ void BoysFixedNBf16(
 
     for (std::size_t i = 0; i < count; ++i)
     {
-        assert(x[i] >= static_cast<Bf16>(0.0f));
-        out[i * stride] = static_cast<Bf16>(
-            detail::BoysSingleF32Impl<Policy>(n, static_cast<float>(x[i])));
+        assert(kernel::LoadBf16(x[i]) >= 0.0f);
+        out[i * stride] = kernel::StoreBf16(
+            detail::BoysSingleF32Impl<Policy>(n, kernel::LoadBf16(x[i])));
     }
 }
 
@@ -3139,14 +3203,14 @@ void BoysAllNBf16(int nmax, const Bf16* x, Bf16* out, std::size_t count) noexcep
 
     for (std::size_t i = 0; i < count; ++i)
     {
-        assert(x[i] >= static_cast<Bf16>(0.0f));
+        assert(kernel::LoadBf16(x[i]) >= 0.0f);
 
         float row[kMaxBoysOrder + 1];
-        detail::BoysAllOrdersF32Impl<Policy>(nmax, static_cast<float>(x[i]), row);
+        detail::BoysAllOrdersF32Impl<Policy>(nmax, kernel::LoadBf16(x[i]), row);
 
         for (int l = 0; l <= nmax; ++l)
         {
-            out[static_cast<std::size_t>(l) * count + i] = static_cast<Bf16>(row[l]);
+            out[static_cast<std::size_t>(l) * count + i] = kernel::StoreBf16(row[l]);
         }
     }
 }
@@ -3165,14 +3229,14 @@ void BoysAllNAtOrdersBf16(const int* n, const Bf16* x, Bf16* out, std::size_t co
     for (std::size_t i = 0; i < count; ++i)
     {
         assert(n[i] >= 0 && n[i] <= kMaxBoysOrder);
-        assert(x[i] >= static_cast<Bf16>(0.0f));
+        assert(kernel::LoadBf16(x[i]) >= 0.0f);
 
         float row[kMaxBoysOrder + 1];
-        detail::BoysAllOrdersF32Impl<Policy>(n[i], static_cast<float>(x[i]), row);
+        detail::BoysAllOrdersF32Impl<Policy>(n[i], kernel::LoadBf16(x[i]), row);
 
         for (int l = 0; l <= n[i]; ++l)
         {
-            out[static_cast<std::size_t>(l) * count + i] = static_cast<Bf16>(row[l]);
+            out[static_cast<std::size_t>(l) * count + i] = kernel::StoreBf16(row[l]);
         }
     }
 }

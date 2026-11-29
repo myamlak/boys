@@ -2848,9 +2848,16 @@ void CheckOptionAccuracy(Report& report) {
         servedPrecision, 0, 0.0, servedRoute, servedScheme, servedAxis, servedGranularity);
     const boys::AccuracyFigure servedDelivered = boys::BoysAccuracyDelivered(
         servedPrecision, servedRoute, servedScheme, servedAxis, servedGranularity);
+    // Read the delivered figure once. The request below both figures is built
+    // from this read, so every later use must be the same figure; reading the
+    // struct again here let the build see one answer in the request and another
+    // in the print on arm64.
+    const bool servedDeliveredKnown = servedDelivered.available;
+    const double servedDeliveredValue = servedDelivered.value;
+    const char* const servedDeliveredReason = servedDelivered.reason;
     const double smaller = std::min(servedBound.value,
-                                    servedDelivered.available ? servedDelivered.value
-                                                              : servedBound.value);
+                                    servedDeliveredKnown ? servedDeliveredValue
+                                                         : servedBound.value);
 
     std::printf("\n  a combination's accuracy, read from <boys/boys.hpp> alone: %s\n",
                 axesName(servedPrecision, servedRoute, servedScheme, servedAxis, servedGranularity)
@@ -2861,11 +2868,11 @@ void CheckOptionAccuracy(Report& report) {
                 servedBound.reading == boys::AccuracyReading::kGuaranteed ? "the guarantee"
                                                                          : "not the guarantee");
 
-    if (servedDelivered.available)
+    if (servedDeliveredKnown)
     {
         std::printf("    the figure it was measured to deliver, to rank options by: %.6g, from %s "
                     "(%s)\n",
-                    servedDelivered.value,
+                    servedDeliveredValue,
                     servedDelivered.source,
                     servedDelivered.reading == boys::AccuracyReading::kDelivered
                         ? "a measurement"
@@ -2873,16 +2880,16 @@ void CheckOptionAccuracy(Report& report) {
     } else
     {
         std::printf("    the figure it was measured to deliver: this build holds none (%s)\n",
-                    servedDelivered.reason);
+                    servedDeliveredReason);
     }
 
     std::vector<double> requests{servedBound.value * 2.0, servedBound.value, smaller * 0.5};
     std::vector<const char*> requestNames{
         "twice the bound", "the bound itself", "half of the smaller of the two figures"};
 
-    if (servedDelivered.available && servedDelivered.value < servedBound.value)
+    if (servedDeliveredKnown && servedDeliveredValue < servedBound.value)
     {
-        requests.insert(requests.begin() + 2, servedDelivered.value);
+        requests.insert(requests.begin() + 2, servedDeliveredValue);
         requestNames.insert(requestNames.begin() + 2, "the figure it was measured to deliver");
     }
 
@@ -2921,7 +2928,7 @@ void CheckOptionAccuracy(Report& report) {
     Require(report, above.verdict == boys::ToleranceVerdict::kGuaranteedInside && above.bound != 0.0,
             "a request the bound is inside answers yes");
     Require(report, below.verdict == boys::ToleranceVerdict::kOutside && below.bound != 0.0 &&
-                        below.deliveredKnown == servedDelivered.available,
+                        below.deliveredKnown == servedDeliveredKnown,
             "a request below both figures answers no, with the figures still carried");
 
     // A combination the library refuses: no figure, no verdict, and the reason

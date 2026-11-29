@@ -35,6 +35,135 @@ using F16 = std::float16_t;
 using Bf16 = std::bfloat16_t;
 #else
 
+namespace detail {
+
+/// The tag that names the half wrappers' own copy of the conversions: F16's and Bf16's members
+/// instantiate HalfCodec with it.
+struct ClassTag {};
+
+/// The one text of the binary16 and bfloat16 conversions, for the wrapper toolchains.
+///
+/// Tag names the copy and nothing else: the wrapper classes' members instantiate it with
+/// ClassTag, and a carried tier's bodies with their token's own tag (`kernel::TierTag`, in
+/// boys/boys_impl.hpp), so a tier object's copy carries the tier token in its mangled name and
+/// tier code never odr-uses a member of the public class. Every body is integer bit manipulation
+/// moved through `__builtin_bit_cast`, which is a compiler builtin and emits no function.
+///
+/// \tparam Tag the copy's name
+template <typename Tag>
+struct HalfCodec {
+    // float -> binary16, round-to-nearest-even (the F16C conversion
+    // semantics). Verified against the F16C instruction on the reference
+    // cases: 1.0 -> 0x3C00, 2^-24 -> 0x0001, the 2^-25 tie -> 0, 65504 ->
+    // 0x7BFF, 65520 and above -> Inf.
+    static constexpr std::uint16_t FloatToHalf(float f) noexcept {
+        const std::uint32_t b = __builtin_bit_cast(std::uint32_t, f);
+        const std::uint32_t sign = (b >> 16) & 0x8000u;
+        const std::uint32_t a = b & 0x7FFFFFFFu;
+
+        if (a >= 0x7F800000u)
+        {
+            // Inf or NaN: keep the payload bits [22:13] and set the quiet
+            // bit (0x200) for NaN (F16C's cvtps_ph behavior, mirrored so the
+            // wrapper and the SIMD lane write identical patterns). Inf keeps
+            // the zero mantissa.
+            const std::uint32_t mant = a == 0x7F800000u ? 0u : (((a >> 13) & 0x3FFu) | 0x200u);
+            return static_cast<std::uint16_t>(sign | 0x7C00u | mant);
+        }
+
+        if (a >= 0x477FF000u)
+        {
+            // |f| >= 65520: rounds to Inf (the half maximum is 65504; 65520
+            // is the RNE threshold between 65504 and Inf).
+            return static_cast<std::uint16_t>(sign | 0x7C00u);
+        }
+
+        if (a >= 0x38800000u)
+        {
+            // Normal half (|f| >= 2^-14): RNE at bit 13; the exponent field
+            // converts in place (half bias 15 vs float bias 127, 112 << 23).
+            return static_cast<std::uint16_t>(
+                sign | ((a - 0x38000000u + 0x0FFFu + ((a >> 13) & 1u)) >> 13));
+        }
+
+        if (a < 0x33000000u)
+        {
+            // |f| < 2^-25: rounds to zero (the 2^-25 tie rounds to even,
+            // which is zero).
+            return static_cast<std::uint16_t>(sign);
+        }
+        // Subnormal half: |f| in [2^-25, 2^-14); M = round(2^24 * |f|) in
+        // [0, 1023] (1024 carries into the smallest normal, 0x0400).
+        const std::uint32_t shift = 126u - (a >> 23); // in [14, 24]
+        const std::uint32_t significand = 0x800000u | (a & 0x7FFFFFu);
+        const std::uint32_t m =
+            (significand + (1u << (shift - 1u)) - 1u + ((significand >> shift) & 1u)) >> shift;
+        return static_cast<std::uint16_t>(sign | m);
+    }
+
+    // binary16 -> float, exact (subnormals normalize into float subnormals).
+    static constexpr float HalfToFloat(std::uint16_t h) noexcept {
+        const std::uint32_t sign = static_cast<std::uint32_t>(h & 0x8000u) << 16;
+        const std::uint32_t exp = (h >> 10) & 0x1Fu;
+        const std::uint32_t man = h & 0x3FFu;
+        std::uint32_t bits;
+
+        if (exp == 0x1Fu)
+        {
+            bits = sign | 0x7F800000u | (man << 13); // Inf (man == 0) or NaN
+        } else if (exp == 0u)
+        {
+            if (man == 0u)
+            {
+                bits = sign; // +/-0
+            } else
+            {
+                // Subnormal: value = man * 2^-24. Shift the mantissa up to
+                // the implicit-1 position (bit 10), tracking the exponent.
+                std::uint32_t m = man;
+                int e = -24;
+
+                while ((m & 0x400u) == 0u)
+                {
+                    m <<= 1;
+                    --e;
+                }
+                // value = 1.xxx * 2^(e + 10)
+                bits = sign | (static_cast<std::uint32_t>(e + 137) << 23) | ((m & 0x3FFu) << 13);
+            }
+        } else
+        {
+            bits = sign | ((exp + 112u) << 23) | (man << 13);
+        }
+
+        return __builtin_bit_cast(float, bits);
+    }
+
+    // float -> bf16, round-to-nearest-even: the AVX2 bit trick the SIMD lane uses. The subnormal
+    // range falls out of the same rounding. A NaN keeps its sign and top payload bits, with the
+    // quiet bit set; Inf keeps its zero mantissa. Checked: 1.0 -> 0x3F80, -1.0 -> 0xBF80,
+    // 0x7F7FFFFF -> 0x7F80 (RNE rounds up to Inf), 0x7F800000 -> 0x7F80, 0x7F800001 -> 0x7FC0.
+    static constexpr std::uint16_t FloatToBf16(float f) noexcept {
+        const std::uint32_t b = __builtin_bit_cast(std::uint32_t, f);
+
+        if ((b & 0x7FFFFFFFu) > 0x7F800000u)
+        {
+            return static_cast<std::uint16_t>((b >> 16) | 0x0040u);
+        }
+
+        return static_cast<std::uint16_t>((b + 0x7FFFu + ((b >> 16) & 1u)) >> 16);
+    }
+
+    // bf16 -> float, exact: the 16-bit pattern occupies the top half of the
+    // binary32 word.
+    static constexpr float Bf16ToFloat(std::uint16_t h) noexcept {
+        return __builtin_bit_cast(float, static_cast<std::uint32_t>(h) << 16);
+    }
+};
+
+} // namespace detail
+
+
 /// Self-contained IEEE-754 binary16 I/O type (the MSVC fallback; see the
 /// file doc). Round-to-nearest-even conversions, explicit widening,
 /// comparisons — nothing else.
@@ -137,91 +266,14 @@ private:
 
     constexpr F16(std::uint16_t bits, FromBitsTag) noexcept : _mBits(bits) {}
 
-    // float -> binary16, round-to-nearest-even (the F16C conversion
-    // semantics). Verified against the F16C instruction on the reference
-    // cases: 1.0 -> 0x3C00, 2^-24 -> 0x0001, the 2^-25 tie -> 0, 65504 ->
-    // 0x7BFF, 65520 and above -> Inf.
+    // float -> binary16, round-to-nearest-even: the codec's text (detail::HalfCodec).
     static constexpr std::uint16_t FloatToHalf(float f) noexcept {
-        const std::uint32_t b = std::bit_cast<std::uint32_t>(f);
-        const std::uint32_t sign = (b >> 16) & 0x8000u;
-        const std::uint32_t a = b & 0x7FFFFFFFu;
-
-        if (a >= 0x7F800000u)
-        {
-            // Inf or NaN: keep the payload bits [22:13] and set the quiet
-            // bit (0x200) for NaN (F16C's cvtps_ph behavior, mirrored so the
-            // wrapper and the SIMD lane write identical patterns). Inf keeps
-            // the zero mantissa.
-            const std::uint32_t mant = a == 0x7F800000u ? 0u : (((a >> 13) & 0x3FFu) | 0x200u);
-            return static_cast<std::uint16_t>(sign | 0x7C00u | mant);
-        }
-
-        if (a >= 0x477FF000u)
-        {
-            // |f| >= 65520: rounds to Inf (the half maximum is 65504; 65520
-            // is the RNE threshold between 65504 and Inf).
-            return static_cast<std::uint16_t>(sign | 0x7C00u);
-        }
-
-        if (a >= 0x38800000u)
-        {
-            // Normal half (|f| >= 2^-14): RNE at bit 13; the exponent field
-            // converts in place (half bias 15 vs float bias 127, 112 << 23).
-            return static_cast<std::uint16_t>(
-                sign | ((a - 0x38000000u + 0x0FFFu + ((a >> 13) & 1u)) >> 13));
-        }
-
-        if (a < 0x33000000u)
-        {
-            // |f| < 2^-25: rounds to zero (the 2^-25 tie rounds to even,
-            // which is zero).
-            return static_cast<std::uint16_t>(sign);
-        }
-        // Subnormal half: |f| in [2^-25, 2^-14); M = round(2^24 * |f|) in
-        // [0, 1023] (1024 carries into the smallest normal, 0x0400).
-        const std::uint32_t shift = 126u - (a >> 23); // in [14, 24]
-        const std::uint32_t significand = 0x800000u | (a & 0x7FFFFFu);
-        const std::uint32_t m =
-            (significand + (1u << (shift - 1u)) - 1u + ((significand >> shift) & 1u)) >> shift;
-        return static_cast<std::uint16_t>(sign | m);
+        return detail::HalfCodec<detail::ClassTag>::FloatToHalf(f);
     }
 
-    // binary16 -> float, exact (subnormals normalize into float subnormals).
+    // binary16 -> float, exact: the codec's text (detail::HalfCodec).
     static constexpr float HalfToFloat(std::uint16_t h) noexcept {
-        const std::uint32_t sign = static_cast<std::uint32_t>(h & 0x8000u) << 16;
-        const std::uint32_t exp = (h >> 10) & 0x1Fu;
-        const std::uint32_t man = h & 0x3FFu;
-        std::uint32_t bits;
-
-        if (exp == 0x1Fu)
-        {
-            bits = sign | 0x7F800000u | (man << 13); // Inf (man == 0) or NaN
-        } else if (exp == 0u)
-        {
-            if (man == 0u)
-            {
-                bits = sign; // +/-0
-            } else
-            {
-                // Subnormal: value = man * 2^-24. Shift the mantissa up to
-                // the implicit-1 position (bit 10), tracking the exponent.
-                std::uint32_t m = man;
-                int e = -24;
-
-                while ((m & 0x400u) == 0u)
-                {
-                    m <<= 1;
-                    --e;
-                }
-                // value = 1.xxx * 2^(e + 10)
-                bits = sign | (static_cast<std::uint32_t>(e + 137) << 23) | ((m & 0x3FFu) << 13);
-            }
-        } else
-        {
-            bits = sign | ((exp + 112u) << 23) | (man << 13);
-        }
-
-        return std::bit_cast<float>(bits);
+        return detail::HalfCodec<detail::ClassTag>::HalfToFloat(h);
     }
 
     std::uint16_t _mBits = 0;
@@ -328,25 +380,14 @@ private:
 
     constexpr Bf16(std::uint16_t bits, FromBitsTag) noexcept : _mBits(bits) {}
 
-    // float -> bf16, round-to-nearest-even: the AVX2 bit trick the SIMD lane uses. The subnormal
-    // range falls out of the same rounding. A NaN keeps its sign and top payload bits, with the
-    // quiet bit set; Inf keeps its zero mantissa. Checked: 1.0 -> 0x3F80, -1.0 -> 0xBF80,
-    // 0x7F7FFFFF -> 0x7F80 (RNE rounds up to Inf), 0x7F800000 -> 0x7F80, 0x7F800001 -> 0x7FC0.
+    // float -> bf16, round-to-nearest-even: the codec's text (detail::HalfCodec).
     static constexpr std::uint16_t FloatToBf16(float f) noexcept {
-        const std::uint32_t b = std::bit_cast<std::uint32_t>(f);
-
-        if ((b & 0x7FFFFFFFu) > 0x7F800000u)
-        {
-            return static_cast<std::uint16_t>((b >> 16) | 0x0040u);
-        }
-
-        return static_cast<std::uint16_t>((b + 0x7FFFu + ((b >> 16) & 1u)) >> 16);
+        return detail::HalfCodec<detail::ClassTag>::FloatToBf16(f);
     }
 
-    // bf16 -> float, exact: the 16-bit pattern occupies the top half of the
-    // binary32 word.
+    // bf16 -> float, exact: the codec's text (detail::HalfCodec).
     static constexpr float Bf16ToFloat(std::uint16_t h) noexcept {
-        return std::bit_cast<float>(static_cast<std::uint32_t>(h) << 16);
+        return detail::HalfCodec<detail::ClassTag>::Bf16ToFloat(h);
     }
 
     std::uint16_t _mBits = 0;

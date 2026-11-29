@@ -60,8 +60,13 @@
 /// registers as a dispatch client and must be at the baseline tier; a tier unit registers its
 /// tier as carried; the dispatcher's first call asserts the selected tier is in the carried set.
 
-#include <cstdio>
-#include <cstdlib>
+#include <cstdint>
+
+// MSVC spells the float helpers below with the C library's own functions, which <cmath> declares;
+// GCC and Clang spell them with their builtins and need no header.
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <cmath>
+#endif
 
 #if defined(__x86_64__) || defined(_M_X64)
 
@@ -104,6 +109,14 @@
 
 #if (BOYS_ISA_DISPATCH != 0 && BOYS_ISA_DISPATCH != 1)
 #error "BOYS_ISA_DISPATCH is 0 or 1; a build states which shape it has"
+#endif
+
+// A carried tier of a dispatch build names its refusals and defines none (src/boys_tier_guard.cpp
+// does, at baseline), so its object carries no C runtime printing; the UCRT's fprintf is inline.
+// Every other unit keeps them inline, so a header-only client still links without the library.
+#if !(BOYS_ISA_DISPATCH && defined(BOYS_ISA_TIER_UNIT))
+#include <cstdio>
+#include <cstdlib>
 #endif
 
 /// This unit is one carried tier of a dispatch build.
@@ -170,11 +183,121 @@ namespace kernel {
 /// the split.
 using namespace detail;
 
+// The standard-library calls a carried body makes, spelled in the token: an inline std function is
+// emitted at the unit's flags under a name with no tier in it, and two tiers' copies are one name.
+// Each helper is the expression the std body is (a builtin, the IEEE bit test, the C function),
+// so no result moves.
+
+/// The bits of `from` as a `To`: `std::bit_cast` without the function.
+///
+/// \tparam To   the type to read the bits as
+/// \tparam From the type the bits are held in
+/// \param from  the value whose bits are read
+///
+/// \returns `from`'s object representation as a `To`
+template <typename To, typename From>
+constexpr To BitCast(const From& from) noexcept {
+    static_assert(sizeof(To) == sizeof(From), "BitCast reads the same number of bytes");
+    return __builtin_bit_cast(To, from);
+}
+
+/// Whether `x` is an infinity: the binary64 exponent all ones with a zero significand.
+///
+/// \param x the value to classify
+///
+/// \returns `true` for +inf and -inf, `false` for every finite value and every NaN
+constexpr bool IsInf(double x) noexcept {
+    return (BitCast<std::uint64_t>(x) & 0x7FFF'FFFF'FFFF'FFFFull) == 0x7FF0'0000'0000'0000ull;
+}
+
+/// Whether `x` is an infinity: the binary32 exponent all ones with a zero significand.
+///
+/// \param x the value to classify
+///
+/// \returns `true` for +inf and -inf, `false` for every finite value and every NaN
+constexpr bool IsInf(float x) noexcept {
+    return (BitCast<std::uint32_t>(x) & 0x7FFF'FFFFu) == 0x7F80'0000u;
+}
+
+/// `std::exp(float)`: the C library's `expf`, which is what that overload returns.
+///
+/// \param x the argument
+///
+/// \returns `expf(x)`
+inline float ExpF(float x) noexcept {
+#if defined(_MSC_VER) && !defined(__clang__)
+    return ::expf(x);
+#else
+    return __builtin_expf(x);
+#endif
+}
+
+/// `std::sqrt(float)`: the correctly rounded binary32 square root.
+///
+/// \param x the argument
+///
+/// \returns `sqrtf(x)`
+inline float SqrtF(float x) noexcept {
+#if defined(_MSC_VER) && !defined(__clang__)
+    return ::sqrtf(x);
+#else
+    return __builtin_sqrtf(x);
+#endif
+}
+
+/// `std::fma(float, float, float)`: `a * b + c` with one rounding.
+///
+/// \param a the first factor
+/// \param b the second factor
+/// \param c the addend
+///
+/// \returns `fmaf(a, b, c)`
+inline float Fma(float a, float b, float c) noexcept {
+#if defined(_MSC_VER) && !defined(__clang__)
+    return ::fmaf(a, b, c);
+#else
+    return __builtin_fmaf(a, b, c);
+#endif
+}
+
+/// `std::fma(double, double, double)`: `a * b + c` with one rounding. The standard library's
+/// double overload is the C function itself and emits nothing; this overload exists so that a
+/// body templated on its value type spells one call for both.
+///
+/// \param a the first factor
+/// \param b the second factor
+/// \param c the addend
+///
+/// \returns `fma(a, b, c)`
+inline double Fma(double a, double b, double c) noexcept {
+#if defined(_MSC_VER) && !defined(__clang__)
+    return ::fma(a, b, c);
+#else
+    return __builtin_fma(a, b, c);
+#endif
+}
+
 } // namespace kernel
 
 } // namespace BOYS_DETAIL_ISA_NAMESPACE
 
 namespace detail {
+
+/// A table's first element, computed at compile time: `kTable.data()` evaluated as a constant
+/// expression, so no `std::array` member function is ever called - or emitted - by a body that
+/// indexes the table through it. The tables keep their `std::array` type; only the tier-reachable
+/// reads spell `kDataOf<kTable>[i]` in place of `kTable[i]`. Data, not a function: the pointer is
+/// the same constant in every tier.
+///
+/// \tparam kTable a table with static storage duration
+template <const auto& kTable>
+inline constexpr auto kDataOf = kTable.data();
+
+/// A table's element count, as a constant: `kTable.size()` without the member call.
+///
+/// \tparam kTable a table with static storage duration
+template <const auto& kTable>
+inline constexpr auto kSizeOf = kTable.size();
 
 /// The internal spelling the bodies and the tests already use: `boys::detail::X` names this
 /// translation unit's own tier body, and, when no tier body of that name exists, the
@@ -299,6 +422,16 @@ struct Registry {
 /// be: a program has one registry, and each tier announces itself to it.
 inline Registry kTierRegistry;
 
+#if BOYS_ISA_DISPATCH
+/// \cond
+// The two refusals a carried tier's announcement can reach, defined once at baseline in
+// src/boys_tier_guard.cpp: they print and abort, the same text at every tier. Only a carried tier
+// unit names them; every other unit keeps its inline copy in the token below.
+[[noreturn]] void MixedTiers(const char* axis, const char* mine, const char* theirs) noexcept;
+[[noreturn]] void RefusedClientTier(int tier) noexcept;
+/// \endcond
+#endif
+
 } // namespace tier_guard
 
 } // namespace boys::detail
@@ -347,6 +480,12 @@ inline const char* Fp16Profile(int seam) noexcept {
     return seam != 0 ? "the fp16 seam open (BoysFp16=1)" : "the fp16 seam closed (BoysFp16=0)";
 }
 
+#if BOYS_ISA_DISPATCH && defined(BOYS_ISA_TIER_UNIT)
+// A carried tier names the two refusals its announcement can reach and defines neither; the
+// dispatcher's two are never reached from a tier unit.
+using ::boys::detail::tier_guard::MixedTiers;
+using ::boys::detail::tier_guard::RefusedClientTier;
+#else
 /// Refuses a program whose translation units were not compiled alike: one line naming the two
 /// profiles and the axis they disagree on, then an abort.
 ///
@@ -409,6 +548,7 @@ inline const char* Fp16Profile(int seam) noexcept {
     std::abort();
 }
 #endif
+#endif // BOYS_ISA_DISPATCH && defined(BOYS_ISA_TIER_UNIT)
 
 /// Announces this translation unit's two axes, refusing a program that announced both readings
 /// of either. Announcing a value that is already registered is the common case - a program's
@@ -461,6 +601,20 @@ inline void RegisterTier(int isa, int fp16, int role) noexcept {
     }
 }
 
+/// One translation unit's announcement, made before main: the tier this unit's flags name, in a
+/// variable of its own - internal linkage, so every translation unit has one and every one of
+/// them runs. The type is in the token, so a carried tier's constructor is that tier's own
+/// symbol; `detail::tier_guard::kTierProbe` names it.
+///
+/// \tparam kIsaTier  \c BOYS_ISA_AVX2_FMA as this unit reads it
+/// \tparam kFp16Seam \c BOYS_FP16_AXIS as this unit reads it
+/// \tparam kTierRole what this unit is, in a dispatch build
+template <int kIsaTier, int kFp16Seam, int kTierRole = ::boys::detail::tier_guard::kRoleClient>
+struct TierProbe {
+    /// Announces this translation unit's two axes once, before main.
+    TierProbe() noexcept { RegisterTier(kIsaTier, kFp16Seam, kTierRole); }
+};
+
 } // namespace tier_guard
 
 } // namespace kernel
@@ -479,24 +633,12 @@ namespace tier_guard {
 /// declarations add no definition; they make that spelling reach the token-qualified one.
 using ::boys::BOYS_DETAIL_ISA_NAMESPACE::kernel::tier_guard::Announced;
 using ::boys::BOYS_DETAIL_ISA_NAMESPACE::kernel::tier_guard::RegisterTier;
-#if BOYS_ISA_DISPATCH
+using ::boys::BOYS_DETAIL_ISA_NAMESPACE::kernel::tier_guard::TierProbe;
+#if BOYS_ISA_DISPATCH && !defined(BOYS_ISA_TIER_UNIT)
 using ::boys::BOYS_DETAIL_ISA_NAMESPACE::kernel::tier_guard::NoDispatcher;
 using ::boys::BOYS_DETAIL_ISA_NAMESPACE::kernel::tier_guard::SelectedNotCarried;
 #endif
 /// \endcond
-
-/// One translation unit's announcement, made before main: the tier this unit's flags name, in a
-/// variable of its own - internal linkage, so every translation unit has one and every one of
-/// them runs.
-///
-/// \tparam kIsaTier  \c BOYS_ISA_AVX2_FMA as this unit reads it
-/// \tparam kFp16Seam \c BOYS_FP16_AXIS as this unit reads it
-/// \tparam kTierRole what this unit is, in a dispatch build
-template <int kIsaTier, int kFp16Seam, int kTierRole = kRoleClient>
-struct TierProbe {
-    /// Announces this translation unit's two axes once, before main.
-    TierProbe() noexcept { RegisterTier(kIsaTier, kFp16Seam, kTierRole); }
-};
 
 /// What this translation unit is: a carried tier only where the build says so, the dispatcher
 /// only in the unit that defines it, and a client everywhere else - including every unit of a
