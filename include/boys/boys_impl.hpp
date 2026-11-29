@@ -325,7 +325,8 @@ inline double ScaledFarOrderAt(const FarPoint& at, int l) noexcept {
     // The far coefficient table is the one group header the front door does not
     // carry; keep this read in the pre-lean form so a header-only consumer that
     // never calls the far path does not link the archive for it.
-    const double* c = detail::kScaledFarCoeffs.data() + at.block +
+    static constexpr const double* kFarData = detail::kScaledFarCoeffs.data();
+    const double* c = kFarData + at.block +
                       static_cast<std::size_t>(l) * static_cast<std::size_t>(deg + 1);
 
     return ClenshawSplit<backend::ScalarFp64>(c, deg, at.t);

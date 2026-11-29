@@ -97,6 +97,10 @@ COMPILER_GENERATED: dict[str, str] = {
     "__clang_call_terminate": "Clang's noexcept landing pad at -O0: a frame push and two calls "
     "(__cxa_begin_catch, std::terminate), fixed by the compiler, with no instruction the tier "
     "flags select; any copy the linker keeps runs on every x86-64 processor",
+    "??_H@YAXPEAX_K1P6APEAX0@Z@Z": "MSVC's vector-constructor iterator helper, generated for an "
+    "array of non-trivial elements: it calls a constructor through a function pointer and selects "
+    "no instruction the tier flags change; no source names it and any copy runs on every x86-64 "
+    "processor",
 }
 
 # How a compiled wrapper type is recognised: its class name inside a mangled boys symbol. The
