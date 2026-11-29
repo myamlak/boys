@@ -1,6 +1,6 @@
 #include "boys_orders_simd.hpp"
 
-#include "boys/boys.hpp"
+#include "boys_tier_lean.hpp"
 #include "boys/boys_coefficients.hpp"
 // The shipped double partition and the float partitions' whole route space: this unit prebuilds
 // the orders lanes for both schemes and every route the tables offer, and the coarsest forms sit

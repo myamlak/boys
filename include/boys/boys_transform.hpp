@@ -320,31 +320,31 @@ struct BandSpec {
 
 /// The band's description, taken from the table itself rather than restated.
 template <int kIndex> constexpr BandSpec BandOf() noexcept {
-    const OrderPiece& piece = kPieces[static_cast<std::size_t>(kPieceStart[0] + kIndex)];
+    const OrderPiece& piece = kDataOf<kPieces>[static_cast<std::size_t>(kDataOf<kPieceStart>[0] + kIndex)];
     return BandSpec{piece.a, piece.b, piece.deg};
 }
 
 /// The flat coefficient offset of one order's fit in one band.
 template <int kIndex> constexpr std::size_t BandOffset(int order) noexcept {
-    return static_cast<std::size_t>(kPieces[static_cast<std::size_t>(kPieceStart[order] + kIndex)]
+    return static_cast<std::size_t>(kDataOf<kPieces>[static_cast<std::size_t>(kDataOf<kPieceStart>[order] + kIndex)]
                                         .offset);
 }
 
 /// Region A's double table is two bands every order shares, which is what makes
 /// one band's per-order fits a single coefficient matrix.
 constexpr bool SharedBandTable() noexcept {
-    const OrderPiece& first = kPieces[static_cast<std::size_t>(kPieceStart[0])];
-    const OrderPiece& second = kPieces[static_cast<std::size_t>(kPieceStart[0] + 1)];
+    const OrderPiece& first = kDataOf<kPieces>[static_cast<std::size_t>(kDataOf<kPieceStart>[0])];
+    const OrderPiece& second = kDataOf<kPieces>[static_cast<std::size_t>(kDataOf<kPieceStart>[0] + 1)];
 
     for (int order = 0; order <= kMaxOrder; ++order)
     {
-        if (kPieceStart[order + 1] - kPieceStart[order] != 2)
+        if (kDataOf<kPieceStart>[order + 1] - kDataOf<kPieceStart>[order] != 2)
         {
             return false;
         }
 
-        const OrderPiece& lower = kPieces[static_cast<std::size_t>(kPieceStart[order])];
-        const OrderPiece& upper = kPieces[static_cast<std::size_t>(kPieceStart[order] + 1)];
+        const OrderPiece& lower = kDataOf<kPieces>[static_cast<std::size_t>(kDataOf<kPieceStart>[order])];
+        const OrderPiece& upper = kDataOf<kPieces>[static_cast<std::size_t>(kDataOf<kPieceStart>[order] + 1)];
 
         if (lower.a != first.a || lower.b != first.b || lower.deg != first.deg)
         {
@@ -455,7 +455,7 @@ void RegionAProductBand(int nmax, const double* x, double* out, std::size_t coun
 
     for (int order = 0; order <= nmax; ++order)
     {
-        const double* c = kCoeffs.data() + BandOffset<kIndex>(order);
+        const double* c = kDataOf<kCoeffs> + BandOffset<kIndex>(order);
 
         for (int k = 0; k < kWidth; ++k)
         {

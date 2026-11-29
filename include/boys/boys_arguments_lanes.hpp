@@ -59,7 +59,7 @@ typename B::Packed RegionAClenshaw(const typename B::Value* c,
 
 // 4-wide split Clenshaw for one piece; even deg >= 4 only.
 inline __m256d Clenshaw4SplitDeg(const detail::OrderPiece& piece, int deg, __m256d xv) noexcept {
-    return RegionAClenshaw<backend::Avx2Fp64<>>(detail::kCoeffs.data(), piece, deg, xv);
+    return RegionAClenshaw<backend::Avx2Fp64<>>(kDataOf<detail::kCoeffs>, piece, deg, xv);
 }
 
 // The piece's full degree: the degree the lane reads.
@@ -82,8 +82,8 @@ inline __m256d Clenshaw4Split(const detail::OrderPiece& piece, __m256d xv) noexc
 inline void BoysRegionASimd(int n, const double* x, double* out, std::size_t count) noexcept {
     assert(n >= 0 && n <= kMaxBoysOrder);
 
-    const int first = detail::kPieceStart[n];
-    const int last = detail::kPieceStart[n + 1];
+    const int first = kDataOf<detail::kPieceStart>[n];
+    const int last = kDataOf<detail::kPieceStart>[n + 1];
 
     {
         for (std::size_t i = 0; i + 3 < count; i += 4)
@@ -94,7 +94,7 @@ inline void BoysRegionASimd(int n, const double* x, double* out, std::size_t cou
 
             for (int p = first; p < last; ++p)
             {
-                const detail::OrderPiece& piece = detail::kPieces[p];
+                const detail::OrderPiece& piece = kDataOf<detail::kPieces>[p];
                 const __m256d mask =
                     _mm256_and_pd(_mm256_cmp_pd(xv, _mm256_set1_pd(piece.a), _CMP_GE_OQ),
                                   _mm256_cmp_pd(xv, _mm256_set1_pd(piece.b), _CMP_LT_OQ));

@@ -10,6 +10,9 @@
 
 #include "boys_backend_registry.hpp"
 
+#include <array>
+#include <type_traits>
+
 // Boys function kernel. Regions (fixed kmax=32 boundaries, validated against the mpmath
 // reference grid): A [0, x0) per-order Chebyshev fits at split Clenshaw, B [x0, x1) F0 fit +
 // upward recursion, C [x1, inf) asymptotic 1/2 sqrt(pi/x) + upward recursion. std::fma is
@@ -608,8 +611,11 @@ std::span<const FitGranularityInfo> BoysFitGranularities() noexcept {
 
         built[2].regionAPieces = detail::kFlatIntervals;
         built[2].regionADeg = std::max(kUniformReadDeg, kUniformRatReadDeg);
-        built[2].regionAStored = static_cast<int>(std::size(detail::kFlatCoeffs)) +
-                                 detail::kFlatRatStoredTotal;
+        // The count from the table's type: this unit declares the table and does not define it,
+        // and naming the object, even as a template argument, is a reference a Debug link needs.
+        using FlatCoeffsType = std::remove_cvref_t<decltype(detail::kFlatCoeffs)>;
+        built[2].regionAStored =
+            static_cast<int>(std::tuple_size_v<FlatCoeffsType>) + detail::kFlatRatStoredTotal;
         built[2].regionBPieces = 0;
         built[2].regionBDeg = 0;
         built[2].regionBStored = 0;

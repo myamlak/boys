@@ -37,7 +37,7 @@ constexpr bool FlatDegreesCarried() noexcept
 {
     for (std::size_t iv = 0; iv < static_cast<std::size_t>(detail::kFlatIntervals); ++iv)
     {
-        const int deg = detail::kFlatDegs[iv];
+        const int deg = kDataOf<detail::kFlatDegs>[iv];
 
         if (deg < 4 || deg > detail::kFlatReadCap)
         {
@@ -55,7 +55,7 @@ static_assert(FlatDegreesCarried(),
 
 static_assert(std::size(detail::kFlatOffsets) ==
                       static_cast<std::size_t>(detail::kFlatIntervals) + 1 &&
-                  detail::kFlatOffsets[detail::kFlatIntervals] ==
+                  kDataOf<detail::kFlatOffsets>[detail::kFlatIntervals] ==
                       static_cast<int>(std::size(detail::kFlatCoeffs)),
               "the uniform table's offsets must run one per interval and end at the stored "
               "count: the read rule reaches an interval's last coefficient through them, so an "
@@ -65,14 +65,14 @@ static_assert(std::size(detail::kFlatOffsets) ==
 // breaks either refuses at compile time rather than at a caller: every interval is fitted at the
 // one degree kFlatDeg, and every offset steps by the one block kFlatBlock = (kMaxOrder + 1) *
 // (kFlatDeg + 1). The offsets array keeps its readers; this is what lets the locator skip it.
-inline constexpr int kFlatDeg = detail::kFlatDegs[0];
+inline constexpr int kFlatDeg = kDataOf<detail::kFlatDegs>[0];
 inline constexpr int kFlatBlock = (kMaxOrder + 1) * (kFlatDeg + 1);
 
 constexpr bool FlatDegreesUniform() noexcept
 {
     for (std::size_t iv = 0; iv < static_cast<std::size_t>(detail::kFlatIntervals); ++iv)
     {
-        if (detail::kFlatDegs[iv] != kFlatDeg)
+        if (kDataOf<detail::kFlatDegs>[iv] != kFlatDeg)
         {
             return false;
         }
@@ -90,7 +90,7 @@ constexpr bool FlatBlocksUniform() noexcept
 {
     for (std::size_t iv = 0; iv < std::size(detail::kFlatOffsets); ++iv)
     {
-        if (detail::kFlatOffsets[iv] != static_cast<int>(iv) * kFlatBlock)
+        if (kDataOf<detail::kFlatOffsets>[iv] != static_cast<int>(iv) * kFlatBlock)
         {
             return false;
         }
@@ -161,7 +161,7 @@ constexpr bool FlatDegreesCarriedF32() noexcept
 {
     for (std::size_t iv = 0; iv < static_cast<std::size_t>(detail::f32::kFlatIntervalsF32); ++iv)
     {
-        const int deg = detail::f32::kFlatDegsF32[iv];
+        const int deg = kDataOf<detail::f32::kFlatDegsF32>[iv];
 
         if (deg < 4 || deg % 2 != 0 || deg > detail::f32::kFlatReadCapF32)
         {

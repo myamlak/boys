@@ -1,7 +1,6 @@
-#include "boys/boys.hpp"
+#include "boys_tier_lean.hpp"
 #include "boys/boys_coefficients.hpp"
 #include "boys/boys_effective_degrees.hpp"
-#include "boys/kernels.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -143,7 +142,7 @@ typename B::Packed RegionBClenshaw(const typename B::Value* c,
 
 // The fit's full degree, known at compile time.
 inline __m256d ClenshawB4(__m256d xv) noexcept {
-    return RegionBClenshaw<backend::Avx2Fp64<>, detail::kBDeg>(detail::kBcoeffs.data(), 0, xv);
+    return RegionBClenshaw<backend::Avx2Fp64<>, detail::kBDeg>(kDataOf<detail::kBcoeffs>, 0, xv);
 }
 
 } // namespace
@@ -276,7 +275,7 @@ bool DetectF16c() noexcept {
 inline __m256 Clenshaw8SplitF32Deg(const detail::f32::OrderPiece& piece,
                                    int deg,
                                    __m256 xv) noexcept {
-    return RegionAClenshaw<backend::Avx2Fp32<>>(detail::f32::kCoeffs.data(), piece, deg, xv);
+    return RegionAClenshaw<backend::Avx2Fp32<>>(kDataOf<detail::f32::kCoeffs>, piece, deg, xv);
 }
 
 // The piece's full degree.
@@ -287,7 +286,7 @@ inline __m256 Clenshaw8SplitF32(const detail::f32::OrderPiece& piece, __m256 xv)
 // The fit's full degree, known at compile time.
 inline __m256 ClenshawB8F32(__m256 xv) noexcept {
     return RegionBClenshaw<backend::Avx2Fp32<>, detail::f32::kBDeg>(
-        detail::f32::kBcoeffs.data(), 0, xv);
+        kDataOf<detail::f32::kBcoeffs>, 0, xv);
 }
 
 // e^{-x} for 8 floats from the double Taylor table (two 4-wide evaluations).
@@ -387,8 +386,8 @@ void RegionASimdHalf(int n,
                      const typename Lane::HalfT* x,
                      typename Lane::HalfT* out,
                      std::size_t count) noexcept {
-    const int first = detail::f32::kPieceStart[n];
-    const int last = detail::f32::kPieceStart[n + 1];
+    const int first = kDataOf<detail::f32::kPieceStart>[n];
+    const int last = kDataOf<detail::f32::kPieceStart>[n + 1];
 
     {
         for (std::size_t i = 0; i + 7 < count; i += 8)
@@ -398,7 +397,7 @@ void RegionASimdHalf(int n,
 
             for (int p = first; p < last; ++p)
             {
-                const detail::f32::OrderPiece& piece = detail::f32::kPieces[p];
+                const detail::f32::OrderPiece& piece = kDataOf<detail::f32::kPieces>[p];
                 const __m256 mask =
                     _mm256_and_ps(_mm256_cmp_ps(xv, _mm256_set1_ps(piece.a), _CMP_GE_OQ),
                                   _mm256_cmp_ps(xv, _mm256_set1_ps(piece.b), _CMP_LT_OQ));
@@ -447,7 +446,11 @@ void RegionBSimdHalf(int n,
 
     for (std::size_t i = count - (count % 8); i < count; ++i)
     {
-        typename Lane::HalfT batch[kMaxBoysOrder + 1];
+        // Storage, not half objects: the type is implicit-lifetime, so its objects begin here
+        // without its constructor, which would be one untokenized function in both tier objects.
+        using HalfT = typename Lane::HalfT;
+        alignas(HalfT) unsigned char batchStorage[sizeof(HalfT) * (kMaxBoysOrder + 1)];
+        HalfT* const batch = __builtin_launder(reinterpret_cast<HalfT*>(batchStorage));
         Lane::Batch(n, x[i], batch);
 
         for (int l = 0; l <= n; ++l)
@@ -529,7 +532,10 @@ void BoysRegionBSimdF16(int n, const F16* x, F16* out, std::size_t count) noexce
 
     if (!F16cAvailable())
     {
-        F16 batch[kMaxBoysOrder + 1];
+        // Storage, not F16 objects: F16 is implicit-lifetime, so its objects begin here without its
+        // constructor, which would be one untokenized function in both tier objects.
+        alignas(F16) unsigned char batchStorage[sizeof(F16) * (kMaxBoysOrder + 1)];
+        F16* const batch = __builtin_launder(reinterpret_cast<F16*>(batchStorage));
 
         for (std::size_t i = 0; i < count; ++i)
         {
@@ -587,7 +593,10 @@ void BoysRegionBSimdBf16(int n, const Bf16* x, Bf16* out, std::size_t count) noe
 
     if (!F16cAvailable())
     {
-        Bf16 batch[kMaxBoysOrder + 1];
+        // Storage, not Bf16 objects: Bf16 is implicit-lifetime, so its objects begin here without its
+        // constructor, which would be one untokenized function in both tier objects.
+        alignas(Bf16) unsigned char batchStorage[sizeof(Bf16) * (kMaxBoysOrder + 1)];
+        Bf16* const batch = __builtin_launder(reinterpret_cast<Bf16*>(batchStorage));
 
         for (std::size_t i = 0; i < count; ++i)
         {
@@ -687,7 +696,10 @@ void BoysRegionASimdF16(int n, const F16* x, F16* out, std::size_t count) noexce
 void BoysRegionBSimdF16(int n, const F16* x, F16* out, std::size_t count) noexcept {
     assert(n >= 0 && n <= kMaxBoysOrder);
 
-    F16 batch[kMaxBoysOrder + 1];
+    // Storage, not F16 objects: F16 is implicit-lifetime, so its objects begin here without its
+    // constructor, which would be one untokenized function in both tier objects.
+    alignas(F16) unsigned char batchStorage[sizeof(F16) * (kMaxBoysOrder + 1)];
+    F16* const batch = __builtin_launder(reinterpret_cast<F16*>(batchStorage));
 
     for (std::size_t i = 0; i < count; ++i)
     {
@@ -721,7 +733,10 @@ void BoysRegionASimdBf16(int n, const Bf16* x, Bf16* out, std::size_t count) noe
 void BoysRegionBSimdBf16(int n, const Bf16* x, Bf16* out, std::size_t count) noexcept {
     assert(n >= 0 && n <= kMaxBoysOrder);
 
-    Bf16 batch[kMaxBoysOrder + 1];
+    // Storage, not Bf16 objects: Bf16 is implicit-lifetime, so its objects begin here without its
+    // constructor, which would be one untokenized function in both tier objects.
+    alignas(Bf16) unsigned char batchStorage[sizeof(Bf16) * (kMaxBoysOrder + 1)];
+    Bf16* const batch = __builtin_launder(reinterpret_cast<Bf16*>(batchStorage));
 
     for (std::size_t i = 0; i < count; ++i)
     {
@@ -752,9 +767,10 @@ void BoysRegionCSimdBf16(int n, const Bf16* x, Bf16* out, std::size_t count) noe
 
 #endif // BOYS_SIMD_X86
 
-// One copy of the backend table's packed half. In a dispatch build only the AVX2 tier's copy of
-// this unit defines it; the baseline copy's entries are not in the table.
-#if !BOYS_ISA_DISPATCH || BOYS_ISA_AVX2_FMA
+// The backend table's packed half. In a dispatch build it is the AVX2 tier's tokenized entry, and
+// the baseline caller (boys_dispatch.cpp) asks the machine before entering it: a function compiled
+// at AVX2 must not be entered to learn whether AVX2 exists, because its prologue is the compiler's.
+#if !BOYS_ISA_DISPATCH
 
 // The packed half of the backend table: this unit's flags are what make its contraction answer
 // differ from the scalar one, so the pair is measured here, and it is listed only where the tier
@@ -782,4 +798,26 @@ std::size_t AppendPackedBackends(BackendInfo* out) noexcept {
 } // namespace detail
 } // namespace boys::backend
 
-#endif // !BOYS_ISA_DISPATCH || BOYS_ISA_AVX2_FMA
+#elif BOYS_ISA_AVX2_FMA
+
+namespace boys {
+
+inline namespace BOYS_DETAIL_ISA_NAMESPACE {
+
+namespace kernel {
+
+std::size_t AppendPackedBackends(backend::BackendInfo* out) noexcept {
+    out[0] = backend::BackendInfo{backend::Avx2Fp64<>::kName, backend::Avx2Fp64<>::Contracts(),
+                                  backend::Avx2Fp64<>::kRoute};
+    out[1] = backend::BackendInfo{backend::Avx2Fp32<>::kName, backend::Avx2Fp32<>::Contracts(),
+                                  backend::Avx2Fp32<>::kRoute};
+    return 2;
+}
+
+} // namespace kernel
+
+} // namespace BOYS_DETAIL_ISA_NAMESPACE
+
+} // namespace boys
+
+#endif // !BOYS_ISA_DISPATCH

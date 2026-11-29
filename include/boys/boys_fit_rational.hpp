@@ -45,9 +45,9 @@ struct RationalFit {
                           kAlwaysFalse<Tag>,
                       "this read needs boys/boys_coefficients_d_coarse_rat.hpp: include that "
                       "header before boys/boys.hpp in the translation unit that names the shipped rational route");
-        const double* c = detail::kRatACoeffs.data() + detail::kRatAOffset[index];
-        const int m = detail::kRatANumDeg[index];
-        const int k = detail::kRatADenDeg[index];
+        const double* c = kDataOf<detail::kRatACoeffs> + kDataOf<detail::kRatAOffset>[index];
+        const int m = kDataOf<detail::kRatANumDeg>[index];
+        const int k = kDataOf<detail::kRatADenDeg>[index];
         double num = c[m];
 
         for (int j = m - 1; j >= 0; --j)
@@ -73,11 +73,11 @@ struct RationalFit {
     // The region-B seed from the region's own minimax pair.
     static double RegionBSeed(double x) noexcept {
         const double t = 2.0 * (x - kX0) / (kFlatHi - kX0) - 1.0;
-        double num = detail::kRatBnum[detail::kRatBnumDeg];
+        double num = kDataOf<detail::kRatBnum>[detail::kRatBnumDeg];
 
         for (int j = detail::kRatBnumDeg - 1; j >= 0; --j)
         {
-            num = backend::ScalarFp64::MulAdd(num, t, detail::kRatBnum[j]);
+            num = backend::ScalarFp64::MulAdd(num, t, kDataOf<detail::kRatBnum>[j]);
         }
 
         if constexpr (detail::kRatBdenDeg == 0)
@@ -85,11 +85,11 @@ struct RationalFit {
             return num;
         }
 
-        double den = detail::kRatBden[detail::kRatBdenDeg - 1];
+        double den = kDataOf<detail::kRatBden>[detail::kRatBdenDeg - 1];
 
         for (int j = detail::kRatBdenDeg - 2; j >= 0; --j)
         {
-            den = backend::ScalarFp64::MulAdd(den, t, detail::kRatBden[j]);
+            den = backend::ScalarFp64::MulAdd(den, t, kDataOf<detail::kRatBden>[j]);
         }
 
         den = backend::ScalarFp64::MulAdd(den, t, 1.0);
@@ -138,9 +138,9 @@ struct RationalFitNarrow {
                           kAlwaysFalse<Tag>,
                       "this read needs boys/boys_coefficients_d_narrow_rat.hpp: include that "
                       "header before boys/boys.hpp in the translation unit that names the narrow rational route");
-        const double* c = detail::kNarrowRatACoeffs.data() + detail::kNarrowRatAOffset[index];
-        const int m = detail::kNarrowRatANumDeg[index];
-        const int k = detail::kNarrowRatADenDeg[index];
+        const double* c = kDataOf<detail::kNarrowRatACoeffs> + kDataOf<detail::kNarrowRatAOffset>[index];
+        const int m = kDataOf<detail::kNarrowRatANumDeg>[index];
+        const int k = kDataOf<detail::kNarrowRatADenDeg>[index];
         double num = c[m];
 
         for (int j = m - 1; j >= 0; --j)
@@ -172,12 +172,12 @@ struct RationalFitNarrow {
                       "this read needs boys/boys_coefficients_d_narrow_rat.hpp: include that "
                       "header before boys/boys.hpp in the translation unit that names the narrow rational route");
         const std::size_t index = static_cast<std::size_t>(NarrowBPieceOf(x));
-        const double a = detail::kNarrowBEdges[index];
-        const double b = detail::kNarrowBEdges[index + 1];
+        const double a = kDataOf<detail::kNarrowBEdges>[index];
+        const double b = kDataOf<detail::kNarrowBEdges>[index + 1];
         const double t = 2.0 * (x - a) / (b - a) - 1.0;
-        const double* c = detail::kNarrowRatBCoeffs.data() + detail::kNarrowRatBOffset[index];
-        const int m = detail::kNarrowRatBNumDeg[index];
-        const int k = detail::kNarrowRatBDenDeg[index];
+        const double* c = kDataOf<detail::kNarrowRatBCoeffs> + kDataOf<detail::kNarrowRatBOffset>[index];
+        const int m = kDataOf<detail::kNarrowRatBNumDeg>[index];
+        const int k = kDataOf<detail::kNarrowRatBDenDeg>[index];
         double num = c[m];
 
         for (int j = m - 1; j >= 0; --j)
@@ -219,8 +219,8 @@ inline double RationalPieceAtCut(std::size_t index, int numDeg, int denDeg, doub
                       kAlwaysFalse<Tag>,
                   "this read needs boys/boys_coefficients_d_coarse_rat.hpp: include that header before boys/boys.hpp "
                   "in the translation unit that names the shipped rational route");
-    const double* c = detail::kRatACoeffs.data() + detail::kRatAOffset[index];
-    const int storedNumDeg = detail::kRatANumDeg[index];
+    const double* c = kDataOf<detail::kRatACoeffs> + kDataOf<detail::kRatAOffset>[index];
+    const int storedNumDeg = kDataOf<detail::kRatANumDeg>[index];
     double num = c[numDeg];
 
     for (int j = numDeg - 1; j >= 0; --j)
@@ -255,8 +255,8 @@ inline double RationalPieceNarrowAtCut(std::size_t index,
                       kAlwaysFalse<Tag>,
                   "this read needs boys/boys_coefficients_d_narrow_rat.hpp: include that header before boys/boys.hpp "
                   "in the translation unit that names the narrow rational route");
-    const double* c = detail::kNarrowRatACoeffs.data() + detail::kNarrowRatAOffset[index];
-    const int storedNumDeg = detail::kNarrowRatANumDeg[index];
+    const double* c = kDataOf<detail::kNarrowRatACoeffs> + kDataOf<detail::kNarrowRatAOffset>[index];
+    const int storedNumDeg = kDataOf<detail::kNarrowRatANumDeg>[index];
     double num = c[numDeg];
 
     for (int j = numDeg - 1; j >= 0; --j)
@@ -281,11 +281,11 @@ inline double RationalPieceNarrowAtCut(std::size_t index,
 
 // The region-B seed at a cut pair; same reading as RationalFit::RegionBSeed.
 inline double RationalSeedAtCut(int numDeg, int denDeg, double t) noexcept {
-    double num = detail::kRatBnum[numDeg];
+    double num = kDataOf<detail::kRatBnum>[numDeg];
 
     for (int j = numDeg - 1; j >= 0; --j)
     {
-        num = backend::ScalarFp64::MulAdd(num, t, detail::kRatBnum[j]);
+        num = backend::ScalarFp64::MulAdd(num, t, kDataOf<detail::kRatBnum>[j]);
     }
 
     if (denDeg == 0)
@@ -293,11 +293,11 @@ inline double RationalSeedAtCut(int numDeg, int denDeg, double t) noexcept {
         return num;
     }
 
-    double den = detail::kRatBden[denDeg - 1];
+    double den = kDataOf<detail::kRatBden>[denDeg - 1];
 
     for (int j = denDeg - 2; j >= 0; --j)
     {
-        den = backend::ScalarFp64::MulAdd(den, t, detail::kRatBden[j]);
+        den = backend::ScalarFp64::MulAdd(den, t, kDataOf<detail::kRatBden>[j]);
     }
 
     return num / backend::ScalarFp64::MulAdd(den, t, 1.0);

@@ -127,7 +127,7 @@ __m256 StepMulSub(__m256 a, __m256 b, __m256 c) noexcept {
 // given, so it is checked against it: a regenerated table with per-order degrees sends the
 // entry to the certified scalar fits instead of to a wrong answer.
 inline bool PiecesShareShape() noexcept {
-    const int perOrder = kPieceStart[1] - kPieceStart[0];
+    const int perOrder = kDataOf<kPieceStart>[1] - kDataOf<kPieceStart>[0];
 
     if (perOrder < 1)
     {
@@ -136,7 +136,7 @@ inline bool PiecesShareShape() noexcept {
 
     for (int n = 0; n <= kMaxBoysOrder; ++n)
     {
-        if (kPieceStart[n + 1] - kPieceStart[n] != perOrder)
+        if (kDataOf<kPieceStart>[n + 1] - kDataOf<kPieceStart>[n] != perOrder)
         {
             return false;
         }
@@ -144,11 +144,11 @@ inline bool PiecesShareShape() noexcept {
 
     for (int p = 0; p < perOrder; ++p)
     {
-        const OrderPiece& shape = kPieces[kPieceStart[0] + p];
+        const OrderPiece& shape = kDataOf<kPieces>[kDataOf<kPieceStart>[0] + p];
 
         for (int n = 1; n <= kMaxBoysOrder; ++n)
         {
-            const OrderPiece& other = kPieces[kPieceStart[n] + p];
+            const OrderPiece& other = kDataOf<kPieces>[kDataOf<kPieceStart>[n] + p];
 
             if (other.a != shape.a || other.b != shape.b || other.deg != shape.deg)
             {
@@ -587,7 +587,7 @@ const double* ShippedCoeffTable() noexcept {
                           kAlwaysFalse<std::integral_constant<bool, kHorner>>,
                       "this scheme reads boys/boys_coefficients_d_coarse_mono.hpp: include that "
                       "header before boys/boys.hpp in the translation unit that names this scheme");
-        return kMonoCoeffs.data();
+        return kDataOf<kMonoCoeffs>;
     }
     else
     {
@@ -596,7 +596,7 @@ const double* ShippedCoeffTable() noexcept {
                           kAlwaysFalse<std::integral_constant<bool, kHorner>>,
                       "this scheme reads boys/boys_coefficients_d_coarse_cheb.hpp: include that "
                       "header before boys/boys.hpp in the translation unit that names this scheme");
-        return kCoeffs.data();
+        return kDataOf<kCoeffs>;
     }
 }
 
@@ -610,11 +610,11 @@ void OrdersBody(int nmax, double x, double* out, std::size_t stride, Degrees deg
     const double* const table = ShippedCoeffTable<kScheme == OrdersScheme::kHorner>();
 
     const OrderPiece& piece = FindPiece(0, x);
-    const int index = static_cast<int>(&piece - kPieces.data()) - kPieceStart[0];
+    const int index = static_cast<int>(&piece - kDataOf<kPieces>) - kDataOf<kPieceStart>[0];
     const int orderStride =
-        kPieces[kPieceStart[1] + index].offset - piece.offset; // equal to nmax for the rest
-    const int pieceStride = kPieceStart[1] - kPieceStart[0];
-    const std::size_t firstFlat = static_cast<std::size_t>(kPieceStart[0] + index);
+        kDataOf<kPieces>[kDataOf<kPieceStart>[1] + index].offset - piece.offset; // equal to nmax for the rest
+    const int pieceStride = kDataOf<kPieceStart>[1] - kDataOf<kPieceStart>[0];
+    const std::size_t firstFlat = static_cast<std::size_t>(kDataOf<kPieceStart>[0] + index);
 
     const double* const base = table + piece.offset;
     const double t = std::fma(x - piece.a, 2.0 / (piece.b - piece.a), -1.0);
@@ -662,7 +662,7 @@ void OrdersBody(int nmax, double x, double* out, std::size_t stride, Degrees deg
 // checked against the table. The degree is the interval's own and not one stride: a group's
 // four orders are one argument's and share it.
 static_assert(std::size(kFlatOffsets) == static_cast<std::size_t>(kFlatIntervals) + 1 &&
-                  kFlatOffsets[kFlatIntervals] == static_cast<int>(std::size(kFlatCoeffs)),
+                  kDataOf<kFlatOffsets>[kFlatIntervals] == static_cast<int>(std::size(kFlatCoeffs)),
               "the uniform grid is addressed as [interval][order][coefficient] through the "
               "offsets, so they must run one per interval and end at the stored count");
 static_assert(std::size(kFlatMonoCoeffs) == std::size(kFlatCoeffs),
@@ -699,7 +699,7 @@ const double* FlatCoeffTable() noexcept {
                 kAlwaysFalse<std::integral_constant<bool, kHorner>>,
             "this scheme reads boys/boys_coefficients_d_uniform_mono.hpp: include that "
             "header before boys/boys.hpp in the translation unit that names this scheme");
-        return kFlatMonoCoeffs.data();
+        return kDataOf<kFlatMonoCoeffs>;
     }
     if constexpr (!kHorner)
     {
@@ -709,7 +709,7 @@ const double* FlatCoeffTable() noexcept {
                 kAlwaysFalse<std::integral_constant<bool, kHorner>>,
             "this scheme reads boys/boys_coefficients_d_uniform_cheb.hpp: include that "
             "header before boys/boys.hpp in the translation unit that names this scheme");
-        return kFlatCoeffs.data();
+        return kDataOf<kFlatCoeffs>;
     }
 }
 
@@ -722,7 +722,7 @@ const double* FlatTransposedCoeffTable() noexcept {
                           kAlwaysFalse<std::integral_constant<bool, kHorner>>,
                       "this scheme reads boys/boys_coefficients_d_uniform_mono_transposed.hpp: "
                       "include that header before boys/boys.hpp in the translation unit that names this scheme");
-        return kFlatTransposedMonoCoeffs.data();
+        return kDataOf<kFlatTransposedMonoCoeffs>;
     }
     if constexpr (!kHorner)
     {
@@ -731,7 +731,7 @@ const double* FlatTransposedCoeffTable() noexcept {
                           kAlwaysFalse<std::integral_constant<bool, kHorner>>,
                       "this scheme reads boys/boys_coefficients_d_uniform_cheb_transposed.hpp: "
                       "include that header before boys/boys.hpp in the translation unit that names this scheme");
-        return kFlatTransposedCoeffs.data();
+        return kDataOf<kFlatTransposedCoeffs>;
     }
 }
 
@@ -828,7 +828,7 @@ void NarrowGeometry(int l,
     for (int j = 0; j < 4; ++j)
     {
         const OrderPiece& piece = FindNarrowAPiece(l + j, x);
-        const std::size_t flat = static_cast<std::size_t>(&piece - kNarrowAPieces.data());
+        const std::size_t flat = static_cast<std::size_t>(&piece - kDataOf<kNarrowAPieces>);
         off[j] = piece.offset;
         degs[j] = degrees.At(flat, piece.deg);
         // The shipped lane's own mapping, so a lane's value here is the value
@@ -877,7 +877,7 @@ const double* NarrowACoeffTable() noexcept {
                           kAlwaysFalse<std::integral_constant<bool, kHorner>>,
                       "this scheme reads boys/boys_coefficients_d_narrow_mono.hpp: include that "
                       "header before boys/boys.hpp in the translation unit that names this scheme");
-        return kNarrowAMonoCoeffs.data();
+        return kDataOf<kNarrowAMonoCoeffs>;
     }
     if constexpr (!kHorner)
     {
@@ -886,7 +886,7 @@ const double* NarrowACoeffTable() noexcept {
                           kAlwaysFalse<std::integral_constant<bool, kHorner>>,
                       "this scheme reads boys/boys_coefficients_d_narrow_cheb.hpp: include that "
                       "header before boys/boys.hpp in the translation unit that names this scheme");
-        return kNarrowACoeffs.data();
+        return kDataOf<kNarrowACoeffs>;
     }
 }
 
@@ -916,7 +916,7 @@ void NarrowOrdersBody(int nmax,
     for (; l <= nmax; ++l)
     {
         const OrderPiece& piece = FindNarrowAPiece(l, x);
-        const std::size_t flat = static_cast<std::size_t>(&piece - kNarrowAPieces.data());
+        const std::size_t flat = static_cast<std::size_t>(&piece - kDataOf<kNarrowAPieces>);
         const double t = std::fma(x - piece.a, 2.0 / (piece.b - piece.a), -1.0);
 
         out[static_cast<std::size_t>(l) * stride] = ScalarFit<kMulAddRoute, kScheme>(
@@ -1094,9 +1094,9 @@ __m256d RationalGroup(const double* coeffs,
 
     return RationalGroupAt<kMulAddRoute>(coeffs,
                            flat,
-                           _mm_i32gather_epi32(kRatAOffset.data(), flat, 4),
-                           _mm_i32gather_epi32(kRatANumDeg.data(), flat, 4),
-                           _mm_i32gather_epi32(kRatADenDeg.data(), flat, 4),
+                           _mm_i32gather_epi32(kDataOf<kRatAOffset>, flat, 4),
+                           _mm_i32gather_epi32(kDataOf<kRatANumDeg>, flat, 4),
+                           _mm_i32gather_epi32(kDataOf<kRatADenDeg>, flat, 4),
                            pairs,
                            tv);
 }
@@ -1115,10 +1115,10 @@ void RationalOrdersBody(int nmax,
 
     const double* const shippedTable = ShippedCoeffTable<kScheme == EvalScheme::kHorner>();
     const OrderPiece& piece = FindPiece(0, x);
-    const int index = static_cast<int>(&piece - kPieces.data()) - kPieceStart[0];
-    const int orderStride = kPieces[kPieceStart[1] + index].offset - piece.offset;
-    const int pieceStride = kPieceStart[1] - kPieceStart[0];
-    const std::size_t firstFlat = static_cast<std::size_t>(kPieceStart[0] + index);
+    const int index = static_cast<int>(&piece - kDataOf<kPieces>) - kDataOf<kPieceStart>[0];
+    const int orderStride = kDataOf<kPieces>[kDataOf<kPieceStart>[1] + index].offset - piece.offset;
+    const int pieceStride = kDataOf<kPieceStart>[1] - kDataOf<kPieceStart>[0];
+    const std::size_t firstFlat = static_cast<std::size_t>(kDataOf<kPieceStart>[0] + index);
 
     const double* const base = shippedTable + piece.offset;
     static_assert(
@@ -1127,7 +1127,7 @@ void RationalOrdersBody(int nmax,
             kAlwaysFalse<std::integral_constant<EvalScheme, kScheme>>,
         "this route reads boys/boys_coefficients_d_coarse_rat.hpp: include that header "
         "in the translation unit that names this scheme");
-    const double* const ratCoeffs = kRatACoeffs.data();
+    const double* const ratCoeffs = kDataOf<kRatACoeffs>;
     const double t = 2.0 * (x - piece.a) / (piece.b - piece.a) - 1.0;
 
     const __m128i step = _mm_set_epi32(3 * orderStride, 2 * orderStride, orderStride, 0);
@@ -1139,7 +1139,7 @@ void RationalOrdersBody(int nmax,
     // a prefix.
     int served = 0;
 
-    while (served <= nmax && x >= kTierThresholds[static_cast<std::size_t>(served)])
+    while (served <= nmax && x >= kDataOf<kTierThresholds>[static_cast<std::size_t>(served)])
     {
         ++served;
     }
@@ -1223,11 +1223,11 @@ void NarrowRationalOrdersBody(int nmax,
             kAlwaysFalse<std::integral_constant<EvalScheme, kScheme>>,
         "this route reads boys/boys_coefficients_d_narrow_rat.hpp: include that header "
         "in the translation unit that names this scheme");
-    const double* const ratCoeffs = kNarrowRatACoeffs.data();
+    const double* const ratCoeffs = kDataOf<kNarrowRatACoeffs>;
 
     int served = 0;
 
-    while (served <= nmax && x >= kTierThresholds[static_cast<std::size_t>(served)])
+    while (served <= nmax && x >= kDataOf<kTierThresholds>[static_cast<std::size_t>(served)])
     {
         ++served;
     }
@@ -1236,14 +1236,14 @@ void NarrowRationalOrdersBody(int nmax,
 
     const auto routeOrder = [&](int l) {
         const OrderPiece& piece = narrowPiece(l);
-        const std::size_t flat = static_cast<std::size_t>(&piece - kNarrowAPieces.data());
+        const std::size_t flat = static_cast<std::size_t>(&piece - kDataOf<kNarrowAPieces>);
         const double t = std::fma(x - piece.a, 2.0 / (piece.b - piece.a), -1.0);
         return RationalPieceNarrowAtCut(flat, pairs.num[flat], pairs.den[flat], t);
     };
 
     const auto partitionOrder = [&](int l) {
         const OrderPiece& piece = narrowPiece(l);
-        const std::size_t flat = static_cast<std::size_t>(&piece - kNarrowAPieces.data());
+        const std::size_t flat = static_cast<std::size_t>(&piece - kDataOf<kNarrowAPieces>);
         const double t = std::fma(x - piece.a, 2.0 / (piece.b - piece.a), -1.0);
         return ScalarFit<kMulAddRoute, kOrdersScheme>(
             table + piece.offset, degrees.At(flat, piece.deg), t);
@@ -1277,12 +1277,12 @@ void NarrowRationalOrdersBody(int nmax,
                 {
                     const OrderPiece& piece = narrowPiece(l + j);
                     const std::size_t flat =
-                        static_cast<std::size_t>(&piece - kNarrowAPieces.data());
+                        static_cast<std::size_t>(&piece - kDataOf<kNarrowAPieces>);
 
                     flatIdx[j] = static_cast<int>(flat);
-                    off[j] = kNarrowRatAOffset[flat];
-                    storedN[j] = kNarrowRatANumDeg[flat];
-                    storedD[j] = kNarrowRatADenDeg[flat];
+                    off[j] = kDataOf<kNarrowRatAOffset>[flat];
+                    storedN[j] = kDataOf<kNarrowRatANumDeg>[flat];
+                    storedD[j] = kDataOf<kNarrowRatADenDeg>[flat];
                     mapped[j] = std::fma(x - piece.a, 2.0 / (piece.b - piece.a), -1.0);
                 }
 
@@ -1400,7 +1400,7 @@ F32Group BuildF32Group(const float* table, int l, float x, Degrees degrees) noex
     for (int j = 0; j < 8; ++j)
     {
         const f32::OrderPiece& piece = FindPieceF32(l + j, x);
-        const auto flat = static_cast<std::size_t>(&piece - f32::kPieces.data());
+        const auto flat = static_cast<std::size_t>(&piece - kDataOf<f32::kPieces>);
 
         group.base[j] = piece.offset;
         group.stored[j] = piece.deg;
@@ -1446,7 +1446,7 @@ F32Group BuildF32NarrowGroup(const float* table, int l, float x, Degrees degrees
     for (int j = 0; j < 8; ++j)
     {
         const f32::OrderPiece& piece = FindNarrowPieceF32(l + j, x);
-        const auto flat = static_cast<std::size_t>(&piece - f32::kNarrowAPiecesF32.data());
+        const auto flat = static_cast<std::size_t>(&piece - kDataOf<f32::kNarrowAPiecesF32>);
 
         group.base[j] = piece.offset;
         group.stored[j] = piece.deg;
@@ -1701,7 +1701,7 @@ const float* F32ShippedCoeffTable() noexcept {
                 kAlwaysFalse<std::integral_constant<bool, kHorner>>,
             "this scheme reads boys/boys_coefficients_f32_coarse_mono.hpp: include that "
             "header before boys/boys.hpp in the translation unit that names this scheme");
-        return f32::kMonoCoeffs.data();
+        return kDataOf<f32::kMonoCoeffs>;
     }
     if constexpr (!kHorner)
     {
@@ -1711,7 +1711,7 @@ const float* F32ShippedCoeffTable() noexcept {
                 kAlwaysFalse<std::integral_constant<bool, kHorner>>,
             "this scheme reads boys/boys_coefficients_f32_coarse_cheb.hpp: include that "
             "header before boys/boys.hpp in the translation unit that names this scheme");
-        return f32::kCoeffs.data();
+        return kDataOf<f32::kCoeffs>;
     }
 }
 
@@ -1725,7 +1725,7 @@ const float* F32NarrowACoeffTable() noexcept {
                 kAlwaysFalse<std::integral_constant<bool, kHorner>>,
             "this scheme reads boys/boys_coefficients_f32_narrow_mono.hpp: include that "
             "header before boys/boys.hpp in the translation unit that names this scheme");
-        return f32::kNarrowAMonoCoeffsF32.data();
+        return kDataOf<f32::kNarrowAMonoCoeffsF32>;
     }
     if constexpr (!kHorner)
     {
@@ -1735,7 +1735,7 @@ const float* F32NarrowACoeffTable() noexcept {
                 kAlwaysFalse<std::integral_constant<bool, kHorner>>,
             "this scheme reads boys/boys_coefficients_f32_narrow_cheb.hpp: include that "
             "header before boys/boys.hpp in the translation unit that names this scheme");
-        return f32::kNarrowACoeffsF32.data();
+        return kDataOf<f32::kNarrowACoeffsF32>;
     }
 }
 
@@ -1755,7 +1755,7 @@ void F32OrdersBody(int nmax, float x, float* out, Degrees degrees) noexcept {
     for (; l <= nmax; ++l)
     {
         const f32::OrderPiece& piece = FindPieceF32(l, x);
-        const auto flat = static_cast<std::size_t>(&piece - f32::kPieces.data());
+        const auto flat = static_cast<std::size_t>(&piece - kDataOf<f32::kPieces>);
 
         out[l] = F32ScalarFit<kMulAddRoute, kScheme>(
             table, piece.offset, degrees.At(flat, piece.deg),
@@ -1784,7 +1784,7 @@ void F32NarrowOrdersBody(int nmax, float x, float* out, Degrees degrees) noexcep
     for (; l <= nmax; ++l)
     {
         const f32::OrderPiece& piece = FindNarrowPieceF32(l, x);
-        const auto flat = static_cast<std::size_t>(&piece - f32::kNarrowAPiecesF32.data());
+        const auto flat = static_cast<std::size_t>(&piece - kDataOf<f32::kNarrowAPiecesF32>);
 
         out[l] = F32ScalarFit<kMulAddRoute, kScheme>(
             table, piece.offset, degrees.At(flat, piece.deg),
@@ -1831,7 +1831,7 @@ F32RatGroup BuildF32RatGroup(int l, float x, CutPairs cuts) noexcept {
     for (int j = 0; j < 8; ++j)
     {
         const f32::RatPiece& piece = FindRatPieceF32(l + j, x);
-        const std::size_t flat = static_cast<std::size_t>(&piece - f32::kRatAPieces.data());
+        const std::size_t flat = static_cast<std::size_t>(&piece - kDataOf<f32::kRatAPieces>);
 
         group.base[j] = piece.offset;
         group.storednum[j] = piece.numdeg;
@@ -1864,7 +1864,7 @@ F32RatGroup BuildF32NarrowRatGroup(int l, float x, CutPairs cuts) noexcept {
     {
         const f32::RatPiece& piece = FindNarrowRatPieceF32(l + j, x);
         const std::size_t flat =
-            static_cast<std::size_t>(&piece - f32::kNarrowRatAPiecesF32.data());
+            static_cast<std::size_t>(&piece - kDataOf<f32::kNarrowRatAPiecesF32>);
 
         group.base[j] = piece.offset;
         group.storednum[j] = piece.numdeg;
@@ -1961,13 +1961,13 @@ void F32RationalBody(int nmax, float x, float* out, CutPairs cuts) noexcept {
     {
         _mm256_storeu_ps(
             out + l,
-            F32RationalGroup<kMulAddRoute>(BuildF32RatGroup(l, x, cuts), f32::kRatACoeffs.data()));
+            F32RationalGroup<kMulAddRoute>(BuildF32RatGroup(l, x, cuts), kDataOf<f32::kRatACoeffs>));
     }
 
     for (; l <= nmax; ++l)
     {
         const f32::RatPiece& piece = FindRatPieceF32(l, x);
-        const std::size_t index = static_cast<std::size_t>(&piece - f32::kRatAPieces.data());
+        const std::size_t index = static_cast<std::size_t>(&piece - kDataOf<f32::kRatAPieces>);
         const float t = 2.0f * (x - piece.a) / (piece.b - piece.a) - 1.0f;
 
         // The partition is the one this body's table is: the tail reads the
@@ -1994,14 +1994,14 @@ void F32NarrowRationalBody(int nmax, float x, float* out, CutPairs cuts) noexcep
     {
         _mm256_storeu_ps(out + l,
                          F32RationalGroup<kMulAddRoute>(BuildF32NarrowRatGroup(l, x, cuts),
-                                                        f32::kNarrowRatACoeffsF32.data()));
+                                                        kDataOf<f32::kNarrowRatACoeffsF32>));
     }
 
     for (; l <= nmax; ++l)
     {
         const f32::RatPiece& piece = FindNarrowRatPieceF32(l, x);
         const std::size_t index =
-            static_cast<std::size_t>(&piece - f32::kNarrowRatAPiecesF32.data());
+            static_cast<std::size_t>(&piece - kDataOf<f32::kNarrowRatAPiecesF32>);
         const float t = 2.0f * (x - piece.a) / (piece.b - piece.a) - 1.0f;
 
         out[l] = RationalPieceF32AtCut<FitGranularity::kNarrow>(

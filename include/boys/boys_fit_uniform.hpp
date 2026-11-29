@@ -133,12 +133,12 @@ constexpr bool FlatRatPairsCarried() noexcept
 {
     for (std::size_t iv = 0; iv < static_cast<std::size_t>(detail::kFlatRatIntervals); ++iv)
     {
-        const int m = detail::kFlatRatNumDeg[iv];
-        const int k = detail::kFlatRatDenDeg[iv];
+        const int m = kDataOf<detail::kFlatRatNumDeg>[iv];
+        const int k = kDataOf<detail::kFlatRatDenDeg>[iv];
 
-        if (m < 1 || k < 1 || detail::kFlatRatStored[iv] != m + 1 + k ||
-            detail::kFlatRatOffsets[iv + 1] - detail::kFlatRatOffsets[iv] !=
-                (kMaxBoysOrder + 1) * detail::kFlatRatStored[iv])
+        if (m < 1 || k < 1 || kDataOf<detail::kFlatRatStored>[iv] != m + 1 + k ||
+            kDataOf<detail::kFlatRatOffsets>[iv + 1] - kDataOf<detail::kFlatRatOffsets>[iv] !=
+                (kMaxBoysOrder + 1) * kDataOf<detail::kFlatRatStored>[iv])
         {
             return false;
         }
@@ -196,12 +196,12 @@ inline double RationalUniformOrderAt(const FlatPoint& at, int l) noexcept {
                       kAlwaysFalse<Tag>,
                   "this read needs boys/boys_coefficients_d_uniform_rat.hpp: include that "
                   "header before boys/boys.hpp in the translation unit that names the uniform rational route");
-    const std::size_t stored = static_cast<std::size_t>(detail::kFlatRatStored[at.iv]);
-    const double* c = detail::kFlatRatCoeffs.data() +
-                      static_cast<std::size_t>(detail::kFlatRatOffsets[at.iv]) +
+    const std::size_t stored = static_cast<std::size_t>(kDataOf<detail::kFlatRatStored>[at.iv]);
+    const double* c = kDataOf<detail::kFlatRatCoeffs> +
+                      static_cast<std::size_t>(kDataOf<detail::kFlatRatOffsets>[at.iv]) +
                       static_cast<std::size_t>(l) * stored;
-    const int m = detail::kFlatRatNumDeg[at.iv];
-    const int k = detail::kFlatRatDenDeg[at.iv];
+    const int m = kDataOf<detail::kFlatRatNumDeg>[at.iv];
+    const int k = kDataOf<detail::kFlatRatDenDeg>[at.iv];
     double num = c[m];
 
     for (int j = m - 1; j >= 0; --j)
@@ -241,7 +241,7 @@ double UniformOrderAt(const FlatPoint& at, int l) noexcept {
                               kAlwaysFalse<Policy>,
                           "this read needs boys/boys_coefficients_d_uniform_mono.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this policy");
-            return FitSumMono<backend::ScalarFp64>(detail::kFlatMonoCoeffs.data() + base,
+            return FitSumMono<backend::ScalarFp64>(kDataOf<detail::kFlatMonoCoeffs> + base,
                                                    kFlatDeg,
                                                    at.t);
         }
@@ -251,7 +251,7 @@ double UniformOrderAt(const FlatPoint& at, int l) noexcept {
                               kAlwaysFalse<Policy>,
                           "this read needs boys/boys_coefficients_d_uniform_cheb.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this policy");
-            return FitSumCheb<backend::ScalarFp64>(detail::kFlatCoeffs.data() + base,
+            return FitSumCheb<backend::ScalarFp64>(kDataOf<detail::kFlatCoeffs> + base,
                                                    kFlatDeg,
                                                    at.t);
         }
@@ -322,7 +322,7 @@ double FlatSingleOrder(int n, double x) noexcept {
                               kAlwaysFalse<Policy>,
                           "this read needs boys/boys_coefficients_d_uniform_mono.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this policy");
-            return FlatFitSum<Policy::kScheme>(detail::kFlatMonoCoeffs.data() + base, kFlatDeg,
+            return FlatFitSum<Policy::kScheme>(kDataOf<detail::kFlatMonoCoeffs> + base, kFlatDeg,
                                                at.t);
         }
         else
@@ -331,7 +331,7 @@ double FlatSingleOrder(int n, double x) noexcept {
                               kAlwaysFalse<Policy>,
                           "this read needs boys/boys_coefficients_d_uniform_cheb.hpp: include "
                           "that header before boys/boys.hpp in the translation unit that names this policy");
-            return FlatFitSum<Policy::kScheme>(detail::kFlatCoeffs.data() + base, kFlatDeg, at.t);
+            return FlatFitSum<Policy::kScheme>(kDataOf<detail::kFlatCoeffs> + base, kFlatDeg, at.t);
         }
     }
     else

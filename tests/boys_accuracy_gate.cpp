@@ -9959,13 +9959,13 @@ int main(int argc, char** argv) {
         {"P06", "LC.packed.rescale_exact", "docs/lane-contract.md", "lines 726-727, packed half",
          "Rescaling each order buys range and no accuracy. The rescaling is exact, so a rescaled lane returns bit-identical results to an unscaled one.",
          nullptr}, // no numeric figure: the sentence states bit-identity, not a bound
-        {"P09", "code.half_simd_cells", "src/boys_simd.cpp", "lines 374-376, the comment on the individual bound",
+        {"P09", "code.half_simd_cells", "src/boys_simd.cpp", "lines 373-375, the comment on the individual bound",
          "// The 8-wide half-I/O region kernels hold the published half-lane budget // (1.5e-7 plus one half-ULP) on the region each documents as its precondition, // on the x86_64 targets that carry those kernels.",
          nullptr}, // no numeric figure: the sentence states the bound's form without a number the row is judged at
-        {"P12", "code.half_simd_budget", "src/boys_simd.cpp", "lines 382-384, the comment on the shared half-I/O kernels",
+        {"P12", "code.half_simd_budget", "src/boys_simd.cpp", "lines 381-383, the comment on the shared half-I/O kernels",
          "The 8-wide half-I/O region kernels never drift from the certified scalar half // lane by a value the internal 1e-7 fit budgets cannot absorb, on the x86_64 // targets that carry those kernels.",
          nullptr}, // no numeric figure: the sentence states a pair-sum relation
-        {"P10", "code.no_vector_fallback", "src/boys_simd.cpp", "lines 634-637, the no-vector fallback comment",
+        {"P10", "code.no_vector_fallback", "src/boys_simd.cpp", "lines 643-646, the no-vector fallback comment",
          "// A target with no vector engine compiled in: the same entry points, defined against the // certified scalar lanes. Each returns the certified scalar lane's value bit for bit at the same // argument, over the region the entry documents as its precondition and every supported order; // the region contract stays a sufficient precondition, just not a required one.",
          nullptr}, // no numeric figure: the sentence states bit-identity with the certified scalar lane
         {"P01", "native.half.bound", "docs/lane-contract.md", "lines 687-688, packed half",
