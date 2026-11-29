@@ -1895,6 +1895,15 @@ int main() {
     target_compile_definitions(boys-tests PRIVATE
         BOYS_DEFAULTS_SEAM_FILE="${BOYS_DEFAULTS_SEAM_FILE}")
 
+    # The cross-release record: one JSON line per runnable tier with the entry digest of every
+    # default entry. A patch release is built beside the release it follows and the two records
+    # are compared with tools/compare_entry_digests.py; docs/records/ keeps each comparison. It is
+    # a program and not a ctest case, because its subject is two trees and ctest sees one.
+    add_executable(boys-entry-digest-report tests/boys_entry_digest_report.cpp)
+    target_link_libraries(boys-entry-digest-report PRIVATE boys)
+    target_compile_features(boys-entry-digest-report PRIVATE cxx_std_23)
+    boys_strict_warnings(boys-entry-digest-report)
+
     add_executable(boys-defaults tests/boys_defaults.cpp)
     target_link_libraries(boys-defaults PRIVATE boys)
     target_compile_features(boys-defaults PRIVATE cxx_std_20)
