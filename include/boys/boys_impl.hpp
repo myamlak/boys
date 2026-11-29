@@ -322,7 +322,10 @@ inline FarPoint FarLocate(double x) noexcept {
 /// generator measures the table's delivered error with.
 inline double ScaledFarOrderAt(const FarPoint& at, int l) noexcept {
     const int deg = kDataOf<detail::kScaledFarDegs>[at.iv];
-    const double* c = kDataOf<detail::kScaledFarCoeffs> + at.block +
+    // The far coefficient table is the one group header the front door does not
+    // carry; keep this read in the pre-lean form so a header-only consumer that
+    // never calls the far path does not link the archive for it.
+    const double* c = detail::kScaledFarCoeffs.data() + at.block +
                       static_cast<std::size_t>(l) * static_cast<std::size_t>(deg + 1);
 
     return ClenshawSplit<backend::ScalarFp64>(c, deg, at.t);
