@@ -17,7 +17,12 @@ A PATCH release must show every row equal.
 | Clang 18.1.3 Debug | dispatch | avx2 | 1 | 19186abae85c238b | 19186abae85c238b |
 | GCC 13.3.0 Release | compile-time AVX2 | avx2 | 1 | 19186abae85c238b | 19186abae85c238b |
 | GCC 13.3.0 Release | compile-time scalar | baseline | 1 | 19186abae85c238b | 19186abae85c238b |
-| MSVC (release machine) | every preset | every tier | 1 | to be recorded | to be recorded |
+| MSVC 19.51 (release machine) | compile-time AVX2 | avx2 | 1 | 19186abae85c238b | 19186abae85c238b |
+| MSVC 19.51 (release machine) | compile-time scalar | baseline | 1 | 19186abae85c238b | 19186abae85c238b |
+| MSVC 19.51 (release machine) | dispatch | baseline | 1 | 19186abae85c238b | 19186abae85c238b |
+| MSVC 19.51 (release machine) | dispatch | avx2 | 1 | 19186abae85c238b | 19186abae85c238b |
 
 The Linux rows were measured on 5.3.4 and on the 5.3.6 code applied to 5.3.4; 5.3.5 changes no
-source the digest reads.
+source the digest reads. The MSVC rows were measured at 5.3.5 and 5.3.6 with the same driver in a
+Release build; the four shapes agree. The dispatch legs use `BOYS_ISA_TIER_FORCING=ON` at 5.3.5 so
+both tiers are read.
