@@ -1,4 +1,4 @@
-﻿boys accuracy gate
+boys accuracy gate
 reference    : tests/data/boys_accuracy_gate_reference.csv
                33 orders x 1797 arguments = 59301 points
 default rows : the committed header's (BOYS_BUILD_DEFAULTS_REPLACED is not defined), so every
@@ -110,8 +110,8 @@ the certified fit routes, measured:
   shipped partition's route does not answer with (the carriage that makes naming it an
   option rather than a spelling), worst piece value 2.21663e-14 away from the reference.
 
-accuracy gate, version 5.3.4
-accuracy gate, inputs src=e88e2344bdc402ff,include=ba54380a737c7ef6,gate=0492d3803394cb0b,grid=970db44ddb6a7da5,cmake=1096bc6a92d21b12
+accuracy gate, version 5.3.5
+accuracy gate, inputs src=e88e2344bdc402ff,include=c722fd923f4c5a75,gate=e4424bd284208ac9,grid=970db44ddb6a7da5,cmake=0989f452e24a73f3
   reference: tests/data/boys_accuracy_gate_reference.csv (1797 arguments per order, 33 orders, independent of the code under test)
 per-lane, per-region: delivered error / documented bound
   lane                     region      points     real  delivered / claimed      max ratio (n, x)          vacuous no value
@@ -392,7 +392,7 @@ documented claims, each with one verdict:
 
   cells: 957873 comparison cells across every lane, region and order, of which 428963 (44.8%) carry a bound at least as large as the value itself, so any return in range passes there and the cell cannot discriminate; the no-cell-over-budget statement above is carried by the remaining 528910 (55.2%). This is the vacuous column aggregated, not a separate finding, and it is the number to read before reading the green rows
 
-  RESULT (the claim book): 38 of 39 claims met at this revision (29 verified outright, 9 met over a stated domain, 0 exceeded, 0 vacuous only, 0 evidence absent, 1 not carried by this build, 0 recorded and not judged; none of the last five counted as met)
+  RESULT (the claim book): 38 of 38 judged rows met at this revision (29 verified outright, 9 met over a stated domain, 0 exceeded, 0 vacuous only, 0 evidence absent, 1 not carried by this build, 0 recorded and not judged; none of the last five counted as met)
           1 of those rows are not carried by this build: each names a subject this build does not
           carry - an entry behind the fp16 seam this build has closed, or the no-vector scalar
           fallback in a build that compiles the vector tier - so the row has no entry to call and no cell
@@ -547,7 +547,7 @@ the evaluation-scheme rows: each scheme's stored fits over the interval each is 
   entry's own body. The lane holds one stored table and one recurrence, so it serves one
   scheme; BoysPackedLaneServes is where the library says which, and this is that
   statement held to the values
-  split-clenshaw         3230 cell(s)     2015 differ  reaches the lane: yes  BoysPackedLaneServes says: yes  met
+  split-clenshaw         3230 cell(s)     2014 differ  reaches the lane: yes  BoysPackedLaneServes says: yes  met
   horner                 3230 cell(s)        0 differ  reaches the lane: no   BoysPackedLaneServes says: no   met
   --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -1457,11 +1457,11 @@ device lanes : 4 of 4 measured on a card
     lane                       member              cell(s)       worst
     fp64                       accurate           17078688 2.21663e-14
     fp64                       fast               17078688 2.21663e-14
-    fp64                       the two members were compared at 17078688 value(s), and delivered 346750 of
+    fp64                       the two members were compared at 17078688 value(s), and delivered 344490 of
                                them differently
     fp32                       accurate           17078688  1.7514e-07
     fp32                       fast               17078688  1.7514e-07
-    fp32                       the two members were compared at 17078688 value(s), and delivered 660 of
+    fp32                       the two members were compared at 17078688 value(s), and delivered 0 of
                                them differently
     fp16                       accurate           17078688   0.0002438
     fp16                       fast               17078688   0.0002438
@@ -1480,7 +1480,7 @@ device lanes : 4 of 4 measured on a card
   column is zero for every form is a lane the axis selects no arithmetic on: its
   three names reach one body, and one is what it was certified at
     lane                        axis           cell(s)   form(s)    compared plain-reciprocal refined-reciprocal
-    fp64                        arguments     21348360         3    14232240      886316           0
+    fp64                        arguments     21348360         3    14232240      886550           0
     fp32                        arguments     21348360         3    14232240     1925226           0
     fp16                        arguments     21348360         3    14232240        1166           0
     bf16                        arguments     21348360         3    14232240       16320           0
@@ -1496,7 +1496,7 @@ device lanes : 4 of 4 measured on a card
     fp16-device                 orders         2134836         3     1423224          83           0
     bf16-device                 arguments      2134836         3     1423224        1710           0
     bf16-device                 orders         2134836         3     1423224        1710           0
-    total                                                          102472128     5127276           0
+    total                                                          102472128     5127510           0
   OPTION SPACE: 16 of 16 member(s) supported, bounded and reachable
 
 the packing-axis rows: which of a call's values a packed lane carries, measured through the two entries the axis is carried on - the all-orders entry, whose call shape is four orders of one
