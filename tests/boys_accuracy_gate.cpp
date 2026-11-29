@@ -10603,12 +10603,14 @@ int main(int argc, char** argv) {
                         / static_cast<double>(gateCells));
     }
 
-    std::printf("\n  RESULT (the claim book): %d of %zu claims met at this revision (%d verified "
+    const std::size_t judgedRows =
+        book.size() - static_cast<std::size_t>(notCarried + notJudged);
+    std::printf("\n  RESULT (the claim book): %d of %zu judged rows met at this revision (%d verified "
                 "outright, %d met over a stated domain, %d exceeded, %d vacuous only, %d evidence "
                 "absent, %d not carried by this build, %d recorded and not judged; none of the "
                 "last five counted as met)\n",
                 verified + metOverDomain,
-                book.size(),
+                judgedRows,
                 verified,
                 metOverDomain,
                 exceeded,

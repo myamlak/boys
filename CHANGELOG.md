@@ -4,6 +4,15 @@ What changed between released versions of this library, newest first. The versio
 lives in one place, `CMakeLists.txt`'s `project(boys VERSION ...)`; `boys::VersionString()` answers it
 at run time.
 
+## 5.3.5
+
+**The accuracy gate's claim-book RESULT line names judged rows, not claims.** The line read
+`38 of 39 claims met` while the registration table binds 38 documented claims in 39 entries and
+the gate judges 38 rows, one row being not carried by this build. It now reads
+`38 of 38 judged rows met` and names the one row it does not carry. The registration line and the
+final PASS line already reported the two populations separately. No bound, figure, table, verdict
+or returned value moves.
+
 ## 5.3.4
 
 **The lane-contract opening states the double lane's implemented bound.** `docs/lane-contract.md`
