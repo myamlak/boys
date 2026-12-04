@@ -16,6 +16,14 @@ the delivered figure at `2.21e-16` (`2.3e-16` at the gate's double-valued refere
 returned value, coefficient table or verdict changes; this is a documentation and
 gate-registration correction.
 
+**The claim-book RESULT line separates evaluated passes from literal prints, and a record-only
+point no longer prints the failing token.** The line said `29 verified outright`, counting two rows
+whose `Verified` is printed with no condition that can fail. It now reads `27 verified by an
+evaluated condition, 2 printed literally without a condition`. The per-point marker for a slot no
+row judges is now `OVER (record, not judged)`, so a green run no longer prints `EXCEEDED` for a
+record it does not count as a verdict. No bound, figure, table, row verdict or returned value moves;
+the stored release transcript is regenerated.
+
 ## 5.3.6
 
 **Every function a carried tier defines carries that tier's token.** A dispatch build compiles the

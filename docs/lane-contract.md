@@ -52,7 +52,7 @@ the claims that did not hold and a non-zero status. `--per-order` extends it to 
 took.
 
 **The lines before the tables are a record and not a failure.** The run prints five
-`EXCEEDED (record, not judged)` lines first, at the smallest arguments. They are the slot of a
+`OVER (record, not judged)` lines first, at the smallest arguments. They are the slot of a
 withdrawn reading of the header's table — that table read as a three-region one, a single region-A
 cell of `1e-15` with no band row, so `1e-15` across the whole of x < x0 — kept and measured so the
 reason it was withdrawn stays visible. The lane does not meet that reading anywhere in the band,

@@ -1287,6 +1287,9 @@ struct DocClaim {
     std::string domain;
     Verdict verdict = Verdict::EvidenceAbsent;
     Evidence kind = Evidence::kHardware;
+    // True for a row whose Verified is printed literally, with no condition that can fail.
+    // Such a row is counted apart in the RESULT line: it is not an evaluated pass.
+    bool literalPrint = false;
     std::string evidence;
     std::string falsifier;
     // The figure this row's cells are judged against, where the sentence's figure is that bound:
@@ -7730,7 +7733,7 @@ int main(int argc, char** argv) {
     const auto RowMark = [](const Accum& a, const OrderAccum& o) -> const char* {
         if (!a.judged)
         {
-            return o.failures > 0 ? "  EXCEEDED (record, not judged)" : "  record, not judged";
+            return o.failures > 0 ? "  OVER (record, not judged)" : "  record, not judged";
         }
 
         return o.failures > 0 ? "  EXCEEDED" : "";
@@ -7974,7 +7977,7 @@ int main(int argc, char** argv) {
                 headerA.worstErr));
     }
 
-    add("LC.double.ceiling",
+    DocClaim& lcDouble = add("LC.double.ceiling",
         "the stored coefficients are rounded to double precision and hold only the sixteen or "
         "so significant digits a double can hold, so nothing below about 1e-16 is reachable "
         "however the evaluation is arranged - the fit's own truncation, 5e-19, sits under that "
@@ -7983,8 +7986,9 @@ int main(int argc, char** argv) {
         Verdict::Verified,
         "tree command, run by the operator, not by this binary: "
         "`python tools/gen_boys_coefficients.py --check`");
+    lcDouble.literalPrint = true;
 
-    add("LC.float.ceiling",
+    DocClaim& lcFloat = add("LC.float.ceiling",
         "the ceiling is the format: a 32-bit float carries about seven significant digits, "
         "about 6e-8 relative, and the lane's relative arm is 4.0 times that digit "
         "(2^-22 / 6e-8), so the two are within a factor of a few of each other; at "
@@ -8000,7 +8004,9 @@ int main(int argc, char** argv) {
             floatWorstRelN,
             floatWorstRelX,
             std::ldexp(1.0, -22) / 6e-8,
-            std::ldexp(1e-3, -22))).figureBound = kBoundFloat;
+            std::ldexp(1e-3, -22)));
+    lcFloat.figureBound = kBoundFloat;
+    lcFloat.literalPrint = true;
 
     // ---- the region-A transform lane ---------------------------------------
     // The six rows are that lane's published accuracy claims: three carry the bound a caller is
@@ -10544,6 +10550,7 @@ int main(int argc, char** argv) {
                 "  books this is is readable off the report rather than assumed\n");
 
     int verified = 0;
+    int literalVerified = 0;
     int metOverDomain = 0;
     int exceeded = 0;
     int vacuousOnly = 0;
@@ -10564,6 +10571,10 @@ int main(int argc, char** argv) {
         {
         case Verdict::Verified:
             ++verified;
+            if (c.literalPrint)
+            {
+                ++literalVerified;
+            }
             break;
         case Verdict::MetOverDomain:
             ++metOverDomain;
@@ -10643,12 +10654,13 @@ int main(int argc, char** argv) {
     const std::size_t judgedRows =
         book.size() - static_cast<std::size_t>(notCarried + notJudged);
     std::printf("\n  RESULT (the claim book): %d of %zu judged rows met at this revision (%d verified "
-                "outright, %d met over a stated domain, %d exceeded, %d vacuous only, %d evidence "
-                "absent, %d not carried by this build, %d recorded and not judged; none of the "
-                "last five counted as met)\n",
+                "by an evaluated condition, %d printed literally without a condition, %d met over a "
+                "stated domain, %d exceeded, %d vacuous only, %d evidence absent, %d not carried by "
+                "this build, %d recorded and not judged; none of the last five counted as met)\n",
                 verified + metOverDomain,
                 judgedRows,
-                verified,
+                verified - literalVerified,
+                literalVerified,
                 metOverDomain,
                 exceeded,
                 vacuousOnly,
