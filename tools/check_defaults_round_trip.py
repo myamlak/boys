@@ -278,6 +278,12 @@ def coefficient_groups(body: list[str]) -> list[str]:
         if lane and gran and kind:
             found.add(f"boys_coefficients_{lane}_{gran}_{kind}.hpp")
 
+        # The host half lanes run the double-precision Chebyshev fit and store the result in
+        # their narrower format. A coarse row for one of them therefore names the double
+        # coefficient group, not the f32 group its budget selects above.
+        if lane == "f32" and budget.group(1) in ("kFp16", "kBf16") and gran == "coarse" and kind:
+            found.add(f"boys_coefficients_d_{gran}_{kind}.hpp")
+
         # The orders-packed uniform form reads the transposed tables, and only the double
         # lane carries them (the float lane's uniform tables are stored one way).
         if lane == "d" and gran == "uniform" and kind in ("mono", "cheb") and pack and \
