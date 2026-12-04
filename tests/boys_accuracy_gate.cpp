@@ -248,9 +248,10 @@ constexpr double kFitBar = 1e-15;
 constexpr double kTransformFp64Delivered = 2.3e-16;
 constexpr double kTransformTf32x3Delivered = 1.916e-07;
 constexpr double kTransformBf16x6Delivered = 1.946e-07;
-// The figures above are claims to four figures: the fp64 mode's 1.110e-16 is 2^-53 - the exact
-// maximum is 1.11022e-16 - written that way. A delivered figure is a swept maximum, not a bound:
-// the bound is the B column beside it in the same table.
+// The figures above are claims to four figures: the fp64 mode's 2.210e-16 is the 60-digit
+// archive's 2.20797e-16 rounded; the gate's double-valued reference reads it as 2.220446e-16.
+// A delivered figure is a swept maximum, not a bound: the bound is the B column beside it in
+// the same table.
 constexpr int kTransformFigures = 4;
 // The evaluation-scheme book's accumulators, held apart from the claim book so that a row added
 // for a new evaluation option cannot move the RESULT line or the cell count; they are judged in
