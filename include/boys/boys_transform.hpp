@@ -148,7 +148,7 @@ inline std::span<const ProductModeInfo> BoysProductModes() noexcept {
          1,
          1e-15,
          0.0,
-         1.110e-16},
+         2.210e-16},
         {ProductMode::kTf32x3,
          "3xtf32",
          ModeCertification::kUncertified,

@@ -4,6 +4,18 @@ What changed between released versions of this library, newest first. The versio
 lives in one place, `CMakeLists.txt`'s `project(boys VERSION ...)`; `boys::VersionString()` answers it
 at run time.
 
+## 5.3.7
+
+**Two delivered figures corrected, and the transform row now measures its worst point.**
+`README.md` said the double lane returned `6.87e-14` at `n = 32, x = 29`; that figure belongs to
+the retired absolute contract, not the current lane. The 140 % relative-error example belongs at
+the first double above 31, not at exactly 31. `docs/lane-contract.md` and the transform header
+said the fp64 transform mode delivers `1.11e-16`; the committed product-amplification archive
+measures `2.20797e-16` at `n = 0, x = 0.0603`. The gate row now includes that argument and binds
+the delivered figure at `2.21e-16` (`2.3e-16` at the gate's double-valued reference). No bound,
+returned value, coefficient table or verdict changes; this is a documentation and
+gate-registration correction.
+
 ## 5.3.6
 
 **Every function a carried tier defines carries that tier's token.** A dispatch build compiles the

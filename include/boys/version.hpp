@@ -23,10 +23,10 @@ inline constexpr int kVersionMajor = 5;
 inline constexpr int kVersionMinor = 3;
 
 /// Patch version: a compatible change that does not.
-inline constexpr int kVersionPatch = 6;
+inline constexpr int kVersionPatch = 7;
 
 /// The version as a string, "MAJOR.MINOR.PATCH".
-inline constexpr const char* kVersionString = "5.3.6";
+inline constexpr const char* kVersionString = "5.3.7";
 
 /// The library's version, as a caller queries it.
 ///

@@ -580,9 +580,9 @@ can run it.
 | 3xTF32 | 32-bit, as two 11-bit parts | 32-bit | 1e-15 + 2.5e-7 |
 | bf16×6 | 32-bit, as three 8-bit parts | 32-bit | 1e-15 + 2.5e-7 |
 
-The 64-bit mode delivers 1.11e-16, which is the fits' own truncation: the product adds nothing
-measurable to what the coefficients already cost. The other two deliver 1.92e-07 and 1.95e-07, which
-is their 32-bit accumulator's own floor.
+The 64-bit mode's measured worst over region A is 2.21e-16, at n = 0, x = 0.0603: the fits'
+own truncation, to which the product adds nothing of a different order. The other two deliver
+1.92e-07 and 1.95e-07, which is their 32-bit accumulator's own floor.
 
 **This lane's bounds stay absolute because the lane never sees a small value.** Over the whole of
 the domain it serves, the smallest F it evaluates is 5.37e-3, so an absolute 1e-15 is at most 1e-15

@@ -296,17 +296,17 @@ in is a large part of it. Read against `F_n(x)`'s own value the bound is therefo
 the committed grid the delivered error is 3.496e-14 of `F_n(x)` at the worst cell below the
 region-C boundary, `x = 28.98933773882074`, and at `n = 32` it is under `1e-13` of the value again
 above `x ≈ 93`; in between, the bound costs the value accuracy, and at the worst cell there,
-`n = 32, x = 31`, the returned value is wrong by 140 % of its own. The bound holds above the lane
-format's smallest normal, 2^-1022 in double and 2^-126 in float; below that the return is subnormal
-or zero and no accuracy is claimed. The guarantee is the ladder-scaled floor, not a constant one:
-where F is small the two forms disagree. At `n = 32, x = 29`, F is 1.93e-14 and the lane returned
-6.87e-14 — an error of 4.94e-14, **2.55 times the true value** read relative to F, and inside the
-lane's measured worst of 5.5e-14. The measured figure is documentation and not the promise: the
-guarantee at a cell is `BoysAccuracyGuaranteed`'s answer there, or
-`DefaultGuarantee<Precision, Shape, Device>` for a call that names no policy. That
-argument is served by the uniform grid — `FitGranularity::kUniform`, the table whose hi-bound is
-`kFlatHi`, 31.0 in this build — and the ladder-scaled figure holds at every cell of it, at `0.288` of
-the bound at worst.
+`n = 32` at the first double above 31, `x = 31.000000000000004`, the returned value is wrong
+by 140 % of its own. The bound holds above the lane format's smallest normal, 2^-1022 in
+double and 2^-126 in float; below that the return is subnormal or zero and no accuracy is
+claimed. The guarantee is the ladder-scaled floor, not a constant one: where F is small the
+two forms disagree. At `n = 32, x = 29`, F is 1.93e-14; the lane's measured error there
+lies inside its measured worst of 5.5e-14. The `6.87e-14` return is from the retired absolute
+contract, not from this lane, and it is not the promise: the guarantee at a cell is
+`BoysAccuracyGuaranteed`'s answer there, or `DefaultGuarantee<Precision, Shape, Device>`
+for a call that names no policy. That argument is served by the uniform grid —
+`FitGranularity::kUniform`, the table whose hi-bound is `kFlatHi`, 31.0 in this build — and
+the ladder-scaled figure holds at every cell of it, at `0.288` of the bound at worst.
 
 **Two combinations the option space offers do not hold the bound read against `F_n(x)` alone.** The
 double entries hold the ladder-scaled bound everywhere: the bare ladder's own worst cell is the low
