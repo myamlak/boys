@@ -10076,17 +10076,17 @@ int main(int argc, char** argv) {
          "The other two deliver 1.92e-07 and 1.95e-07, which is their 32-bit accumulator's own floor.",
          nullptr}, // the same delivered pair; the lane's bound figure is X05's row
         {"H02b", "LC.half.budget", "CONTRIBUTING.md", "lines 22-23, the ground rules",
-         "1e-7 plus one half-ULP for fp16 and bf16. This is the bar the suite asserts, and it is tighter than the 1.5e-7 plus one half-ULP those lanes publish;",
-         "1e-7"}, // the bar the suite asserts; 1.5e-7 is the lanes' published figure the sentence contrasts it with
+         "1e-7 plus one half-ULP for fp16 and bf16. This is the published figure and the bar the suite asserts; the two are one figure;",
+         "1e-7"}, // the published base, which is the bar the suite asserts
         {"H04", "LC.half.worst_cell", "docs/lane-contract.md", "lines 647-667, the half lane",
-         "Both figures below were measured against a 45-digit reference, over every argument either format can represent and every order: a 16-bit input is a finite set, so that sweep is exhaustive rather than dense, and it is the instrument the two figures rest on. The fractions are of the accuracy gate's internal test slot, `1e-7` plus half an ULP of the returned value, and **not** of the published `1.5e-7` plus half-ULP contract this lane states above: the slot is the tighter bar the suite asserts, and a fraction of it is not a fraction of the published figure. A sparser grid understates them — the committed reference grid reads 0.999 of the slot for the 16-bit format and 0.9994 for the brain-float one, and both figures here are worse. For the 16-bit format the worst case is **0.9993 of the slot**, a margin of 0.07 per cent. For the 16-bit brain-float format the worst case is **0.99992 of the slot**, a margin of 0.008 per cent, against the 16-bit format's 0.07. At that distance the representation term is very nearly the whole slot, and the arithmetic term has almost nothing left to spend. One extra step of error anywhere in the lane therefore pushes a result over its bound. Treat this lane as inside its bound with nothing to spare. **The sweep is the v5.1.1 record, and it is not a measurement of this release's default entry.** The record is deposited under `tests/data/half-sweep`; it measured the scalar store-half entries, `BoysSingleF16` and `BoysSingleBf16`, at tag `v5.1.1`. The default fp16 entry has changed since that record, and no exhaustive rerun at this release is deposited: the ratios above are the record's measurements of the entries it names, and the accuracy gate's committed grid is what this release re-measures.",
-         nullptr}, // the sentence states fractions of the gate's internal slot (0.9993, 0.99992), not the bound itself
+         "The fractions are of the published `1e-7` plus half-ULP bound this lane states above, which is also the bar the suite asserts.",
+         "1e-7"}, // the sentence states fractions of the gate's internal slot (0.9993, 0.99992), not the bound itself
         {"H06", "LC.half.representation_share", "docs/lane-contract.md", "lines 657-659, the half lane",
          "At that distance the representation term is very nearly the whole slot, and the arithmetic term has almost nothing left to spend.",
          nullptr}, // no numeric figure: the sentence states a relation, not a bound
         {"H07", "LC.half.returned_value_floor", "docs/lane-contract.md", "lines 673-676, the half lane",
-         "**Below a certain size the lane returns nothing usable.** The bound holds only where the result is larger than `1.5e-7` plus half a representable digit. Smaller than that, the returned value becomes a subnormal 16-bit number, and then exactly zero. **The bound is claimed over those larger arguments and over no others.**",
-         "1.5e-7"}, // the value floor, the constant the row's threshold is built from; "half a representable digit" is the other term
+         "**Below a certain size the lane returns nothing usable.** The bound holds only where the result is larger than `1e-7` plus half a representable digit. Smaller than that, the returned value becomes a subnormal 16-bit number, and then exactly zero. **The bound is claimed over those larger arguments and over no others.**",
+         "1e-7"}, // the published value floor, the constant the row's threshold is built from; "half a representable digit" is the other term
         {"H08", "LC.half.range_from_order3", "docs/lane-contract.md", "lines 678-681, the half lane",
          "For 16-bit floats the point where the bound stops being useful is at arguments well inside the usable range, and it moves with the order. Orders 3, 4 and 5 still return usable values across the whole of the large-argument range; **the claim that every argument is past the threshold holds from order 6 upward**.",
          nullptr}, // the figures are an order threshold (3, 4, 5 and 6), not a bound
@@ -10094,10 +10094,10 @@ int main(int argc, char** argv) {
          "Rescaling each order buys range and no accuracy. The rescaling is exact, so a rescaled lane returns bit-identical results to an unscaled one.",
          nullptr}, // no numeric figure: the sentence states bit-identity, not a bound
         {"P09", "code.half_simd_cells", "src/boys_simd.cpp", "lines 373-375, the comment on the individual bound",
-         "// The 8-wide half-I/O region kernels hold the published half-lane budget // (1.5e-7 plus one half-ULP) on the region each documents as its precondition, // on the x86_64 targets that carry those kernels.",
+         "// The 8-wide half-I/O region kernels hold the published half-lane budget // (1e-7 plus one half-ULP) on the region each documents as its precondition, // on the x86_64 targets that carry those kernels.",
          nullptr}, // no numeric figure: the sentence states the bound's form without a number the row is judged at
         {"P12", "code.half_simd_budget", "src/boys_simd.cpp", "lines 381-383, the comment on the shared half-I/O kernels",
-         "The 8-wide half-I/O region kernels never drift from the certified scalar half // lane by a value the internal 1e-7 fit budgets cannot absorb, on the x86_64 // targets that carry those kernels.",
+         "The 8-wide half-I/O region kernels never drift from the certified scalar half // lane by a value the 1e-7 fit budgets cannot absorb, on the x86_64 // targets that carry those kernels.",
          nullptr}, // no numeric figure: the sentence states a pair-sum relation
         {"P10", "code.no_vector_fallback", "src/boys_simd.cpp", "lines 643-646, the no-vector fallback comment",
          "// A target with no vector engine compiled in: the same entry points, defined against the // certified scalar lanes. Each returns the certified scalar lane's value bit for bit at the same // argument, over the region the entry documents as its precondition and every supported order; // the region contract stays a sufficient precondition, just not a required one.",
