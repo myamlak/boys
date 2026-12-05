@@ -241,15 +241,17 @@ constexpr double kTransformSplitBound = kTransformFp64Bound + kTransformSplitFlo
 // fit-placement row read.
 constexpr double kFitBar = 1e-15;
 
-// The delivered worst each mode publishes over region A: the header's table gives 1.110e-16,
-// 1.916e-07 and 1.946e-07, which README and docs/lane-contract.md round to 1.11e-16, 1.92e-07 and
-// 1.95e-07. The rows hold the sweep to the tighter reading.
-constexpr double kTransformFp64Delivered = 1.11e-16;
+// The delivered worst each mode publishes over region A: the header's table gives 2.210e-16,
+// 1.916e-07 and 1.946e-07, which docs/lane-contract.md rounds to 2.21e-16, 1.92e-07 and
+// 1.95e-07. The fp64 figure is the 60-digit archive's 2.20797e-16 rounded; the gate reads a
+// double-valued reference, so its row carries a 2.3e-16 ceiling that covers the one-ulp reading.
+constexpr double kTransformFp64Delivered = 2.3e-16;
 constexpr double kTransformTf32x3Delivered = 1.916e-07;
 constexpr double kTransformBf16x6Delivered = 1.946e-07;
-// The figures above are claims to four figures: the fp64 mode's 1.110e-16 is 2^-53 - the exact
-// maximum is 1.11022e-16 - written that way. A delivered figure is a swept maximum, not a bound:
-// the bound is the B column beside it in the same table.
+// The figures above are claims to four figures: the fp64 mode's 2.210e-16 is the 60-digit
+// archive's 2.20797e-16 rounded; the gate's double-valued reference reads it as 2.220446e-16.
+// A delivered figure is a swept maximum, not a bound: the bound is the B column beside it in
+// the same table.
 constexpr int kTransformFigures = 4;
 // The evaluation-scheme book's accumulators, held apart from the claim book so that a row added
 // for a new evaluation option cannot move the RESULT line or the cell count; they are judged in
@@ -1285,6 +1287,9 @@ struct DocClaim {
     std::string domain;
     Verdict verdict = Verdict::EvidenceAbsent;
     Evidence kind = Evidence::kHardware;
+    // True for a row whose Verified is printed literally, with no condition that can fail.
+    // Such a row is counted apart in the RESULT line: it is not an evaluated pass.
+    bool literalPrint = false;
     std::string evidence;
     std::string falsifier;
     // The figure this row's cells are judged against, where the sentence's figure is that bound:
@@ -2923,6 +2928,41 @@ int main(int argc, char** argv) {
                 boys::BoysRegionAProduct<boys::ProductMode::kBf16x6>(
                     which, nmax, xs.data(), out.data(), batch);
             });
+
+            if (band == 0)
+            {
+                // The committed gate grid does not carry this argument. The product-amplification
+                // archive measures the fp64 mode's worst over region A here; the gate checks it
+                // against its own double-valued reference, one ulp of which is the reading below.
+                constexpr double kDenseX = 0.06032115474738342;
+                constexpr double kDenseRef[] = {
+                    0.9802516474009858, 0.3215249904306938, 0.1915815553741524, 0.13631740758685643,
+                    0.10576491088646156, 0.08638816702578177, 0.07300678613780497, 0.06321239893580904,
+                    0.05573379745588494, 0.04983680087093101, 0.045067825502635196, 0.04113155310915385,
+                    0.03782745484984543, 0.035014592050517594, 0.032591015418197256, 0.030481156635481493,
+                    0.028627814895502757, 0.026986896803298514, 0.025523865824514158, 0.024211286439327177,
+                    0.023027088508582122, 0.02195331694008893, 0.020975215405584443, 0.020080544431726483,
+                    0.019259066787853888, 0.018502154169994563, 0.017802483088835645, 0.017153797219330847,
+                    0.01655071986282831, 0.01598860461265712, 0.01546341544221583, 0.014971629667781114,
+                    0.014510158852206127};
+                constexpr int kDenseDecade[] = {
+                    -1, -1, -1, -1, -1, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2,
+                    -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2};
+                std::vector<double> denseOut(static_cast<std::size_t>(nmax + 1));
+                boys::BoysRegionAProduct<boys::ProductMode::kFp64>(
+                    which, nmax, &kDenseX, denseOut.data(), 1);
+                for (int n = 0; n <= nmax; ++n)
+                {
+                    Measure(kTransformFp64,
+                            n,
+                            kDenseX,
+                            denseOut[static_cast<std::size_t>(n)],
+                            kDenseRef[n],
+                            kDenseDecade[n],
+                            Claims()[static_cast<std::size_t>(kTransformFp64)].baseBound,
+                            Unrepresentable(denseOut[static_cast<std::size_t>(n)], -1022));
+                }
+            }
         }
     }
 #endif
@@ -7693,7 +7733,7 @@ int main(int argc, char** argv) {
     const auto RowMark = [](const Accum& a, const OrderAccum& o) -> const char* {
         if (!a.judged)
         {
-            return o.failures > 0 ? "  EXCEEDED (record, not judged)" : "  record, not judged";
+            return o.failures > 0 ? "  OVER (record, not judged)" : "  record, not judged";
         }
 
         return o.failures > 0 ? "  EXCEEDED" : "";
@@ -7937,7 +7977,7 @@ int main(int argc, char** argv) {
                 headerA.worstErr));
     }
 
-    add("LC.double.ceiling",
+    DocClaim& lcDouble = add("LC.double.ceiling",
         "the stored coefficients are rounded to double precision and hold only the sixteen or "
         "so significant digits a double can hold, so nothing below about 1e-16 is reachable "
         "however the evaluation is arranged - the fit's own truncation, 5e-19, sits under that "
@@ -7946,8 +7986,9 @@ int main(int argc, char** argv) {
         Verdict::Verified,
         "tree command, run by the operator, not by this binary: "
         "`python tools/gen_boys_coefficients.py --check`");
+    lcDouble.literalPrint = true;
 
-    add("LC.float.ceiling",
+    DocClaim& lcFloat = add("LC.float.ceiling",
         "the ceiling is the format: a 32-bit float carries about seven significant digits, "
         "about 6e-8 relative, and the lane's relative arm is 4.0 times that digit "
         "(2^-22 / 6e-8), so the two are within a factor of a few of each other; at "
@@ -7963,7 +8004,9 @@ int main(int argc, char** argv) {
             floatWorstRelN,
             floatWorstRelX,
             std::ldexp(1.0, -22) / 6e-8,
-            std::ldexp(1e-3, -22))).figureBound = kBoundFloat;
+            std::ldexp(1e-3, -22)));
+    lcFloat.figureBound = kBoundFloat;
+    lcFloat.literalPrint = true;
 
     // ---- the region-A transform lane ---------------------------------------
     // The six rows are that lane's published accuracy claims: three carry the bound a caller is
@@ -8001,10 +8044,10 @@ int main(int argc, char** argv) {
             kTransformDomain).figureBound = kTransformFp64Bound;
 
         add("transform.fp64.delivered",
-            "the fp64 mode's delivered worst over region A is 1.110e-16 - the per-order fits' "
-            "own truncation, which the product adds nothing measurable to",
+            "the fp64 mode's delivered worst over region A is 2.21e-16 at n=0, x=0.0603 - the "
+            "per-order fits' own truncation, which the product adds nothing of a different order to",
             "include/boys/boys_transform.hpp preamble (the delivered column of its bounds "
-            "table); docs/lane-contract.md; README, both of which round it to 1.11e-16",
+            "table); docs/lane-contract.md, which rounds it to 2.21e-16",
             fp64.points == 0
                 ? Verdict::EvidenceAbsent
                 : ((SignificantInt(fp64.worstErr, kTransformFigures) <=
@@ -9927,8 +9970,8 @@ int main(int argc, char** argv) {
          "| fp64 | 64-bit | 64-bit | 1e-15 |",
          "1e-15"}, // the table's bound column; the 64-bit cells name the mode's arithmetic
         {"X02", "transform.fp64.delivered", "docs/lane-contract.md", "lines 583-584, the transform table",
-         "The 64-bit mode delivers 1.11e-16, which is the fits' own truncation: the product adds nothing measurable to what the coefficients already cost.",
-         nullptr}, // a delivered figure (1.11e-16), not a bound the row is judged at
+         "The 64-bit mode's measured worst over region A is 2.21e-16, at n = 0, x = 0.0603: the fits' own truncation, to which the product adds nothing of a different order.",
+         nullptr}, // a delivered figure (2.21e-16), not a bound the row is judged at
         {"X03", "transform.tf32x3.bound", "docs/lane-contract.md", "lines 580-580, the transform table",
          "| 3xTF32 | 32-bit, as two 11-bit parts | 32-bit | 1e-15 + 2.5e-7 |",
          "1e-15 + 2.5e-7"},
@@ -10507,6 +10550,7 @@ int main(int argc, char** argv) {
                 "  books this is is readable off the report rather than assumed\n");
 
     int verified = 0;
+    int literalVerified = 0;
     int metOverDomain = 0;
     int exceeded = 0;
     int vacuousOnly = 0;
@@ -10527,6 +10571,10 @@ int main(int argc, char** argv) {
         {
         case Verdict::Verified:
             ++verified;
+            if (c.literalPrint)
+            {
+                ++literalVerified;
+            }
             break;
         case Verdict::MetOverDomain:
             ++metOverDomain;
@@ -10606,12 +10654,13 @@ int main(int argc, char** argv) {
     const std::size_t judgedRows =
         book.size() - static_cast<std::size_t>(notCarried + notJudged);
     std::printf("\n  RESULT (the claim book): %d of %zu judged rows met at this revision (%d verified "
-                "outright, %d met over a stated domain, %d exceeded, %d vacuous only, %d evidence "
-                "absent, %d not carried by this build, %d recorded and not judged; none of the "
-                "last five counted as met)\n",
+                "by an evaluated condition, %d printed literally without a condition, %d met over a "
+                "stated domain, %d exceeded, %d vacuous only, %d evidence absent, %d not carried by "
+                "this build, %d recorded and not judged; none of the last five counted as met)\n",
                 verified + metOverDomain,
                 judgedRows,
-                verified,
+                verified - literalVerified,
+                literalVerified,
                 metOverDomain,
                 exceeded,
                 vacuousOnly,

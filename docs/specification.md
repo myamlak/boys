@@ -156,9 +156,9 @@ where the file's own criterion chose a cell. A run's name is `<machine>-<date>`,
 transcript is the file it wrote under `tests/data/`. The option report there is the release's
 full-protocol measurement; the default rows' own records name the runs their figures came from.
 It ranks the whole space — its tables carry every member of the scheme and partition axes, and on
-it the uniform partition leads the fp64 single class, 110.50 against 294.84 ns per argument for
+it the uniform partition leads the fp64 single class, 127.76 against 338.34 ns per argument for
 the fastest narrow row, which is on the committed Chebyshev route; the fastest rational-route
-narrow row is 437.84 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
+narrow row is 471.19 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. The option probe below is what ranks any of them, on the machine it is run on.
@@ -359,7 +359,7 @@ It sweeps the documented entries over the committed reference grid — 33 orders
 beside the bound it claims. `--per-order` adds the same comparison order by order, naming the cells
 the bound actually binds on; `--probe n x` prints one cell from every lane for one argument.
 
-**The first five lines it prints are a record and not a failure.** They begin `EXCEEDED (record, not
+**The first five lines it prints are a record and not a failure.** They begin `OVER (record, not
 judged)`, at the smallest arguments, and they are a slot the gate keeps from a withdrawn reading of
 the header's table so the reason it was withdrawn stays visible: the lane does not meet that reading
 in the band, and no verdict counts the lines. [lane-contract.md](lane-contract.md) says what the

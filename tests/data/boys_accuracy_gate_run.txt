@@ -9,11 +9,11 @@ AVX2 tier    : present
 muladd route : scalar-fp64 fused (bare product-plus-add does not contract here)
 muladd route : scalar-fp32 fused (bare product-plus-add does not contract here)
 verdict      : strict (a claim this build carries and does not verify at this revision fails the gate; a claim whose subject this build does not carry is named with its reason and fails nothing here)
-  EXCEEDED (the lane book, record, not judged) double single / header x<x0  n=0 x=4.9406564584124654e-324  err=2.9976e-15  bound=1e-15  ratio=2.998  ref=1 (1e0)
-  EXCEEDED (the lane book, record, not judged) double single / header x<x0  n=0 x=1e-300  err=2.9976e-15  bound=1e-15  ratio=2.998  ref=1 (1e0)
-  EXCEEDED (the lane book, record, not judged) double single / header x<x0  n=0 x=9.9999999999999998e-13  err=3.10862e-15  bound=1e-15  ratio=3.109  ref=1 (1e-1)
-  EXCEEDED (the lane book, record, not judged) double single / header x<x0  n=0 x=1e-08  err=3.10862e-15  bound=1e-15  ratio=3.109  ref=1 (1e-1)
-  EXCEEDED (the lane book, record, not judged) double single / header x<x0  n=0 x=1.0000000000000001e-05  err=2.9976e-15  bound=1e-15  ratio=2.998  ref=0.999997 (1e-1)
+  OVER (the lane book, record, not judged) double single / header x<x0  n=0 x=4.9406564584124654e-324  err=2.9976e-15  bound=1e-15  ratio=2.998  ref=1 (1e0)
+  OVER (the lane book, record, not judged) double single / header x<x0  n=0 x=1e-300  err=2.9976e-15  bound=1e-15  ratio=2.998  ref=1 (1e0)
+  OVER (the lane book, record, not judged) double single / header x<x0  n=0 x=9.9999999999999998e-13  err=3.10862e-15  bound=1e-15  ratio=3.109  ref=1 (1e-1)
+  OVER (the lane book, record, not judged) double single / header x<x0  n=0 x=1e-08  err=3.10862e-15  bound=1e-15  ratio=3.109  ref=1 (1e-1)
+  OVER (the lane book, record, not judged) double single / header x<x0  n=0 x=1.0000000000000001e-05  err=2.9976e-15  bound=1e-15  ratio=2.998  ref=0.999997 (1e-1)
 
 the certified fit routes, measured:
   one row per route and region. 'reported' is the worst error the generator
@@ -110,8 +110,8 @@ the certified fit routes, measured:
   shipped partition's route does not answer with (the carriage that makes naming it an
   option rather than a spelling), worst piece value 2.21663e-14 away from the reference.
 
-accuracy gate, version 5.3.6
-accuracy gate, inputs src=f027e88862b3e573,include=450a98ada97d4158,gate=631b98bef9d5991d,grid=970db44ddb6a7da5,cmake=e9b259807547e019
+accuracy gate, version 5.3.7
+accuracy gate, inputs src=f027e88862b3e573,include=48b7e3bf9f77e283,gate=917069f7930757ed,grid=970db44ddb6a7da5,cmake=ecb47673b4eaf80f
   reference: tests/data/boys_accuracy_gate_reference.csv (1797 arguments per order, 33 orders, independent of the code under test)
 per-lane, per-region: delivered error / documented bound
   lane                     region      points     real  delivered / claimed      max ratio (n, x)          vacuous no value
@@ -141,7 +141,7 @@ per-lane, per-region: delivered error / documented bound
   double single            header x<x0    21318    21318  3.11e-15 / 1e-15         3.11 (n=0, x=1e-12)             0        0  the lane book, record, not judged
   native packed half       C             2134     2134  9.19e-07 / 1.91e-06      0.482 (n=5, x=50.6562)          0        0
   native packed half batch C             2148     2148  9.19e-07 / 1.91e-06      0.482 (n=5, x=50.6562)          0        0
-  transform kFp64          A            21318    21318  1.11e-16 / 1e-15         0.111 (n=0, x=0)                0        0
+  transform kFp64          A            21351    21351  2.22e-16 / 1e-15         0.222 (n=0, x=0.0603212)        0        0
   transform kTf32x3        A            21318    21150  1.82e-07 / 2.5e-07       0.728 (n=0, x=0.225848)       168        0
   transform kBf16x6        A            21318    21150  1.43e-07 / 2.5e-07       0.572 (n=0, x=0.284131)       168        0
 
@@ -245,12 +245,12 @@ documented claims, each with one verdict:
   [verified at this revision] domain: region A - both bands, x < kRegionA1Edge and kRegionA1Edge <= x < kRegionAEnd - every order 0..32, every argument of the band. The band is the entry's precondition rather than a convenience: the coefficient matrix is the band's, so the sweep groups the arguments by band itself and a cell is never measured against the other band's fits
       the region-A transform's fp64 mode: |F_hat - F| <= 1e-15 over region A - the double single lane's region-A budget, both bands, every order, every argument
       include/boys/boys_transform.hpp preamble (the bounds table); docs/lane-contract.md, the region-A transform lane; README, the region-A transform paragraph
-      worst 0.111 of budget at (n=0, x=0): delivered 1.11e-16 against 1e-15
+      worst 0.222 of budget at (n=0, x=0.0603212): delivered 2.22e-16 against 1e-15
       falsified by: class falsifier - a measured row: the sweep would have to deliver a cell over its bound (the row prints its cells, its worst cell and its failure count, so a non-zero failure count is what to look for), or cover none of the domain it names; a tree-command row: the named command would have to print a different number; a prose row: the document's wording would have to change to what the measurement contradicts
   [verified at this revision] domain: region A - both bands, x < kRegionA1Edge and kRegionA1Edge <= x < kRegionAEnd - every order 0..32, every argument of the band. The band is the entry's precondition rather than a convenience: the coefficient matrix is the band's, so the sweep groups the arguments by band itself and a cell is never measured against the other band's fits
-      the fp64 mode's delivered worst over region A is 1.110e-16 - the per-order fits' own truncation, which the product adds nothing measurable to
-      include/boys/boys_transform.hpp preamble (the delivered column of its bounds table); docs/lane-contract.md; README, both of which round it to 1.11e-16
-      this gate's grid: worst 1.11022e-16 at (n=0, x=0), which is the published figure at the 4 figures the table states it to - the exact maximum is 2^-53 - against the mode's budget 1e-15. The published figure is a swept maximum, over the committed reference grid and a dense sweep of the lower band's left end, so this row holds the code to it at the precision the document states and cannot re-find the maximum that produced it: a regression the four figures would carry - the fifth digit moving by one - is what this row is sized to catch
+      the fp64 mode's delivered worst over region A is 2.21e-16 at n=0, x=0.0603 - the per-order fits' own truncation, which the product adds nothing of a different order to
+      include/boys/boys_transform.hpp preamble (the delivered column of its bounds table); docs/lane-contract.md, which rounds it to 2.21e-16
+      this gate's grid: worst 2.22045e-16 at (n=0, x=0.0603212), which is the published figure at the 4 figures the table states it to - the exact maximum is 2^-53 - against the mode's budget 1e-15. The published figure is a swept maximum, over the committed reference grid and a dense sweep of the lower band's left end, so this row holds the code to it at the precision the document states and cannot re-find the maximum that produced it: a regression the four figures would carry - the fifth digit moving by one - is what this row is sized to catch
       falsified by: the row fails in either direction: if a cell of the grid delivers more than the published figure the document's own number is refuted by this instrument, and if the published figure ever exceeds the mode's budget the document would be publishing a measurement outside the bound it states for the mode
   [verified at this revision (model)] domain: region A - both bands, x < kRegionA1Edge and kRegionA1Edge <= x < kRegionAEnd - every order 0..32, every argument of the band. The band is the entry's precondition rather than a convenience: the coefficient matrix is the band's, so the sweep groups the arguments by band itself and a cell is never measured against the other band's fits
       the region-A transform's 3xTF32 mode: |F_hat - F| <= 1e-15 + 2.5e-7 over region A, the fp32 accumulator's own floor plus the fits' term
@@ -390,22 +390,22 @@ documented claims, each with one verdict:
       measured on the form as coded, at the two cells the sentence names: at n=32, x=14.046768954459271 the form reads 0.00117121 against the reference's 2.0739202563682625e-08, a relative error of 56472.4 (the document states 5.6e4); at n=32, x=15.936059260527962 it reads 1.93861e-05 against 3.4476551441187187e-09, a relative error of 5621.97 (document 5.6e3). The largest below-edge relative error this gate's whole sweep finds is 56472.4 at (n=32, x=14.0468), the same cell and figure the sentence calls the largest. Smoothness is the same sweep's other reading: the largest factor between neighbouring arguments below x = 16 is 3.597, well under the order of magnitude a threshold would put between two adjacent arguments - the growth is continuous and the size is real, which is the sentence's two halves
       falsified by: the row fails if either named cell departs from the document's two-significant-figure reading, if the sweep's largest below-edge error lands at another cell than the one the sentence calls the largest, or if the largest neighbouring factor below the edge reaches an order of magnitude - that would be the jump the sentence denies
 
-  cells: 957873 comparison cells across every lane, region and order, of which 428963 (44.8%) carry a bound at least as large as the value itself, so any return in range passes there and the cell cannot discriminate; the no-cell-over-budget statement above is carried by the remaining 528910 (55.2%). This is the vacuous column aggregated, not a separate finding, and it is the number to read before reading the green rows
+  cells: 957906 comparison cells across every lane, region and order, of which 428963 (44.8%) carry a bound at least as large as the value itself, so any return in range passes there and the cell cannot discriminate; the no-cell-over-budget statement above is carried by the remaining 528943 (55.2%). This is the vacuous column aggregated, not a separate finding, and it is the number to read before reading the green rows
 
-  RESULT (the claim book): 38 of 38 judged rows met at this revision (29 verified outright, 9 met over a stated domain, 0 exceeded, 0 vacuous only, 0 evidence absent, 1 not carried by this build, 0 recorded and not judged; none of the last five counted as met)
+  RESULT (the claim book): 38 of 38 judged rows met at this revision (27 verified by an evaluated condition, 2 printed literally without a condition, 9 met over a stated domain, 0 exceeded, 0 vacuous only, 0 evidence absent, 1 not carried by this build, 0 recorded and not judged; none of the last five counted as met)
           1 of those rows are not carried by this build: each names a subject this build does not
           carry - an entry behind the fp16 seam this build has closed, or the no-vector scalar
           fallback in a build that compiles the vector tier - so the row has no entry to call and no cell
           to judge. That is a fact about this build and not about the tree - no measurement is missing and the claim is neither confirmed nor denied here. A build that carries the subject is where the claim is checked, and the rows there are the same rows, at the same count
   NOT CARRIED by this build (named so a reader can see which claims this build does not have; neither met nor failed here): code.no_vector_fallback
           of those, 34 are certified by a measurement of this machine's own arithmetic and 4 rest on a software model of an accumulator and are NOT certified: a model is not a card, so a green row of the second kind is no evidence that a card is inside the bound it states
-          carried by the 528910 of 957873 comparison cells (55.2%) that can discriminate: the other 428963 carry a bound at least as large as the value itself, so read the two numbers together
-  the floor's share of the claim book: 7325 of the 528910 discriminating cell(s) this book counts pass only because of the value floor a row states beside its relative figure - the reading is over the arm the figure alone gives and inside the floor - so the figure alone would have failed them and no row shows it; the other 521585 meet the figure itself
+          carried by the 528943 of 957906 comparison cells (55.2%) that can discriminate: the other 428963 carry a bound at least as large as the value itself, so read the two numbers together
+  the floor's share of the claim book: 7325 of the 528943 discriminating cell(s) this book counts pass only because of the value floor a row states beside its relative figure - the reading is over the arm the figure alone gives and inside the floor - so the figure alone would have failed them and no row shows it; the other 521618 meet the figure itself
   carried by the floor, by row (4 row(s), 4 worst shown):  float batch / all, orders axis (7310)  float single / all (5)  float batch / all (5)  float batch / all-n (5)
   worst of them: float batch / all, orders axis  n=31  x=6.238919734954834  err=2.48582e-08 (0.000649 of the value)  arm=9.12709e-12  floor=1.5e-07  err/arm=2.72e+03  err/floor=0.166
 
   the routes are counted apart from the lanes: the lane RESULT above reads 38 of 39
-  claims carried by 528910 of 957873 comparison cells, and the route rows and the float lane's
+  claims carried by 528943 of 957906 comparison cells, and the route rows and the float lane's
   policy rows contribute 460592 cells of their own, none of them in that total
 
 the carriage of a named route by each entry that takes a policy: over the arguments

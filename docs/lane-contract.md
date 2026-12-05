@@ -52,7 +52,7 @@ the claims that did not hold and a non-zero status. `--per-order` extends it to 
 took.
 
 **The lines before the tables are a record and not a failure.** The run prints five
-`EXCEEDED (record, not judged)` lines first, at the smallest arguments. They are the slot of a
+`OVER (record, not judged)` lines first, at the smallest arguments. They are the slot of a
 withdrawn reading of the header's table — that table read as a three-region one, a single region-A
 cell of `1e-15` with no band row, so `1e-15` across the whole of x < x0 — kept and measured so the
 reason it was withdrawn stays visible. The lane does not meet that reading anywhere in the band,
@@ -580,9 +580,9 @@ can run it.
 | 3xTF32 | 32-bit, as two 11-bit parts | 32-bit | 1e-15 + 2.5e-7 |
 | bf16×6 | 32-bit, as three 8-bit parts | 32-bit | 1e-15 + 2.5e-7 |
 
-The 64-bit mode delivers 1.11e-16, which is the fits' own truncation: the product adds nothing
-measurable to what the coefficients already cost. The other two deliver 1.92e-07 and 1.95e-07, which
-is their 32-bit accumulator's own floor.
+The 64-bit mode's measured worst over region A is 2.21e-16, at n = 0, x = 0.0603: the fits'
+own truncation, to which the product adds nothing of a different order. The other two deliver
+1.92e-07 and 1.95e-07, which is their 32-bit accumulator's own floor.
 
 **This lane's bounds stay absolute because the lane never sees a small value.** Over the whole of
 the domain it serves, the smallest F it evaluates is 5.37e-3, so an absolute 1e-15 is at most 1e-15
@@ -1717,9 +1717,9 @@ of an axis**: their scheme and partition members are fixed in the header (`kHorn
 a class's row may differ from them. The committed transcript of the full protocol is
 `tests/data/boys_option_probe_report.txt`: it ranks the whole space, while the default rows' own
 records name the runs their figures came from. Its tables carry every member of the six axes it
-crosses, and on it the uniform partition leads the fp64 single class — 110.50 against 294.84 ns
+crosses, and on it the uniform partition leads the fp64 single class — 127.76 against 338.34 ns
 per argument for the fastest narrow row, which is on the committed Chebyshev route; the fastest
-rational-route narrow row is 437.84 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
+rational-route narrow row is 471.19 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. Which member is faster is a property of the host, its flags and its card, and the

@@ -311,14 +311,16 @@ def library_sources(tree: pathlib.Path) -> list[str]:
 
         # The append list names both arms of the dispatch split. This check
         # builds the default configuration, in which BOYS_ISA_DISPATCH is OFF:
-        # the library carries the two vector units and not the dispatcher. The
-        # driver is compiled under one flag set, the scalar tier, so a
-        # dispatcher unit would be compiled outside the build that defines its
-        # registry. A dispatch-configured build selects a tier at run time and
-        # is exercised by its own target, tests/boys_dispatch_test.cpp.
-        sources = [
-            source for source in sources if source != "src/boys_dispatch.cpp"
-        ]
+        # the library carries the two vector units and neither unit of the
+        # dispatch arm. The driver is compiled under one flag set, the scalar
+        # tier, so a dispatcher unit would be compiled outside the build that
+        # defines its registry, and the guard's out-of-line refusals exist only
+        # in the dispatch shape (src/boys_tier_guard.cpp refuses to compile
+        # without BOYS_ISA_DISPATCH). A dispatch-configured build selects a
+        # tier at run time and is exercised by its own target,
+        # tests/boys_dispatch_test.cpp.
+        dispatch_arm = {"src/boys_dispatch.cpp", "src/boys_tier_guard.cpp"}
+        sources = [source for source in sources if source not in dispatch_arm]
 
     if not sources:
         raise SystemExit("check_combination_bounds: `add_library(boys ...)` names no source")

@@ -278,6 +278,24 @@ def coefficient_groups(body: list[str]) -> list[str]:
         if lane and gran and kind:
             found.add(f"boys_coefficients_{lane}_{gran}_{kind}.hpp")
 
+        # The host half lanes run the double-precision Chebyshev fit and store the result in
+        # their narrower format. A coarse row for one of them therefore names the double
+        # coefficient group, not the f32 group its budget selects above.
+        if lane == "f32" and budget.group(1) in ("kFp16", "kBf16") and gran == "coarse" and kind:
+            found.add(f"boys_coefficients_d_{gran}_{kind}.hpp")
+
+        # The rational route reads the Chebyshev family beside its own: below the route's
+        # selector its region-A seed is ChebyshevFit at the same scheme and granularity
+        # (boys_impl.hpp, FloatBatchRegionASeed, whose seed is the double lane's fit). The
+        # seed is the double lane's for either route, so a float row names the double
+        # rational group too.
+        if route.group(1) == "kRationalMinimax" and gran:
+            seed_kind = scheme_word.get(scheme.group(1))
+            if seed_kind:
+                found.add(f"boys_coefficients_d_{gran}_{seed_kind}.hpp")
+            if lane == "f32":
+                found.add(f"boys_coefficients_d_{gran}_rat.hpp")
+
         # The orders-packed uniform form reads the transposed tables, and only the double
         # lane carries them (the float lane's uniform tables are stored one way).
         if lane == "d" and gran == "uniform" and kind in ("mono", "cheb") and pack and \

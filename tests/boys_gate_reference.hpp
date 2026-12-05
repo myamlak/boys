@@ -284,8 +284,9 @@ inline void MeasureAt(Accum& a,
             const std::string marker =
                 a.judged ? std::string(" ")
                          : std::string(" (") + a.book + ", record, not judged)";
-            std::printf("  EXCEEDED%s %s / %s  n=%d x=%.17g  err=%.6g  bound=%.6g  "
+            std::printf("  %s%s %s / %s  n=%d x=%.17g  err=%.6g  bound=%.6g  "
                         "ratio=%.4g  ref=%.6g (1e%d)\n",
+                        a.judged ? "EXCEEDED" : "OVER",
                         marker.c_str(),
                         a.lane.c_str(),
                         a.region.c_str(),
