@@ -8,10 +8,17 @@ at run time.
 
 **The four ordinary host lanes' published sentences are bound by faithful rows.** The gate now
 evaluates each sentence at every cell of the committed grid: the double lane's `1e-13 F_0(x)`, the
-single lane's larger of `2^-22 F_n(x)` and `1.5e-7`, and the half lanes' `1.5e-7` plus half a ULP of
+single lane's larger of `2^-22 F_n(x)` and `1.5e-7`, and the half lanes' `1e-7` plus half a ULP of
 the returned value. The cells are judged against the reference value (and the returned value's own
 last digit), not a proxy constant. The older region-budget rows stay: they are the placement
 budgets the fits were cut against, which is a different statement from the published sentence.
+
+**The half lanes' published figure is tightened to the bar the suite asserts.** The fp16 and bf16
+bound moves from `1.5e-7` to `1e-7` plus one half-ULP of the returned value: the base is above the
+fp32 engine's measured delivered worst of `6.36e-8`, and the half digit is the term the store
+adds. The exhaustive sweep's margins are now margins against the published bound itself, `0.9993`
+of it for fp16 and `0.99992` for bf16. The old figure would have passed a return of zero at the
+cell whose honest error is `1.539e-7`; the tightened bound, `1.298e-7` there, rejects it.
 
 **The far region's default is the corrected seed.** `kDefaultFarRepresentation` is
 `kCorrectedSeed`: its worst measured relative error is 2.884e-15 over the gate's 75,438 region-C

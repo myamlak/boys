@@ -94,20 +94,18 @@
 /// A lane whose figure is not one number carries the difference as an additive
 /// term beside the base, and the bound is the base plus that term.
 ///
-/// The fp16/bf16 base is the fp32 engine's arithmetic stated absolutely, 1.5e-7
-/// - those lanes run that lane's arithmetic and store what it returns - plus
-/// the half-ULP term their store adds. That figure is left where it is: it is
-/// already a term of the value's own digit beside a floor, and it is looser
-/// than the relative base the float lane now states. Their bound is a claim only
+/// The fp16/bf16 base is 1e-7 plus the half-ULP term their store adds. The
+/// base sits above the fp32 engine's measured delivered worst, 6.36e-8: those
+/// lanes run that lane's arithmetic and store what it returns, so the figure
+/// is one the arithmetic is measured to meet. Their bound is a claim only
 /// where the returned value exceeds it: below that ceiling it is the format's
 /// floor that answers and no accuracy is claimed. In f16 the ceiling and the
 /// floor coincide, so every argument past it returns a subnormal half and then
 /// exactly zero, from order 3 upward at or above x1; in bf16 the exponent range
 /// equals float's, so the base is met by the arithmetic down to about 2^-126.
 /// Arguments past the ceiling are counted, not passed, wherever this bound is
-/// reported. The suite asserts the half lanes at the tighter 1e-7 their region
-/// targets are placed against, so a pass there is a stronger result than the
-/// published figure requires.
+/// reported. The suite asserts this published figure itself: a faithful row
+/// evaluates the sentence at every committed cell.
 ///
 /// The native half lane (BoysAllOrdersHalf2, BoysAllNF16Native, half2.hpp) is a
 /// third thing again: region C's ladder itself in packed binary16. It has no
@@ -125,7 +123,7 @@
 /// the figure for it - 1e-7, the extra rounding of that form, a term of the
 /// form and not of the value, so a relative base does not absorb it. The float
 /// lane's plain figure is 2^-22 · F_n(x) + 1e-7, or 1.5e-7 + 1e-7 where the
-/// absolute floor is the larger of the two; the half lanes' is the 1.5e-7
+/// absolute floor is the larger of the two; the half lanes' is the 1e-7
 /// base they state plus that term. The float lane's floor is why its row states
 /// two figures: binary32 arithmetic on values of order one leaves about 1e-7
 /// behind whatever the value is, so the relative arm alone is not a figure that
@@ -1992,10 +1990,9 @@ inline namespace BOYS_DETAIL_SEAM_NAMESPACE {
 /// certified fp32 engine. The argument is rounded to fp16 before evaluation (the
 /// lane evaluates at the fp16 value), the computation is the F32 lane's, and the
 /// result is the correctly rounded fp16 of it -
-/// |result - F_n(x16)| <= 1.5e-7 + one half-ULP of representation - a figure the
-/// double and float lanes' move to a relative one leaves where it is, since the
-/// half-ULP term already follows the value and the 1.5e-7 is the fp32 engine's
-/// arithmetic stated absolutely. The bound is
+/// |result - F_n(x16)| <= 1e-7 + one half-ULP of representation - the base sits
+/// above the fp32 engine's measured delivered worst, 6.36e-8, and the half-ULP
+/// term already follows the value. The bound is
 /// claimed only over the arguments where |F_n(x16)| exceeds it, and no accuracy
 /// is claimed past that ceiling: in f16 the return there is a subnormal number,
 /// then exactly zero, with the bound met by the format's floor rather than by the
@@ -2114,7 +2111,7 @@ void BoysAllOrdersBf16(int nmax, Bf16 x, Bf16* out) noexcept;
 /// writes), and the two arrays must not overlap. Each element is the bf16 lane's
 /// single entry at that argument, stored once, so the bound is that entry's: the
 /// figure this lane's own row publishes - \c BoysLaneContracts at
-/// \c Precision::kBf16, 1.5e-7, plus that row's 1e-7 where the plain reciprocal is
+/// \c Precision::kBf16, 1e-7, plus that row's 1e-7 where the plain reciprocal is
 /// named - beside this format's own half digit, 2^-8 = 3.90625e-03, the largest a
 /// return can carry since |F_n(x)| <= 1. The fp16 entries carry the same figure
 /// with 2^-11 = 4.8828125e-04 in place of that term.

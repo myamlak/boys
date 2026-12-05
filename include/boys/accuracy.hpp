@@ -545,11 +545,12 @@ enum class BoysBudget : std::uint8_t {
     /// published bound, which is stated as a fraction of the value.
     kFloat = 0,
 
-    /// The fp16/bf16 engine's 1e-7 region target. The half lanes run the float
-    /// lane's engine with the fits cut for the tighter target, and what they
-    /// publish is the fp32 engine's own arithmetic stated absolutely, 1.5e-7,
-    /// plus the half-ULP term their store adds: a budget is what the cuts are
-    /// placed against, not a bound a caller is given.
+    /// The fp16/bf16 engine's 1e-7 fit target. The half lanes run the float
+    /// lane's engine with the fits cut for this target, and what they publish is
+    /// 1e-7 - the target their arithmetic is measured to meet, above the fp32
+    /// engine's delivered worst of 6.36e-8 - plus the half-ULP term their store
+    /// adds: a budget is what the cuts are placed against, and the published
+    /// bound is that base plus the store's term.
     kFp16 = 1,
 };
 

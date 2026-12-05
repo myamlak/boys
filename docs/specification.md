@@ -167,11 +167,13 @@ moves its packing cell. The option probe below is what ranks any of them, on the
 **A default's move is normally a choice between two ways of computing one answer and not between
 two accuracies**, so a version that moves one costs no accuracy at any call site that names
 nothing. The exception is the float and fp16 lanes' division forms, and they move the figure the
-better way: the plain reciprocal publishes its own 1e-7 term beside the lane's 1.5e-7 base, so the
+better way: the plain reciprocal publishes its own 1e-7 term beside the lane's base (1.5e-7 for the
+float lane, 1e-7 for the fp16 one), so the
 committed rows name the refined reciprocal, which is bit-identical to exact division and publishes
-the base alone — the tighter figure the certified-bound model's 1e-7 fit placement assumes. The
-bf16 rows carry the plain reciprocal, whose 1e-7 term sits below that format's 2^-8 half digit, so
-the figure those rows publish does not move.
+the base alone — the tighter of the two figures, and on the float lane the one the certified-bound
+model's 1e-7 fit placement assumes. The bf16 rows carry the plain reciprocal, so the division axis
+moves no bf16 figure; its 1e-7 term sits below that format's 2^-8 half digit, and those rows
+publish 2e-7 plus that digit.
 
 The rows above are bounds, and a bound is not the figure a lane delivers. Two rows are delivered at a
 different figure depending on which multiply-add the lane evaluates — one rounding or two — and the
@@ -211,10 +213,10 @@ may fuse at one call site and not at another, so the entry's report prints how m
 comparisons were bit-for-bit equal, and [lane-contract.md](lane-contract.md) carries the
 counts.
 
-The fp16 and bf16 rows are fp16 *I/O* around the fp32 engine, so their error is the engine's. Their
-figures stay as they were, and the move to a relative contract is what leaves them alone: a bound
-carried as a figure of the value's own last digit beside a term of the arithmetic is already the
-shape the move is for, and both of their terms are looser than the float lane's base.
+The fp16 and bf16 rows are fp16 *I/O* around the fp32 engine, so their error is the engine's plus
+the store's half digit. Their base is 1e-7, above the fp32 engine's measured delivered worst of
+6.36e-8, and the half-ULP term is what their store adds; the suite asserts this published figure
+itself.
 
 The native half lane (`BoysAllOrdersHalf2`, `BoysAllNF16Native`) is a different thing. It evaluates
 region C's ladder in packed binary16, one correctly rounded operation per step. That buys two
