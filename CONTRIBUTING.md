@@ -19,8 +19,8 @@ the reproducibility evidence behind the documented accuracy contract.
      the per-region budgets (1e-15, 3e-14, 5.5e-14) wherever one of those is the tighter of the
      two;
    - 1.5e-7 for fp32;
-   - 1e-7 plus one half-ULP for fp16 and bf16. This is the bar the suite asserts, and it is
-     tighter than the 1.5e-7 plus one half-ULP those lanes publish;
+   - 1e-7 plus one half-ULP for fp16 and bf16. This is the published figure and the bar the
+     suite asserts; the two are one figure;
    - 8 ULP of the returned value for the native half lane, whose bound is stated in ULP rather than
      as a region budget.
 
@@ -371,8 +371,8 @@ The public numerical contract is that for every supported n, x, lane and region 
 satisfies the bound the specification's accuracy contract states for that lane: on the double lanes
 the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)`, the ladder's first rung scaled by `1e-13`; on
 the float lane the larger of `2^-22 · F_n(x)` and `1.5e-7`, plus the plain reciprocal's `1e-7` term
-where the class's form is the plain form; and on the half lanes `1.5e-7` plus one half-ULP,
-`2.5e-7` plus one half-ULP in the plain-reciprocal form. Public function signatures and
+where the class's form is the plain form; and on the half lanes `1e-7` plus one half-ULP,
+`2e-7` plus one half-ULP in the plain-reciprocal form. Public function signatures and
 supported domains are stable within a major version. Bitwise outputs are not: internal region
 thresholds, seed selection, recursion order and dispatch logic may change between minor releases, as
 long as the bound holds. Byte-for-byte reproducibility requires pinning the release tag, the compiler

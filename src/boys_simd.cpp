@@ -371,7 +371,7 @@ struct Bf16Lane {
 };
 
 // The 8-wide half-I/O region kernels hold the published half-lane budget
-// (1.5e-7 plus one half-ULP) on the region each documents as its precondition,
+// (1e-7 plus one half-ULP) on the region each documents as its precondition,
 // on the x86_64 targets that carry those kernels.
 
 // Implementation note: their scalar tails call the half-lane scalar entries, the
@@ -379,7 +379,7 @@ struct Bf16Lane {
 // it, and the two need not return the same bits.
 
 // The 8-wide half-I/O region kernels never drift from the certified scalar half
-// lane by a value the internal 1e-7 fit budgets cannot absorb, on the x86_64
+// lane by a value the 1e-7 fit budgets cannot absorb, on the x86_64
 // targets that carry those kernels.
 template <typename Lane>
 void RegionASimdHalf(int n,

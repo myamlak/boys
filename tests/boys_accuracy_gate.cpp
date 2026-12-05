@@ -218,9 +218,9 @@ constexpr double kFarCorrectedSeedFigure = 2.842170943040401e-14; // 2^-45
 constexpr double kNativeScale = 32768.0; // 2^15, the entry's per-order scale
 constexpr double kNativeUlpBound = 8.0;  // the published bound, in ULP
 constexpr double kNativeSmallestNormal = 6.103515625e-05; // 2^-14
-// The half lanes' published absolute bound, which the sentence at the ceiling states: the suite
-// asserts the tighter 1e-7 bar (kBoundHalfBase), so the two are kept apart by name.
-constexpr double kHalfPublishedBound = 1.5e-7;
+// The half lanes' published absolute bound. From 5.4.0 the published figure is the 1e-7 bar the
+// suite has always asserted (kBoundHalfBase), so the sentence and the faithful row are one figure.
+constexpr double kHalfPublishedBound = 1e-7;
 
 // The four ordinary host lanes' published sentences, judged at every cell from the reference
 // rather than at a proxy figure: the double lane's 1e-13 F_0(x), the float lane's larger of
@@ -2768,12 +2768,20 @@ int main(int argc, char** argv) {
     // reference (and, for a half lane, from the returned value's own last digit).
     const int kDoubleFaithful =
         AddClaim("double single faithful", "whole committed grid", kDoubleFaithfulFigure);
+    const int kDoubleFaithfulBatch =
+        AddClaim("double batch faithful", "whole committed grid", kDoubleFaithfulFigure);
     const int kFloatFaithful =
         AddClaim("fp32 single faithful", "whole committed grid", kFloatValueFloor);
+    const int kFloatFaithfulBatch =
+        AddClaim("fp32 batch faithful", "whole committed grid", kFloatValueFloor);
     const int kF16Faithful =
         AddClaim("fp16 store-half faithful", "whole committed grid", kHalfPublishedBound);
+    const int kF16FaithfulBatch =
+        AddClaim("fp16 store-half batch faithful", "whole committed grid", kHalfPublishedBound);
     const int kBf16Faithful =
         AddClaim("bf16 store-half faithful", "whole committed grid", kHalfPublishedBound);
+    const int kBf16FaithfulBatch =
+        AddClaim("bf16 store-half batch faithful", "whole committed grid", kHalfPublishedBound);
 
     const std::vector<int> singleClaims = {kSingleA, kSingleBand, kSingleB, kSingleC};
 
@@ -3015,6 +3023,15 @@ int main(int argc, char** argv) {
                         DoubleCellFigure(kBoundDoubleBatch,
                                          ref.v[ref.Index(0, i)],
                                          ref.v[ref.Index(n, i)]),
+                        Unrepresentable(got, -1022));
+                Measure(kDoubleFaithfulBatch,
+                        n,
+                        ref.x[i],
+                        got,
+                        ref.v[ref.Index(n, i)],
+                        ref.decade[ref.Index(n, i)],
+                        std::max(kDoubleFaithfulFigure * ref.v[ref.Index(n, i)],
+                                 kDoubleFaithfulFigure * ref.v[ref.Index(0, i)]),
                         Unrepresentable(got, -1022));
             }
         }
@@ -3923,6 +3940,15 @@ int main(int argc, char** argv) {
                         ref.vf[k],
                         ref.decadeF[k],
                         kBoundFloat,
+                        out[static_cast<std::size_t>(n)] == 0.0f ||
+                            std::fabs(asDouble) < std::numeric_limits<float>::min());
+                Measure(kFloatFaithfulBatch,
+                        n,
+                        ref.xf[i],
+                        asDouble,
+                        ref.vf[k],
+                        ref.decadeF[k],
+                        std::max(std::ldexp(1.0, -22) * ref.vf[k], kFloatValueFloor),
                         out[static_cast<std::size_t>(n)] == 0.0f ||
                             std::fabs(asDouble) < std::numeric_limits<float>::min());
             }
@@ -4856,6 +4882,15 @@ int main(int argc, char** argv) {
                         ref.decade16[k],
                         HalfBound(asDouble, kF16MantissaBits, kF16MinNormalExp),
                         Unrepresentable(asDouble, kF16MinNormalExp));
+                Measure(kF16FaithfulBatch,
+                        n,
+                        ref.x16[i],
+                        asDouble,
+                        ref.v16[k],
+                        ref.decade16[k],
+                        kHalfPublishedBound
+                            + 0.5 * UlpOf(asDouble, kF16MantissaBits, kF16MinNormalExp),
+                        Unrepresentable(asDouble, kF16MinNormalExp));
 
                 const double asDoubleB = static_cast<double>(static_cast<float>(
                     outb[static_cast<std::size_t>(n)]));
@@ -4866,6 +4901,15 @@ int main(int argc, char** argv) {
                         ref.vb[k],
                         ref.decadeB[k],
                         HalfBound(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
+                        Unrepresentable(asDoubleB, kBf16MinNormalExp));
+                Measure(kBf16FaithfulBatch,
+                        n,
+                        ref.xb[i],
+                        asDoubleB,
+                        ref.vb[k],
+                        ref.decadeB[k],
+                        kHalfPublishedBound
+                            + 0.5 * UlpOf(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
                         Unrepresentable(asDoubleB, kBf16MinNormalExp));
             }
         }
@@ -7945,49 +7989,42 @@ int main(int argc, char** argv) {
     };
 
     add("README.double.single",
-        "double single: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x) - the accuracy "
-        "contract's figure over the whole domain, the ladder's first rung being its wider arm "
-        "wherever the order's own value is the smaller - which is what the four regions the "
-        "report reads are each judged against. The figure is the shipped default build's: a "
-        "build whose default rows are a replacement's records these cells and judges none of "
-        "them, and its own figures are the option probe's report",
+        "double single: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x), evaluated at every "
+        "cell from the reference - the published sentence itself, not a region budget. The "
+        "figure is the shipped default build's: a build whose default rows are a replacement's "
+        "records these cells and judges none of them, and its own figures are the option probe's "
+        "report",
         "README accuracy contract",
         kDefaultRowsAreReplaced ? Verdict::NotJudged
-                                : verdictOf({kSingleA, kSingleBand, kSingleB, kSingleC}),
-        worstOf({kSingleA, kSingleBand, kSingleB, kSingleC})).figureBound = kBoundSingleA;
+                                : verdictOf({kDoubleFaithful}),
+        worstOf({kDoubleFaithful})).figureBound = kDoubleFaithfulFigure;
 
     add("README.double.batch",
-        "double batch: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x) in every region, all "
-        "entries. The figure is the shipped default build's, on the same terms as the row above",
+        "double batch: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x) at every cell, "
+        "evaluated from the reference. The figure is the shipped default build's, on the same "
+        "terms as the row above",
         "README accuracy contract",
         kDefaultRowsAreReplaced ? Verdict::NotJudged
-                                : verdictOf({kOrders, kFixedN, kAllN, kAllNAtOrders}),
-        worstOf({kOrders, kFixedN, kAllN, kAllNAtOrders})).figureBound = kBoundDoubleBatch;
+                                : verdictOf({kDoubleFaithfulBatch}),
+        worstOf({kDoubleFaithfulBatch})).figureBound = kDoubleFaithfulFigure;
 
     add("README.float",
         "float single and batch: 2^-22 of F_n(x), or its 1.5e-7 floor where that is the larger, "
-        "in every region, and 1e-7 beside it in the plain-reciprocal form - the lane's own bar, "
-        "not 1e-13 scaled",
+        "evaluated at every cell from the reference, and 1e-7 beside it in the plain-reciprocal "
+        "form - the published sentence itself, not 1e-13 scaled and not an absolute constant",
         "README accuracy contract",
-        verdictOf({kFloatSingle, kFloatOrders, kFloatOrdersPacked, kFloatAllN}),
-        worstOf({kFloatSingle, kFloatOrders, kFloatOrdersPacked, kFloatAllN})).figureBound =
-        kBoundFloat;
+        verdictOf({kFloatFaithful, kFloatFaithfulBatch}),
+        worstOf({kFloatFaithful, kFloatFaithfulBatch})).figureBound = kFloatValueFloor;
 
     add("README.half",
-        "fp16 and bf16 store-half lanes: 1.5e-7 + one half-ULP, single and batch - the fp32 "
-        "engine's arithmetic stated absolutely, which is the arithmetic these lanes run, plus "
-        "the half-ULP term their store adds",
+        "fp16 and bf16 store-half lanes: 1e-7 + one half-ULP, single and batch, evaluated at "
+        "every cell from the reference and the returned value's own last digit - the published "
+        "sentence itself",
         "README accuracy contract and include/boys/boys.hpp",
 #ifdef BOYS_GATE_FP16
-        verdictOf({kF16Single, kF16Orders, kBf16Single, kBf16Orders}) == Verdict::Verified
-            ? Verdict::MetOverDomain
-            : verdictOf({kF16Single, kF16Orders, kBf16Single, kBf16Orders}),
-        worstOf({kF16Single, kF16Orders, kBf16Single, kBf16Orders}),
-        "the arguments where |F_n(x)| > 1e-7 + one half-ULP of the returned value, and no "
-        "others - the restriction the half lanes' paragraph in docs/lane-contract.md states. "
-        "The row judges at that base, which is the region target the half lanes' fits are cut "
-        "for and is tighter than the 1.5e-7 the library publishes for them, so its domain is "
-        "wider than the published claim's and a pass here is the stronger result",
+        verdictOf({kF16Faithful, kF16FaithfulBatch, kBf16Faithful, kBf16FaithfulBatch}),
+        worstOf({kF16Faithful, kF16FaithfulBatch, kBf16Faithful, kBf16FaithfulBatch}),
+        "every cell of the committed grid",
         "the row fails if the budget is read as claimed over the whole argument range: the "
         "counted-apart cells in LC.half.vacuous_floor are exactly the cells that reading would "
         "turn into failures");
@@ -10003,8 +10040,8 @@ int main(int argc, char** argv) {
          "The float lane's figure carries a floor of its own for the same reason: binary32 arithmetic on values of order one leaves about `1e-7` behind whatever the value is, so that lane states the larger of `2^-22 · F_n(x)` and the `1.5e-7` it already published, plus `1e-7` in the plain-reciprocal form.",
          "2^-22"}, // the base bound the row is judged at; 1.5e-7 is the value floor and 1e-7 the plain-reciprocal term beside it
         {"H01", "README.half", "docs/mainpage.md", "lines 219-219, the lanes table",
-         "| fp16 / bf16 | ≤ 1.5e-7 + ½ ULP, or ≤ 2.5e-7 + ½ ULP in the plain-reciprocal form — this lane's figure is the fp32 engine's arithmetic stated absolutely, and it is left as it was: it is already a term of the value's own digit beside a floor, and it is looser than the floor the float lane's figure keeps |",
-         nullptr}, // the sentence publishes 1.5e-7, but the suite asserts the tighter 1e-7 bar, so the row is not judged at the quoted figure
+         "| fp16 / bf16 | ≤ 1e-7 + ½ ULP, or ≤ 2e-7 + ½ ULP in the plain-reciprocal form — the lane's base is above the fp32 engine's measured delivered worst of 6.36e-8, and the half digit is the term the store adds; the suite asserts this bar |",
+         "1e-7"}, // the published base the faithful row is judged at
         {"D13", "LC.double.worst_cell", "docs/mainpage.md", "lines 199-202, the accuracy contract",
          "in between the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15, and the delivered error there measured 1.40 times the value, 4.582e-15, 0.288 of the bound.",
          "1e-13"}, // the bound the sentence's cell is a fraction of; 4.85, 1.40 and 0.288 are readings against it

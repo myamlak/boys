@@ -323,8 +323,8 @@ inline constexpr std::array<LaneFigureHere, 8> kLaneFiguresHere = {{
      "docs/specification.md, the accuracy contract: the plain reciprocal's own 1e-7 term beside "
      "the base, whose measured worst is 1.7514e-07 absolute at n = 0, x = 9.74055, where the two "
      "forms that divide exactly deliver 1.08354e-07 at worst"},
-    {Precision::kFp16, "fp16", 1.5e-7, 0.0, 1e-7, RegionBExp::kFast,
-     "docs/specification.md, the accuracy contract: 1.5e-7 plus one half of the returned value's "
+    {Precision::kFp16, "fp16", 1e-7, 0.0, 1e-7, RegionBExp::kFast,
+     "docs/specification.md, the accuracy contract: 1e-7 plus one half of the returned value's "
      "last representable digit",
      "the fp32 engine's plain-reciprocal term, 1e-7, beside the base, before this format's own "
      "half digit"},
@@ -343,7 +343,7 @@ inline constexpr std::array<LaneFigureHere, 8> kLaneFiguresHere = {{
      "the device half lane's own plain-reciprocal term, 1e-7, beside the base: at n = 32, "
      "x = 11.9453125 the lane delivers zero there where the forms that divide exactly are inside "
      "the base"},
-    {Precision::kBf16, "bf16", 1.5e-7, 0.0, 1e-7, RegionBExp::kFast,
+    {Precision::kBf16, "bf16", 1e-7, 0.0, 1e-7, RegionBExp::kFast,
      "docs/specification.md, the accuracy contract: the fp16 lane's figure, at this format's own "
      "half digit (2^-8)",
      "the fp32 engine's plain-reciprocal term, 1e-7, beside the base, before this format's own "

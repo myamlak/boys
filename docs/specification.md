@@ -50,7 +50,7 @@ tighter regions sit inside its published figure rather than beside it. Every fig
 | double single | ≤ the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` — the lane's delivered error is far below the figure over the whole fitted range, and [lane-contract.md](lane-contract.md) states the per-region budgets its fits were cut against |
 | double batch, whether the top order is the batch's or each argument's | ≤ the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` |
 | float single / batch | ≤ 2^-22 · F_n(x) + 1e-7 in the plain-reciprocal form, or ≤ 1.5e-7 + 1e-7 in that form, whichever is the larger — the lane's arithmetic is binary32 and has an absolute floor, so its figure keeps the absolute figure it published before the relative one |
-| fp16 / bf16 | ≤ 1.5e-7 + ½ ULP, or ≤ 2.5e-7 + ½ ULP in the plain-reciprocal form — this lane's figure is the fp32 engine's arithmetic stated absolutely, and it is left as it was: it is already a term of the value's own digit beside a floor, and it is the looser of the two figures wherever the float lane's relative figure falls below it |
+| fp16 / bf16 | ≤ 1e-7 + ½ ULP, or ≤ 2e-7 + ½ ULP in the plain-reciprocal form — the lane's base is above the fp32 engine's measured delivered worst of 6.36e-8, and the half digit is the term the store adds; the suite asserts this bar |
 | native half, x ≥ 28.984375 | ≤ 8 ULP of the returned value — a bound on the returned value's own last digit, which is what a relative bound is; no table, no constant, and no move |
 | CUDA fp64 | ≤ the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` — the same contract as the CPU double lanes |
 | CUDA fp32, `RegionBExp::kAccurate` (the default) | the same contract as the CPU float lanes, at the lane's own default division form |
@@ -128,7 +128,7 @@ is what this lane's binary32 arithmetic costs.
 
 The fp16
 and bf16 lanes run that arithmetic and round at the boundary, so the same term stands beside their
-base — which is the fp32 engine's arithmetic stated absolutely, 1.5e-7, rather than the relative
+base — 1e-7, above the fp32 engine's measured delivered worst of 6.36e-8, rather than the relative
 base the float lane now states — before the half digit above is added.
 
 `BoysAccuracyGuaranteed` takes the form as an argument and answers the figure for the form you name.
@@ -414,7 +414,7 @@ x = 1.0855252345349333, `band` is the rest of the range below x = 11.89984815210
 `C` are the two regions beyond that. The `Bound claimed` column carries the figure the gate judged
 each row against at that revision: the double lane's published figure, the larger of `1e-13 · F_n(x)`
 and `1e-13 · F_0(x)`, the float lane's `2^-22 · F_n(x)` floored at `1.5e-7`, and the half lanes'
-`1.5e-7` plus one half-ULP. The per-region budgets the lane's fits were placed against
+`1e-7` plus one half-ULP. The per-region budgets the lane's fits were placed against
 (`≤ 1e-15` on the per-order fits' own arguments, `≤ 3e-14` on `band`, `≤ 5.5e-14` on `C`) are
 measurements kept in [lane-contract.md](lane-contract.md), and the budgets are absolute figures in
 their own right. Region `B` is the exception: its seed was placed against

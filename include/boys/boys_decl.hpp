@@ -72,7 +72,7 @@
 /// | double single | ≤ the larger of 1e-13 · F_n(x) and 1e-13 · F_0(x) | ≤ the larger of 1e-13 · F_n(x) and 1e-13 · F_0(x) | ≤ the larger of 1e-13 · F_n(x) and 1e-13 · F_0(x) | ≤ the larger of 1e-13 · F_n(x) and 1e-13 · F_0(x) |
 /// | double batch | ≤ the larger of 1e-13 · F_n(x) and 1e-13 · F_0(x) | ≤ the larger of 1e-13 · F_n(x) and 1e-13 · F_0(x) | ≤ the larger of 1e-13 · F_n(x) and 1e-13 · F_0(x) | ≤ the larger of 1e-13 · F_n(x) and 1e-13 · F_0(x) |
 /// | float single / batch | ≤ 2^-22 · F_n(x), or ≤ 1.5e-7 where that is the larger | ≤ 2^-22 · F_n(x), or ≤ 1.5e-7 where that is the larger | ≤ 2^-22 · F_n(x), or ≤ 1.5e-7 where that is the larger | ≤ 2^-22 · F_n(x), or ≤ 1.5e-7 where that is the larger |
-/// | fp16 / bf16 | ≤ 1.5e-7 + one half-ULP | ≤ 1.5e-7 + one half-ULP | ≤ 1.5e-7 + one half-ULP | ≤ 1.5e-7 + one half-ULP |
+/// | fp16 / bf16 | ≤ 1e-7 + one half-ULP | ≤ 1e-7 + one half-ULP | ≤ 1e-7 + one half-ULP | ≤ 1e-7 + one half-ULP |
 /// | native half | - | - | - | ≤ 8 ULP of the returned value |
 ///
 /// The four columns are one figure four times for the lanes whose contract is

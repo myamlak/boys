@@ -630,12 +630,13 @@ seed at no order at all.
 
 ## half — storing 16-bit values and computing in 32-bit
 
-**At most `1.5e-7` plus half of the last representable digit of the result.** This is the one bound
+**At most `1e-7` plus half of the last representable digit of the result.** This is the one bound
 that mixes kinds: the second term is proportional to the size of the result — half of one of the
 result's own last digits, which is what a relative bound is — and the first is the fp32 engine's
 arithmetic cost stated absolutely, a floor that involves no value. It is left in that form: it is
 already the value's own digit beside a floor, and the floor is why the lane claims nothing below a
-certain size.
+certain size. The base is the figure the suite has always asserted; 5.4.0 publishes it, so the
+sentence and the row are one figure rather than a published bar and a tighter internal one.
 
 Half precision takes no part in the arithmetic. **The argument is rounded to 16 bits and the
 evaluation runs at that rounded value**, so the bound compares the result against the function at the
@@ -647,15 +648,14 @@ lane.
 **The margin is thin, and it is not the same for both formats.** Both figures below were measured
 against a 45-digit reference, over every argument either format can represent and every order: a
 16-bit input is a finite set, so that sweep is exhaustive rather than dense, and it is the
-instrument the two figures rest on. The fractions are of the accuracy gate's internal test slot,
-`1e-7` plus half an ULP of the returned value, and **not** of the published `1.5e-7` plus
-half-ULP contract this lane states above: the slot is the tighter bar the suite asserts, and a
-fraction of it is not a fraction of the published figure. A sparser grid understates them — the
+instrument the two figures rest on. The fractions are of the published `1e-7` plus
+half-ULP bound this lane states above, which is also the bar the suite asserts. A sparser grid
+understates them — the
 committed reference grid reads 0.999 of the slot for the 16-bit format and 0.9994 for the
 brain-float one, and both figures here are worse. For the 16-bit format the worst case is
-**0.9993 of the slot**, a margin of 0.07 per cent. For the 16-bit brain-float format the worst
-case is **0.99992 of the slot**, a margin of 0.008 per cent, against the 16-bit format's 0.07. At
-that distance the representation term is very nearly the whole slot, and the arithmetic term has
+**0.9993 of the published bound**, a margin of 0.07 per cent. For the 16-bit brain-float format the worst
+case is **0.99992 of the published bound**, a margin of 0.008 per cent, against the 16-bit format's 0.07. At
+that distance the representation term is very nearly the whole bound, and the arithmetic term has
 almost nothing left to spend. One extra step of error anywhere in the lane therefore pushes a
 result over its bound. Treat this lane as inside its bound with nothing to spare.
 
@@ -671,7 +671,7 @@ about eleven significant bits, or five parts in ten thousand, and the bound alre
 one such step on representing the result.
 
 **Below a certain size the lane returns nothing usable.** The bound holds only where the result is
-larger than `1.5e-7` plus half a representable digit. Smaller than that, the returned value becomes a
+larger than `1e-7` plus half a representable digit. Smaller than that, the returned value becomes a
 subnormal 16-bit number, and then exactly zero. **The bound is claimed over those larger arguments
 and over no others.**
 
@@ -1471,8 +1471,8 @@ the bound is here.
 |---|---|---|---|
 | double | the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` | — | `Precision::kFp64` |
 | float | the larger of `2^-22 · F_n(x)` and 1.5e-7 | plus 1e-7 in the plain-reciprocal form | `Precision::kFp32` |
-| half, fp16 | 1.5e-7 | plus half of the last representable digit of the returned value, claimed only where the value exceeds the sum; the format's digit is 2^-11 | `Precision::kFp16` |
-| half, bfloat16 | 1.5e-7 | the same term, in this format's own digit — 2^-8 = 3.90625e-03, the coarser of the two | `Precision::kBf16` |
+| half, fp16 | 1e-7 | plus half of the last representable digit of the returned value, claimed only where the value exceeds the sum; the format's digit is 2^-11 | `Precision::kFp16` |
+| half, bfloat16 | 1e-7 | the same term, in this format's own digit — 2^-8 = 3.90625e-03, the coarser of the two | `Precision::kBf16` |
 | float on a device | the larger of `2^-22 · F_n(x)` and 1.5e-7 | plus 8e-8 under the fast region-B exponential | `Precision::kFp32Device` |
 | double on a device | the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` | — | `Precision::kFp64Device` |
 | half on a device | 1e-7 | plus half of the last representable digit of the returned value, claimed only where the value exceeds the sum; and, under the plain reciprocal, its own 1e-7 beside that base and beside the same half-digit term — 1e-7 + 1e-7 = 2e-7 — because at a subnormal result that form's rounding leaves the base | `Precision::kFp16Device` |
@@ -1598,7 +1598,7 @@ measured to deliver.** One combination per lane, from this run:
 | fp32-device, chebyshev, split-clenshaw, shipped, arguments | 2.38419e-07 | 4.44089e-16 | 2.38419e-07 | 1.48716e-07 | bound: plus 8e-8 under the fast region-B exponential, which is the corrected seed's own contribution — the term its fast member adds, and this class's entry does not select that member. delivered: `BoysFitRoutes()` |
 | fp64-device, chebyshev, split-clenshaw, shipped, arguments | 1e-13 | 2.45899e-14 | 1e-13 | 2.22045e-16 | bound: the CUDA fp64 row states the same contract as the CPU double lanes, the larger of 1e-13 × F_n(x) and 1e-13 × F_0(x), at the cell asked. delivered: `BoysFitRoutes()`, `BoysFitGranularities()` and `BoysEvalSchemes()` |
 | fp16-device, chebyshev, split-clenshaw, shipped, arguments | 1e-07 | no figure | 1e-07 | 0.0002438 | bound: plus half of the last representable digit of the returned value, claimed only where the value exceeds the sum. delivered: no row of this library measured a half-typed return |
-| bf16, chebyshev, split-clenshaw, shipped, arguments | 1.5e-07 | no figure | 1.5e-07 | 0.00195088 | bound: the lane's row states 1.5e-7 plus half of the last representable digit of the returned value; this format's digit is 2^-8 = 3.90625e-03, and the claim holds only where the value exceeds the sum. delivered: no row of this library measured a half-typed return |
+| bf16, chebyshev, split-clenshaw, shipped, arguments | 1e-07 | no figure | 1e-07 | 0.00195088 | bound: the lane's row states 1e-7 plus half of the last representable digit of the returned value; this format's digit is 2^-8 = 3.90625e-03, and the claim holds only where the value exceeds the sum. delivered: no row of this library measured a half-typed return |
 | bf16-device, chebyshev, split-clenshaw, shipped, arguments | 1e-07 | no figure | 1e-07 | 0.00195088 | bound: the row's base is 1e-7 plus half of the last representable digit of the returned value; this store's digit is 2^-8 = 3.90625e-03, and the claim holds only where the value exceeds the sum. delivered: no row of this library measured a half-typed return |
 
 **The delivered figure is a measurement of the fits and never a bound, and the bound is never a
@@ -1773,8 +1773,8 @@ reads a bound off this page relies on is that bound, and it is the lane's own at
 
 **The bound each name carries is the lane's own**, stated above and not restated here: `1e-13 ·
 F_n(x)` for the double single and double batch entries alike, over the whole of x >= 0, and `2^-22 ·
-F_n(x)`, or 1.5e-7 where that is the larger, for the float lane, plus 1e-7 in its plain-reciprocal form; the half lanes carry the fp32
-engine's arithmetic stated absolutely, `1.5e-7`, plus half of the last representable digit of the
+F_n(x)`, or 1.5e-7 where that is the larger, for the float lane, plus 1e-7 in its plain-reciprocal form; the half lanes carry a published base of `1e-7`, above the fp32 engine's measured delivered
+worst of 6.36e-8, plus half of the last representable digit of the
 result. A call that names an axis is judged against that axis's section rather than against this
 table.
 

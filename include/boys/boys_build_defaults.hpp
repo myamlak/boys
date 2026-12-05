@@ -156,13 +156,13 @@
 /// statement.
 ///
 /// **The fp16 lane's plain-reciprocal winners take the same statement.** That lane's plain
-/// reciprocal publishes its own 1e-7 term beside its 1.5e-7 base and the format's half digit,
-/// so its rows carry 2.5e-7 + ½ ULP where the tight form carries 1.5e-7 + ½ ULP. The four rows
+/// reciprocal publishes its own 1e-7 term beside its 1e-7 base and the format's half digit,
+/// so its rows carry 2e-7 + ½ ULP where the tight form carries 1e-7 + ½ ULP. The four rows
 /// whose winner names the plain form keep the refined reciprocal, bit-identical to exact
 /// division, and are `RowBasis::kChosen` with the 2026-11-05 run's other cells; the fifth is the
 /// run's own exact-division winner, which publishes the tight figure, so it carries the run's
 /// combination whole. The bf16 lane's rows carry the plain reciprocal: its 1e-7 term sits below
-/// that format's 2^-8 half digit, so the figure the lane documents does not move.
+/// that format's 2^-8 half digit, and the row publishes 2e-7 plus that digit.
 ///
 /// Cells are written as enumerator names, bare where the row's own key is what the
 /// enumeration's name means and qualified where an axis is, and the list is
@@ -184,8 +184,8 @@
       PackAxis::kArguments, FitGranularity::kUniform, DivisionForm::kRefinedReciprocal,\
       RegionBExp::kAccurate, RowBasis::kChosen, "")\
     /* chosen: the form cell is the 1e-7 criterion's - refined reciprocal, bit-identical to exact
-       division, publishing the lane's 1.5e-7 base plus its half digit where the plain reciprocal
-       publishes 2.5e-7 plus it; the other cells are the 2026-11-05 run's */\
+       division, publishing the lane's 1e-7 base plus its half digit where the plain reciprocal
+       publishes 2e-7 plus it; the other cells are the 2026-11-05 run's */\
     X(kHost, kFp16, kAllOrders, FitRoute::kChebyshev, EvalScheme::kHorner, BoysBudget::kFp16,\
       PackAxis::kArguments, FitGranularity::kUniform, DivisionForm::kRefinedReciprocal,\
       RegionBExp::kAccurate, RowBasis::kChosen, "")\
@@ -226,20 +226,20 @@
       PackAxis::kArguments, FitGranularity::kUniform, DivisionForm::kRefinedReciprocal,\
       RegionBExp::kAccurate, RowBasis::kChosen, "")\
     /* chosen: the form cell is the 1e-7 criterion's - refined reciprocal, bit-identical to exact
-       division, publishing the lane's 1.5e-7 base plus its half digit where the plain reciprocal
-       publishes 2.5e-7 plus it; the other cells are the 2026-11-05 run's */\
+       division, publishing the lane's 1e-7 base plus its half digit where the plain reciprocal
+       publishes 2e-7 plus it; the other cells are the 2026-11-05 run's */\
     X(kHost, kFp16, kSingle, FitRoute::kChebyshev, EvalScheme::kHorner, BoysBudget::kFp16,\
       PackAxis::kArguments, FitGranularity::kUniform, DivisionForm::kRefinedReciprocal,\
       RegionBExp::kFast, RowBasis::kChosen, "")\
     /* chosen: the form cell is the 1e-7 criterion's - refined reciprocal, bit-identical to exact
-       division, publishing the lane's 1.5e-7 base plus its half digit where the plain reciprocal
-       publishes 2.5e-7 plus it; the other cells are the 2026-11-05 run's */\
+       division, publishing the lane's 1e-7 base plus its half digit where the plain reciprocal
+       publishes 2e-7 plus it; the other cells are the 2026-11-05 run's */\
     X(kHost, kFp16, kFixedN, FitRoute::kChebyshev, EvalScheme::kHorner, BoysBudget::kFp16,\
       PackAxis::kArguments, FitGranularity::kUniform, DivisionForm::kRefinedReciprocal,\
       RegionBExp::kFast, RowBasis::kChosen, "")\
     /* chosen: the form cell is the 1e-7 criterion's - refined reciprocal, bit-identical to exact
-       division, publishing the lane's 1.5e-7 base plus its half digit where the plain reciprocal
-       publishes 2.5e-7 plus it; the other cells are the 2026-11-05 run's */\
+       division, publishing the lane's 1e-7 base plus its half digit where the plain reciprocal
+       publishes 2e-7 plus it; the other cells are the 2026-11-05 run's */\
     X(kHost, kFp16, kAllN, FitRoute::kChebyshev, EvalScheme::kHorner, BoysBudget::kFp16,\
       PackAxis::kArguments, FitGranularity::kUniform, DivisionForm::kRefinedReciprocal,\
       RegionBExp::kAccurate, RowBasis::kChosen, "")\
