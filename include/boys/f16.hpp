@@ -52,10 +52,13 @@ struct ClassTag {};
 /// \tparam Tag the copy's name
 template <typename Tag>
 struct HalfCodec {
-    // float -> binary16, round-to-nearest-even (the F16C conversion
-    // semantics). Verified against the F16C instruction on the reference
-    // cases: 1.0 -> 0x3C00, 2^-24 -> 0x0001, the 2^-25 tie -> 0, 65504 ->
-    // 0x7BFF, 65520 and above -> Inf.
+    /// float -> binary16, round-to-nearest-even (the F16C conversion
+    /// semantics). Verified against the F16C instruction on the reference
+    /// cases: 1.0 -> 0x3C00, 2^-24 -> 0x0001, the 2^-25 tie -> 0, 65504 ->
+    /// 0x7BFF, 65520 and above -> Inf.
+    ///
+    /// \param f The float to convert.
+    /// \returns The binary16 bit pattern.
     static constexpr std::uint16_t FloatToHalf(float f) noexcept {
         const std::uint32_t b = __builtin_bit_cast(std::uint32_t, f);
         const std::uint32_t sign = (b >> 16) & 0x8000u;
@@ -101,7 +104,10 @@ struct HalfCodec {
         return static_cast<std::uint16_t>(sign | m);
     }
 
-    // binary16 -> float, exact (subnormals normalize into float subnormals).
+    /// binary16 -> float, exact (subnormals normalize into float subnormals).
+    ///
+    /// \param h The binary16 bit pattern.
+    /// \returns The exact float value.
     static constexpr float HalfToFloat(std::uint16_t h) noexcept {
         const std::uint32_t sign = static_cast<std::uint32_t>(h & 0x8000u) << 16;
         const std::uint32_t exp = (h >> 10) & 0x1Fu;
@@ -139,10 +145,13 @@ struct HalfCodec {
         return __builtin_bit_cast(float, bits);
     }
 
-    // float -> bf16, round-to-nearest-even: the AVX2 bit trick the SIMD lane uses. The subnormal
-    // range falls out of the same rounding. A NaN keeps its sign and top payload bits, with the
-    // quiet bit set; Inf keeps its zero mantissa. Checked: 1.0 -> 0x3F80, -1.0 -> 0xBF80,
-    // 0x7F7FFFFF -> 0x7F80 (RNE rounds up to Inf), 0x7F800000 -> 0x7F80, 0x7F800001 -> 0x7FC0.
+    /// float -> bf16, round-to-nearest-even: the AVX2 bit trick the SIMD lane uses. The subnormal
+    /// range falls out of the same rounding. A NaN keeps its sign and top payload bits, with the
+    /// quiet bit set; Inf keeps its zero mantissa. Checked: 1.0 -> 0x3F80, -1.0 -> 0xBF80,
+    /// 0x7F7FFFFF -> 0x7F80 (RNE rounds up to Inf), 0x7F800000 -> 0x7F80, 0x7F800001 -> 0x7FC0.
+    ///
+    /// \param f The float to convert.
+    /// \returns The bf16 bit pattern.
     static constexpr std::uint16_t FloatToBf16(float f) noexcept {
         const std::uint32_t b = __builtin_bit_cast(std::uint32_t, f);
 
@@ -154,8 +163,11 @@ struct HalfCodec {
         return static_cast<std::uint16_t>((b + 0x7FFFu + ((b >> 16) & 1u)) >> 16);
     }
 
-    // bf16 -> float, exact: the 16-bit pattern occupies the top half of the
-    // binary32 word.
+    /// bf16 -> float, exact: the 16-bit pattern occupies the top half of the
+    /// binary32 word.
+    ///
+    /// \param h The bf16 bit pattern.
+    /// \returns The exact float value.
     static constexpr float Bf16ToFloat(std::uint16_t h) noexcept {
         return __builtin_bit_cast(float, static_cast<std::uint32_t>(h) << 16);
     }
