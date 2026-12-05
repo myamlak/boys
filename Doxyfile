@@ -61,6 +61,12 @@ SORT_MEMBER_DOCS       = YES
 SORT_BRIEF_DOCS        = YES
 TYPEDEF_HIDES_STRUCT   = NO
 EXTRACT_LOCAL_CLASSES  = NO
+# The half-format conversion table is an implementation detail: F16 and Bf16
+# are the documented API, and HalfCodec's members are the bit manipulation
+# behind them, stated in source comments rather than as API entries. Excluding
+# the tag keeps the zero-warning gate about the public surface instead of
+# demanding a published page for each internal conversion.
+EXCLUDE_SYMBOLS        = boys::detail::HalfCodec
 
 # Source browser
 SOURCE_BROWSER         = YES
