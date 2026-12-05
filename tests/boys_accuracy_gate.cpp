@@ -221,6 +221,13 @@ constexpr double kNativeSmallestNormal = 6.103515625e-05; // 2^-14
 // The half lanes' published absolute bound, which the sentence at the ceiling states: the suite
 // asserts the tighter 1e-7 bar (kBoundHalfBase), so the two are kept apart by name.
 constexpr double kHalfPublishedBound = 1.5e-7;
+
+// The four ordinary host lanes' published sentences, judged at every cell from the reference
+// rather than at a proxy figure: the double lane's 1e-13 F_0(x), the float lane's larger of
+// 2^-22 F_n(x) and 1.5e-7, and the half lanes' 1.5e-7 plus half a ULP of the returned value.
+// The proxy rows above stay: they are the region budgets the fits were placed against, and a
+// build that meets the sentence can still fail a tighter budget, which is a different statement.
+constexpr double kDoubleFaithfulFigure = 1e-13;
 // bfloat16: 7 stored mantissa bits, smallest normal exponent -126.
 constexpr int kBf16MantissaBits = 7;
 constexpr int kBf16MinNormalExp = -126;
@@ -2756,6 +2763,17 @@ int main(int argc, char** argv) {
     const int kTransformFp64 = AddClaim("transform kFp64", "A", kTransformFp64Bound);
     const int kTransformTf32x3 = AddClaim("transform kTf32x3", "A", kTransformSplitBound);
     const int kTransformBf16x6 = AddClaim("transform kBf16x6", "A", kTransformSplitBound);
+    // The four ordinary lanes' published sentences, one row each, measured over the whole
+    // committed grid. The bound passed at a cell is the sentence itself, evaluated from the
+    // reference (and, for a half lane, from the returned value's own last digit).
+    const int kDoubleFaithful =
+        AddClaim("double single faithful", "whole committed grid", kDoubleFaithfulFigure);
+    const int kFloatFaithful =
+        AddClaim("fp32 single faithful", "whole committed grid", kFloatValueFloor);
+    const int kF16Faithful =
+        AddClaim("fp16 store-half faithful", "whole committed grid", kHalfPublishedBound);
+    const int kBf16Faithful =
+        AddClaim("bf16 store-half faithful", "whole committed grid", kHalfPublishedBound);
 
     const std::vector<int> singleClaims = {kSingleA, kSingleBand, kSingleB, kSingleC};
 
@@ -2841,6 +2859,16 @@ int main(int argc, char** argv) {
                     DoubleCellFigure(Claims()[static_cast<std::size_t>(slot)].baseBound,
                                      ref.v[ref.Index(0, i)],
                                      ref.v[k]),
+                    Unrepresentable(got, -1022));
+
+            Measure(kDoubleFaithful,
+                    n,
+                    x,
+                    got,
+                    ref.v[k],
+                    ref.decade[k],
+                    std::max(kDoubleFaithfulFigure * ref.v[k],
+                             kDoubleFaithfulFigure * ref.v[ref.Index(0, i)]),
                     Unrepresentable(got, -1022));
 
             if (x < boys::detail::kX0)
@@ -3869,6 +3897,14 @@ int main(int argc, char** argv) {
                         ref.decadeF[k],
                         kBoundFloat,
                         got == 0.0f || std::fabs(asDouble) < std::numeric_limits<float>::min());
+                Measure(kFloatFaithful,
+                        n,
+                        ref.xf[i],
+                        asDouble,
+                        ref.vf[k],
+                        ref.decadeF[k],
+                        std::max(std::ldexp(1.0, -22) * ref.vf[k], kFloatValueFloor),
+                        got == 0.0f || std::fabs(asDouble) < std::numeric_limits<float>::min());
             }
         }
 
@@ -4769,6 +4805,15 @@ int main(int argc, char** argv) {
                             ref.decade16[k],
                             HalfBound(asDouble, kF16MantissaBits, kF16MinNormalExp),
                             Unrepresentable(asDouble, kF16MinNormalExp));
+                    Measure(kF16Faithful,
+                            n,
+                            ref.x16[i],
+                            asDouble,
+                            ref.v16[k],
+                            ref.decade16[k],
+                            kHalfPublishedBound
+                                + 0.5 * UlpOf(asDouble, kF16MantissaBits, kF16MinNormalExp),
+                            Unrepresentable(asDouble, kF16MinNormalExp));
                 }
 
                 const boys::Bf16 gotb = boys::BoysSingleBf16(n, boys::Bf16(static_cast<float>(ref.x[i])));
@@ -4780,6 +4825,15 @@ int main(int argc, char** argv) {
                         ref.vb[k],
                         ref.decadeB[k],
                         HalfBound(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
+                        Unrepresentable(asDoubleB, kBf16MinNormalExp));
+                Measure(kBf16Faithful,
+                        n,
+                        ref.xb[i],
+                        asDoubleB,
+                        ref.vb[k],
+                        ref.decadeB[k],
+                        kHalfPublishedBound
+                            + 0.5 * UlpOf(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
                         Unrepresentable(asDoubleB, kBf16MinNormalExp));
             }
         }
@@ -16940,8 +16994,9 @@ int main(int argc, char** argv) {
              boys::detail::kScaledFarX1},
             {"scaled table",
              "C, at and above the table's right edge, the named entry",
-             "the recurrence's figure: outside its span the table is the default entry outright, "
-             "so the join at kScaledFarX1 is measured rather than assumed",
+             "the contract's bar: outside its span the table answers as the default entry does, "
+             "which is now the corrected seed, so the join at kScaledFarX1 is measured against "
+             "the F_0-scaled bar rather than assumed",
              kBoundSingleC,
              kFarFigureOfRung,
              boys::FarRepresentation::kScaledTable,

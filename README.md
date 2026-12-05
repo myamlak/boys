@@ -296,8 +296,11 @@ in is a large part of it. Read against `F_n(x)`'s own value the bound is therefo
 the committed grid the delivered error is 3.496e-14 of `F_n(x)` at the worst cell below the
 region-C boundary, `x = 28.98933773882074`, and at `n = 32` it is under `1e-13` of the value again
 above `x ≈ 93`; in between, the bound costs the value accuracy, and at the worst cell there,
-`n = 32` at the first double above 31, `x = 31.000000000000004`, the returned value is wrong
-by 140 % of its own. The bound holds above the lane format's smallest normal, 2^-1022 in
+`n = 32` at the first double above 31, `x = 31.000000000000004`, the bound permits an error
+4.85 times the value. The default far arm is the corrected seed, whose worst measured relative
+error over the far region is 2.884e-15; the bare asymptotic ladder, named
+`kAsymptoticRecurrence`, is the arm whose returned value at that cell is wrong by 140 % of its
+own. The bound holds above the lane format's smallest normal, 2^-1022 in
 double and 2^-126 in float; below that the return is subnormal or zero and no accuracy is
 claimed. The guarantee is the ladder-scaled floor, not a constant one: where F is small the
 two forms disagree. At `n = 32, x = 29`, F is 1.93e-14; the lane's measured error there

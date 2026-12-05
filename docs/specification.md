@@ -28,8 +28,10 @@ entries' delivered error is 3.496e-14 of `F_n(x)` at the worst cell below the re
 `x = 28.98933773882074`, and at `n = 32` it is under `1e-13` of the value again above `x ≈ 93`;
 between those, the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell,
 `n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value
-3.2822575294956117e-15, and the delivered error there measured 1.40 times the value, 4.582e-15,
-0.288 of the bound.
+3.2822575294956117e-15. The bound is a budget, not a reading of what the lane delivers: the
+default far arm is the corrected seed, whose worst measured relative error over the far region is
+2.884e-15. The bare ladder, named `kAsymptoticRecurrence`, is the arm whose delivered error at that
+cell is 1.40 times the value, 4.582e-15, 0.288 of the bound.
 
 B binds above the lane format's smallest normal — 2^-1022 for the double lanes, 2^-126 for the
 float ones. Below it the returned value is subnormal or zero, the format's own floor is what
@@ -683,7 +685,8 @@ published moves.
 
 `BoysFitGranularities()` states the interval
 each partition's figures hold on, read off its own pieces and the fitted routes' domains: above that
-interval the entry runs region C's asymptotic form, which no partition replaces, so a caller reading
+interval the entry runs the default far representation, the corrected seed, which no partition
+replaces, so a caller reading
 one of these figures against a wider range would be matching the fitted tables' promise to an error
 that is not theirs.
 

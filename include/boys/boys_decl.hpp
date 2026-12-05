@@ -325,6 +325,12 @@ struct FarRepresentationInfo {
     FarRepresentation representation =
         FarRepresentation::kAsymptoticRecurrence; ///< the selector value this row describes
     const char* name = ""; ///< the name a report prints it under
+    /// The arm's published bound: a relative figure on the corrected seed and the scaled
+    /// table, or the F_0-scaled figure on the asymptotic recurrence.
+    double figure = 0.0;
+    /// The form the figure is stated in, `"relative"` or `"of F_0(x)"`, with the span the
+    /// arm binds over where it serves only part of the region.
+    const char* form = "";
 };
 
 /// The far representations this build carries, as a report prints them.

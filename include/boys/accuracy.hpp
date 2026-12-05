@@ -719,22 +719,21 @@ const char* FarRepresentationName(FarRepresentation representation) noexcept;
 /// build does not serve. Those are one statement here and not two: every member of the axis is
 /// served, so what the fallback answers is a value that is no member of the enum at all.
 ///
-/// **The bare ladder, chosen for what it costs and priced where it is written.** The
-/// asymptotic series' terms are the region's cheapest arithmetic - one table read and
-/// two multiplies an order, no exponential and no chain - and what they deliver is the
-/// series' own tail. Under the published bound, the larger of `1e-13 F_n(x)` and
-/// `1e-13 F_0(x)`, the tail holds it wherever the arm is asked for: over
-/// `[kFlatHi, inf)` its worst measured cell is n = 32, x = `kFlatHi`, at 0.288 of the
-/// bound and a 3.47x margin. The one place the bare ladder fell outside the bound
-/// under the old 29.0 hi-bound was the sliver `(29.0, 29.9290065]`, and the fitted
-/// grid serves that sliver once the hi-bound is `kFlatHi`. What the tail does not
-/// hold is the bound's relative arm, and that is the price this choice pays: near the
-/// series' knee the tail is the term (0.78 of the value at n = 28, x = 29) and at
-/// n = 32 its error is 1.4e13 times `1e-13 F_n(x)`, so a caller reading relative to
-/// F_n(x) needs `kCorrectedSeed` - the same arithmetic with the seed's error carried
-/// and the term restored, reading 0.0197 of `1e-13 F_n(x)` over the span where it
-/// serves. The scaled table is ranked against both by the option probe, which has not
-/// run.
-inline constexpr FarRepresentation kDefaultFarRepresentation = FarRepresentation::kAsymptoticRecurrence;
+/// **The corrected seed, chosen for relative accuracy and priced where it is written.** The
+/// corrected seed carries the seed's own `erfc(sqrt(x))` error and restores the `exp(-x)/2`
+/// term the asymptotic step drops. Over the far region its measured worst relative error is
+/// 2.884e-15 on 75,438 cells, against 1.396 for the bare ladder at n = 32 just above x = 31;
+/// its published figure is 2^-45 relative. The cost is one correction read and one
+/// exponential per call where the bare ladder has one table read and two multiplies an order.
+///
+/// **The bare ladder is the cheap arm, and its guarantee is not relative.** The asymptotic
+/// series' terms are still served by name. Under the published bound, the larger of
+/// `1e-13 F_n(x)` and `1e-13 F_0(x)`, the tail holds wherever it is asked for: over
+/// `[kFlatHi, inf)` its worst measured cell is n = 32, x = `kFlatHi`, at 0.288 of the bound
+/// and a 3.47x margin. What it does not hold is the bound's relative arm: near the series'
+/// knee the tail is the term, and at n = 32 its error is 1.4e13 times `1e-13 F_n(x)`. The
+/// scaled table is the third arm. All three are measured by the gate's far-field book and
+/// named by `BoysFarRepresentations`, which carries each arm's figure and its form.
+inline constexpr FarRepresentation kDefaultFarRepresentation = FarRepresentation::kCorrectedSeed;
 
 } // namespace boys

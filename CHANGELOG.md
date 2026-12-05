@@ -4,6 +4,26 @@ What changed between released versions of this library, newest first. The versio
 lives in one place, `CMakeLists.txt`'s `project(boys VERSION ...)`; `boys::VersionString()` answers it
 at run time.
 
+## 5.4.0
+
+**The four ordinary host lanes' published sentences are bound by faithful rows.** The gate now
+evaluates each sentence at every cell of the committed grid: the double lane's `1e-13 F_0(x)`, the
+single lane's larger of `2^-22 F_n(x)` and `1.5e-7`, and the half lanes' `1.5e-7` plus half a ULP of
+the returned value. The cells are judged against the reference value (and the returned value's own
+last digit), not a proxy constant. The older region-budget rows stay: they are the placement
+budgets the fits were cut against, which is a different statement from the published sentence.
+
+**The far region's default is the corrected seed.** `kDefaultFarRepresentation` is
+`kCorrectedSeed`: its worst measured relative error is 2.884e-15 over the gate's 75,438 region-C
+cells, against 1.396 for the bare ladder at n = 32 just above x = 31. `BoysFarRepresentations`
+now carries each arm's figure and the form it is stated in: `1e-13` of `F_0(x)` for the asymptotic
+recurrence, `1.776e-15` relative for the scaled table's span, and `2.842e-14` relative for the
+corrected seed. The default changes delivered values in region C; no published bound changes, and
+the bare ladder and the scaled table remain served by name.
+
+**The accuracy gate's recorded run is regenerated** at the new default, with the faithful rows
+printed beside the region rows.
+
 ## 5.3.7
 
 **Two delivered figures corrected, and the transform row now measures its worst point.**

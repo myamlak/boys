@@ -392,9 +392,12 @@ std::span<const FarRepresentationInfo> BoysFarRepresentations() noexcept {
     // arithmetic rather than choosing an entry.
     static const std::array<FarRepresentationInfo, 3> rows = {{
         {FarRepresentation::kAsymptoticRecurrence,
-         FarRepresentationName(FarRepresentation::kAsymptoticRecurrence)},
-        {FarRepresentation::kScaledTable, FarRepresentationName(FarRepresentation::kScaledTable)},
-        {FarRepresentation::kCorrectedSeed, FarRepresentationName(FarRepresentation::kCorrectedSeed)},
+         FarRepresentationName(FarRepresentation::kAsymptoticRecurrence), 1e-13, "of F_0(x)"},
+        {FarRepresentation::kScaledTable, FarRepresentationName(FarRepresentation::kScaledTable),
+         1.7763568394002505e-15, "relative, over the table's span"},
+        {FarRepresentation::kCorrectedSeed,
+         FarRepresentationName(FarRepresentation::kCorrectedSeed), 2.842170943040401e-14,
+         "relative"},
     }};
 
     return rows;

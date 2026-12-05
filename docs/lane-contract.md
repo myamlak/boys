@@ -1325,20 +1325,24 @@ command. The entry's own row is `--variant=orders-f32-orders-axis`, which calls 
 ### The far region's own lane, and the three arithmetics behind that region
 
 Regions A and B are reached through the entries a caller names. Region C — `kX1` and every argument
-above it — is not: it is decided by three arithmetics, and a call reaches one of them through the
-lane's own default entry. The first is the asymptotic seed and its upward recurrence, which drops
-the `exp(-x)/2` term the recurrence otherwise carries, so its error is a fraction of the value
-rather than of the bound. The second is the same recurrence seeded and stepped correctly, carrying
-the seed's own `erfc(sqrt(x))` error. The third is a stored scaled table, read rather than recursed,
-and its figure is the one the library publishes in its own row. A gate that measures the first
-through the default entry measures one of the three and speaks for all of them.
+above it — is decided by three arithmetics, and a call reaches one through the lane's default entry
+or by naming the arm. The default is the corrected seed: the upward recurrence seeded and stepped
+correctly, carrying the seed's own `erfc(sqrt(x))` error and restoring the `exp(-x)/2` term the
+asymptotic step drops. Its published figure is 2^-45 relative (2.842e-14); its measured worst
+relative error is 2.884e-15 over the gate's 75,438 region-C cells, against 1.396 for the bare
+ladder at n = 32 just above x = 31. The bare asymptotic seed and its upward recurrence are the
+cheapest arm, served by name; their guarantee is the F_0-scaled 1e-13 of the ladder's first rung,
+which is not a relative bound. The third is a stored scaled table, read rather than recursed, with
+a published relative figure of 2^-49 (1.776e-15) over its span. `BoysFarRepresentations` carries
+each arm's figure and the form it is stated in, so a consumer can see what a name buys before
+choosing it.
 
-**That third row's figure is a reading and not a bound.** The stored table's partition is a
-placeholder — equal width at one degree, over 22 intervals from `kX1` to the right edge at 117.0,
-marked a placeholder in `include/boys/boys_coefficients_d_far.hpp` — and its figure is a swept
-maximum over that placeholder, so the row says what the shipped placeholder delivers and not what
-the far region guarantees. The bound over the far region is the recurrence's own: 1e-13 of the
-ladder's first rung.
+**The scaled table's figure is a reading and not a partition-independent bound.** The stored
+table's partition is a placeholder — equal width at one degree, over 22 intervals from `kX1` to the
+right edge at 117.0, marked a placeholder in `include/boys/boys_coefficients_d_far.hpp` — and its
+figure is a swept maximum over that placeholder, so the row says what the shipped placeholder
+delivers. The default's bound is the corrected seed's 2^-45 relative; the bare ladder's is the
+F_0-scaled 1e-13 of the ladder's first rung.
 
 **The across-arguments lane belongs to this region.** Above the fits the recurrence is a ladder, so
 the orders axis has no lane to trade away there, and the far region is where an argument-packing
