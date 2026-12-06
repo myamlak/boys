@@ -34,7 +34,7 @@ the certified fit routes, measured:
   rational-minimax     B      13        F0           319        11.8998    6.04405e-15    5.55112e-17    2.56906e-14
                                         0..32      10527              -              -    2.92871e-16          1e-13
   cells outside every route's interval that the rational route changed: 0
-  cells inside a route's interval that it changed: 30077 of 31845 (94.4%)
+  cells inside a route's interval that it changed: 30103 of 31845 (94.5%)
   cells where naming the default route differed from the default entry: 0
   cells where a route value outside the enumeration differed from the default: 0
 
@@ -111,7 +111,7 @@ the certified fit routes, measured:
   option rather than a spelling), worst piece value 2.21663e-14 away from the reference.
 
 accuracy gate, version 5.4.0
-accuracy gate, inputs src=b08ac615a9a6675e,include=f996035181886bf9,gate=0cfafd20fc210957,grid=970db44ddb6a7da5,cmake=460da4fbed565ad5
+accuracy gate, inputs src=b08ac615a9a6675e,include=6d21f7c10f668c88,gate=0cfafd20fc210957,grid=970db44ddb6a7da5,cmake=460da4fbed565ad5
   reference: tests/data/boys_accuracy_gate_reference.csv (1797 arguments per order, 33 orders, independent of the code under test)
 per-lane, per-region: delivered error / documented bound
   lane                     region      points     real  delivered / claimed      max ratio (n, x)          vacuous no value
@@ -455,11 +455,11 @@ the certified fit routes, each with one verdict:
       falsified by: class falsifier - a measured row: the sweep would have to deliver a cell over its bound (the row prints its cells, its worst cell and its failure count, so a non-zero failure count is what to look for), or cover none of the domain it names; a tree-command row: the named command would have to print a different number; a prose row: the document's wording would have to change to what the measurement contradicts
   [verified at this revision] naming a route leaves every argument outside the domain that route's selector takes over at the default entry's value, bit for bit
       include/boys/boys.hpp, BoysAllOrdersWithRoute() and FitRouteInfo::servesFrom; src/boys.cpp, BoysFitGranularities() where the class row names the grid
-      0 of 30077 comparison cell(s) outside every route's served domain differ from the default entry; 31845 cell(s) lie inside a route's fit and 30077 of them were changed by the selected route
+      0 of 30103 comparison cell(s) outside every route's served domain differ from the default entry; 31845 cell(s) lie inside a route's fit and 30103 of them were changed by the selected route
       falsified by: class falsifier - a measured row: the sweep would have to deliver a cell over its bound (the row prints its cells, its worst cell and its failure count, so a non-zero failure count is what to look for), or cover none of the domain it names; a tree-command row: the named command would have to print a different number; a prose row: the document's wording would have to change to what the measurement contradicts
   [verified at this revision] naming the default route evaluates the default entry, bit for bit
       include/boys/boys.hpp, BoysAllOrdersWithRoute()
-      0 of 30077 comparison cell(s) differ between the default route and the default entry
+      0 of 30103 comparison cell(s) differ between the default route and the default entry
       falsified by: class falsifier - a measured row: the sweep would have to deliver a cell over its bound (the row prints its cells, its worst cell and its failure count, so a non-zero failure count is what to look for), or cover none of the domain it names; a tree-command row: the named command would have to print a different number; a prose row: the document's wording would have to change to what the measurement contradicts
   [verified at this revision] a value the FitRoute enumeration does not name evaluates the default entry, bit for bit, so no caller is handed a fit they did not ask for
       include/boys/backend.hpp, FitRoute
