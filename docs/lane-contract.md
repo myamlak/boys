@@ -1326,13 +1326,14 @@ command. The entry's own row is `--variant=orders-f32-orders-axis`, which calls 
 
 Regions A and B are reached through the entries a caller names. Region C — `kX1` and every argument
 above it — is decided by three arithmetics, and a call reaches one through the lane's default entry
-or by naming the arm. The default is the corrected seed: the upward recurrence seeded and stepped
-correctly, carrying the seed's own `erfc(sqrt(x))` error and restoring the `exp(-x)/2` term the
-asymptotic step drops. Its published figure is 2^-45 relative (2.842e-14); its measured worst
-relative error is 2.884e-15 over the gate's 75,438 region-C cells, against 1.396 for the bare
-ladder at n = 32 just above x = 31. The bare asymptotic seed and its upward recurrence are the
-cheapest arm, served by name; their guarantee is the F_0-scaled 1e-13 of the ladder's first rung,
-which is not a relative bound. The third is a stored scaled table, read rather than recursed, with
+or by naming the arm. The default is the bare asymptotic seed and its upward recurrence: the
+cheapest arm, whose guarantee is the F_0-scaled 1e-13 of the ladder's first rung, which is not a
+relative bound. Its worst measured cell in the default entries' span is n = 32, x = `kFlatHi`, at
+0.288 of the bound; at n = 32 just above x = 31 its relative error is 1.396. The corrected seed is
+the upward recurrence seeded and stepped correctly, carrying the seed's own `erfc(sqrt(x))` error
+and restoring the `exp(-x)/2` term the asymptotic step drops. Its published figure is 2^-45
+relative (2.842e-14); its measured worst relative error is 2.884e-15 over the gate's 75,438
+region-C cells. The third is a stored scaled table, read rather than recursed, with
 a published relative figure of 2^-49 (1.776e-15) over its span. `BoysFarRepresentations` carries
 each arm's figure and the form it is stated in, so a consumer can see what a name buys before
 choosing it.
@@ -1341,8 +1342,8 @@ choosing it.
 table's partition is a placeholder — equal width at one degree, over 22 intervals from `kX1` to the
 right edge at 117.0, marked a placeholder in `include/boys/boys_coefficients_d_far.hpp` — and its
 figure is a swept maximum over that placeholder, so the row says what the shipped placeholder
-delivers. The default's bound is the corrected seed's 2^-45 relative; the bare ladder's is the
-F_0-scaled 1e-13 of the ladder's first rung.
+delivers. The default's bound is the bare ladder's F_0-scaled 1e-13 of the ladder's first rung;
+the corrected seed's is the 2^-45 relative figure, served by name.
 
 **The across-arguments lane belongs to this region.** Above the fits the recurrence is a ladder, so
 the orders axis has no lane to trade away there, and the far region is where an argument-packing

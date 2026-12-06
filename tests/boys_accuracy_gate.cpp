@@ -10066,9 +10066,9 @@ int main(int argc, char** argv) {
         const double d13Value = at < count ? ref.v[ref.Index(nmax, at)] : 0.0;
         const double d13F0 = at < count ? ref.v[ref.Index(0, at)] : 0.0;
         const double d13X = at < count ? ref.x[at] : 0.0;
-        // The sentence's delivered-error figure is the bare arm's, and the arm is measured at its
-        // own entry: the far default is the corrected seed, so the default entry's value at this
-        // cell is accurate and does not carry the figure the sentence states.
+        // The sentence's delivered-error figure is the bare arm's, and the default entries run
+        // that arm above the grid's hi-bound, so the default entry's value at this cell carries
+        // the figure the sentence states.
         double d13Ladder[boys::kMaxBoysOrder + 1] = {};
         double d13Got = 0.0;
         double d13Default = 0.0;
@@ -10100,10 +10100,11 @@ int main(int argc, char** argv) {
             "The bound 1e-13 x F_0(x) permits 4.85 times the value at the worst cell, n = 32, "
             "x = 31: 1e-13 x 0.15917105461020217 = 1.5917105461020217e-14 against the value "
             "3.2822575294956117e-15. The delivered error reaches 3.496e-14 of F_n(x) at the worst "
-            "cell of the committed grid, n = 32 and x = 0.0583. The default far arm, the corrected "
-            "seed, delivers the bound's worst cell to about 1e-15 relative; the bare asymptotic "
-            "ladder, named kAsymptoticRecurrence, measured 1.40 times the value there: 4.582e-15 "
-            "against 3.282e-15, 0.288 of the bound",
+            "cell of the committed grid, n = 32 and x = 0.0583. The default far arm, the bare "
+            "asymptotic ladder, delivers the bound's worst cell at 0.288 of it: 4.582e-15 against "
+            "3.282e-15, 1.40 times the value, so the bound's relative arm is the one it does not "
+            "hold there. The corrected seed, named kCorrectedSeed, holds a 2^-45 relative figure "
+            "and delivers that cell to about 1e-15 relative",
             "docs/mainpage.md, the accuracy contract - the bound's shadow at the worst cell",
             reproduced ? Verdict::Verified : Verdict::Exceeded,
             Fmt("the documented cell is the grid argument x = %.17g, which prints as 31 at the "
@@ -10610,16 +10611,16 @@ int main(int argc, char** argv) {
         {"D01", "README.double.batch", "README.md", "lines 291-293, the bound's first paragraph",
          "For every `n <= 32` and every `x >= 0` the error of a returned value is at or below **`1e-13 · F_0(x)`** — the ladder's first rung scaled by `1e-13`, not the value the caller asked for.",
          "1e-13"},
-        {"F01", "README.float", "README.md", "lines 318-321, the float lane's figure",
+        {"F01", "README.float", "README.md", "lines 319-322, the float lane's figure",
          "The float lane's figure carries a floor of its own for the same reason: binary32 arithmetic on values of order one leaves about `1e-7` behind whatever the value is, so that lane states the larger of `2^-22 · F_n(x)` and the `1.5e-7` it already published, plus `1e-7` in the plain-reciprocal form.",
          "1.5e-7"}, // the max form's binding figure at the gate's worst float cell, which is the row's base; 2^-22 is the relative arm of the same sentence
-        {"H01", "README.half", "docs/mainpage.md", "lines 220-220, the lanes table",
+        {"H01", "README.half", "docs/mainpage.md", "lines 221-221, the lanes table",
          "| fp16 / bf16 | ≤ 1e-7 + ½ ULP, or ≤ 2e-7 + ½ ULP in the plain-reciprocal form — the lane's base is above the fp32 engine's measured delivered worst of 6.36e-8, and the half digit is the term the store adds; the suite asserts this bar |",
          "1e-7"}, // the published base the faithful row is judged at
-        {"D13", "LC.double.worst_cell", "docs/mainpage.md", "lines 197-203, the accuracy contract",
-         "the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15. The delivered error reaches 3.496e-14 of `F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. The default far arm, the corrected seed, delivers the bound's worst cell to about `1e-15` relative; the bare asymptotic ladder, named `kAsymptoticRecurrence`, measured 1.40 times the value there: 4.582e-15 against 3.282e-15, 0.288 of the bound.",
+        {"D13", "LC.double.worst_cell", "docs/mainpage.md", "lines 197-204, the accuracy contract",
+         "the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15. The delivered error reaches 3.496e-14 of `F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. The default far arm, the bare asymptotic ladder, delivers the bound's worst cell at 0.288 of it: 4.582e-15 against 3.282e-15, 1.40 times the value, so the bound's relative arm is the one it does not hold there. The corrected seed, named `kCorrectedSeed`, holds a 2^-45 relative figure and delivers that cell to about `1e-15` relative.",
          "1e-13"}, // the bound the sentence's cell is a fraction of; 4.85, 1.40 and 0.288 are readings against it
-        {"P02", "native.half.suite_worst", "docs/mainpage.md", "lines 312-313, the native half lane",
+        {"P02", "native.half.suite_worst", "docs/mainpage.md", "lines 313-314, the native half lane",
          "The native half lane is the one lane whose figure is not a fraction of the value: it is stated in ULP of the returned value, ≤ 8 ULP, measured at a worst of 4.3.",
          "8"}, // the ≤ 8 ULP bound; 4.3 is the measured worst stated beside it
         {"D07", "LC.double.ceiling", "docs/lane-contract.md", "lines 140-142, the double lane",
@@ -10718,7 +10719,7 @@ int main(int argc, char** argv) {
         {"P04", "LC.packed.representation_cost", "docs/lane-contract.md", "lines 694-696, packed half",
          "the worst cell this lane's own suite finds is 4.243 of those digits against the half-ULP the other lane budgets, which is **8.5 times** its representation allowance.",
          nullptr}, // the figures (4.243, 8.5 times) are readings against the bound, not the bound itself
-        {"A03", "LC.regionC.asym_relative", "docs/lane-contract.md", "lines 1439-1442, region C, the boundary",
+        {"A03", "LC.regionC.asym_relative", "docs/lane-contract.md", "lines 1440-1443, region C, the boundary",
          "Below about x = 16 the asymptotic form is outside the range where it is valid, and the error grows smoothly there, with no sudden jump. But the size of the error is real, and below that boundary it is stated **relative to the function's own value**: the largest such error is **5.6e4**, at order 32 and x = 14.0468, and at x = 15.936 the same quantity is **5.6e3**.",
          nullptr}, // the figures are the measured relative errors the row reports, not a bound it is judged at
     };

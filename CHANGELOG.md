@@ -20,17 +20,19 @@ adds. The exhaustive sweep's margins are now margins against the published bound
 of it for fp16 and `0.99992` for bf16. The old figure would have passed a return of zero at the
 cell whose honest error is `1.539e-7`; the tightened bound, `1.298e-7` there, rejects it.
 
-**The far region's default is the corrected seed.** `kDefaultFarRepresentation` is
-`kCorrectedSeed`: its worst measured relative error is 2.884e-15 over the gate's 75,438 region-C
-cells, against 1.396 for the bare ladder at n = 32 just above x = 31. `BoysFarRepresentations`
-now carries each arm's figure and the form it is stated in: `1e-13` of `F_0(x)` for the asymptotic
-recurrence, `1.776e-15` relative for the scaled table's span, and `2.842e-14` relative for the
-corrected seed. Every plain host entry's far ladder (arguments at or above the grid's hi-bound),
-the arguments lane and the region-C measurement lane run the default arm at the policy's division
-form. The default changes delivered values in region C; no published bound changes, and the bare
-ladder and the scaled table remain served by name.
+**The far region's default stays the bare asymptotic ladder.** `kDefaultFarRepresentation` is
+`kAsymptoticRecurrence`: one table read and two multiplies an order, the arm whose tail the
+published F_0-scaled bound covers over the default entries' span, where its worst measured cell
+is n = 32, x = `kFlatHi`, at 0.288 of the bound. The corrected seed remains served by name
+(`kCorrectedSeed`), holding a 2^-45 relative figure over `[kX1, inf)` at the price of a correction
+read, an accurate exponential and a division-form step an order, which the default does not pay.
+`BoysFarRepresentations` carries each arm's figure and the form it is stated in: `1e-13` of
+`F_0(x)` for the asymptotic recurrence, `1.776e-15` relative for the scaled table's span, and
+`2.842e-14` relative for the corrected seed. Every plain host entry's far ladder (arguments at or
+above the grid's hi-bound), the arguments lane and the region-C measurement lane run the default
+arm at the policy's division form.
 
-**The accuracy gate's recorded run is regenerated** at the new default, with the faithful rows
+**The accuracy gate's recorded run is regenerated** at this default, with the faithful rows
 printed beside the region rows.
 
 ## 5.3.7

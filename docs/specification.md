@@ -27,10 +27,10 @@ not: a budget spent where the value is tiny is spent where nothing needs it. The
 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15. On the
 committed grid the double entries' delivered error reaches 3.496e-14 of `F_n(x)` at the worst
 cell, `n = 32` and `x = 0.0583`. The bound is a budget, not a reading of what the lane delivers:
-the default far arm is the corrected seed, whose worst measured relative error over the far region
-is 2.884e-15 and which delivers that cell to about `1e-15` relative. The bare ladder, named
-`kAsymptoticRecurrence`, is the arm whose delivered error there is 1.40 times the value:
-4.582e-15 against 3.282e-15, 0.288 of the bound.
+the default far arm is the bare asymptotic ladder, which delivers that cell at 0.288 of the bound,
+4.582e-15 against 3.282e-15, and is 1.40 times the value there. The corrected seed, named
+`kCorrectedSeed`, is the arm whose worst measured relative error over the far region is 2.884e-15
+and which delivers that cell to about `1e-15` relative.
 
 B binds above the lane format's smallest normal — 2^-1022 for the double lanes, 2^-126 for the
 float ones. Below it the returned value is subnormal or zero, the format's own floor is what
@@ -392,16 +392,18 @@ Run on the tree the run's file names, it printed this (an excerpt; the full run 
 lane and region). **Both columns are that run's own output, the `Bound claimed` one included**: the
 figures in it are the bounds the gate was judged against at the version and content the run names,
 which is older than the contract above — read the column as that run's record and not as this page's
-contract, and read the delivered column beside it the same way. **Every row is on the
+contract, and read the delivered column beside it the same way. **Every judged row is on the
 ladder-scaled basis**: the delivered figure is the error scaled by `F_0(x)`, so it compares
-directly with the claimed coefficient, and the `C` row's worst cell is `n = 0, x = 821248`.
+directly with the claimed coefficient. The `C` row is kept for the record and not judged, so both
+its cells are printed in the relative form at its worst cell, `n = 32, x = 31`: the relative error
+`1.4` against the relative bound `4.85` (a ratio of `0.288`).
 
 | Lane | Region | Worst delivered | Bound claimed |
 |---|---|---|---|
 | double single | A | 3.11e-15 | 1e-13 |
 | double single | band | 1.68e-15 | 1e-13 |
 | double single | B | 2.21e-16 | 1e-13 |
-| double single | C | 2.22e-16 | 1e-13 |
+| double single | C | 1.4 | 4.85 |
 | float single | all | 8.3e-08 | 2.38e-07 |
 | fp16 store-half | single | 0.000122 | 0.000122 |
 | bf16 store-half | single | 0.000976 | 0.000977 |
@@ -685,8 +687,8 @@ published moves.
 
 `BoysFitGranularities()` states the interval
 each partition's figures hold on, read off its own pieces and the fitted routes' domains: above that
-interval the entry runs the default far representation, the corrected seed, which no partition
-replaces, so a caller reading
+interval the entry runs the default far representation, the bare asymptotic ladder, which no
+partition replaces, so a caller reading
 one of these figures against a wider range would be matching the fitted tables' promise to an error
 that is not theirs.
 

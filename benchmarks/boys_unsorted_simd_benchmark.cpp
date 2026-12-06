@@ -30,7 +30,12 @@
 // are renamed the same way - added to that unit after this list was written, and the error asks.
 #define BoysFarLadderLanes BoysFarLadderLanesFromShippedUnit
 #define BoysFarLadderRun BoysFarLadderRunFromShippedUnit
+// The far region's two arms are external definitions there for the same reason.
+#define RegionCFarBareSimd RegionCFarBareSimdFromShippedUnit
+#define RegionCFarCorrectedSimd RegionCFarCorrectedSimdFromShippedUnit
 #include "boys_simd.cpp"
+#undef RegionCFarCorrectedSimd
+#undef RegionCFarBareSimd
 #undef BoysFarLadderRun
 #undef BoysFarLadderLanes
 #undef BoysRegionASimdF16

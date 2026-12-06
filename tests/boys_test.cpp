@@ -712,10 +712,11 @@ TEST(BoysTest, ScaledFarRepresentationIsSelectableAndNotSelected) {
         << "worst " << worst << " at n=" << worst_n << " x=" << worst_x;
 }
 
-TEST(BoysTest, CorrectedSeedIsSelectableAndIsTheFarDefault) {
-    // The corrected seed is held to its contract: the same function reached more accurately, not
-    // a second definition. It is the far default, so the plain entries run it above the grid's
-    // top; below kX1 the fitted regions answer and the name changes nothing.
+TEST(BoysTest, BareLadderIsTheFarDefaultAndCorrectedSeedIsSelectable) {
+    // The far default is the bare asymptotic recurrence: above the grid's top the plain entries
+    // return that arm's values bit for bit, and below kFlatHi the fitted regions answer. The
+    // corrected seed is served by name and is held to its contract: the same function reached
+    // more accurately, not a second definition.
     using boys::FarRepresentation;
     constexpr int kMax = boys::kMaxBoysOrder;
     std::vector<double> named(kMax + 1);
@@ -727,6 +728,20 @@ TEST(BoysTest, CorrectedSeedIsSelectableAndIsTheFarDefault) {
     {
         boys::BoysAllOrders(kMax, x, shipped.data());
         boys::BoysAllOrdersWithFarRepresentation<FarRepresentation::kCorrectedSeed>(
+            kMax, x, named.data());
+
+        for (int n = 0; n <= kMax; ++n)
+        {
+            EXPECT_EQ(named[n], shipped[n]) << "n=" << n << " x=" << x;
+        }
+    }
+
+    // Above the grid's top the plain entries are the bare arm bit for bit: the default reads
+    // the arm whose tail the published absolute bound covers there.
+    for (double x : {boys::detail::kFlatHi, 32.0, 61.5, 641.0})
+    {
+        boys::BoysAllOrders(kMax, x, shipped.data());
+        boys::BoysAllOrdersWithFarRepresentation<FarRepresentation::kAsymptoticRecurrence>(
             kMax, x, named.data());
 
         for (int n = 0; n <= kMax; ++n)
