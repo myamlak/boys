@@ -282,7 +282,7 @@ and where the figures are. **It does not rank the members** — the section abov
 
 **The policy's other two settings.** The **engine budget** (`BoysBudget`) is read by the
 single-precision and half engines and by no other lane, so on a double policy it is inert: `kFloat` is
-the float lane's 1.5e-7 budget and `kFp16` the half lanes' 1e-7 base. The **region-B
+the float lane's 1.5e-7 budget and `kFp16` the half lanes' 1e-7 budget. The **region-B
 exponential** (`RegionBExp`) names the arithmetic that seeds a region-B ladder: `kAccurate` is the
 library routine, and `kFast` is the library's own reduced-argument polynomial, read above the argument
 that polynomial's own requirement admits and the library routine below it. Each target has its own

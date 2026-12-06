@@ -31,7 +31,7 @@ between those, the bound `1e-13 · F_0(x)` permits 4.85 times the value at the w
 3.2822575294956117e-15. The bound is a budget, not a reading of what the lane delivers: the
 default far arm is the corrected seed, whose worst measured relative error over the far region is
 2.884e-15. The bare ladder, named `kAsymptoticRecurrence`, is the arm whose delivered error at that
-cell is 1.40 times the value, 4.582e-15, 0.288 of the bound.
+cell is 1.40 times the value: 4.582e-15 against 3.282e-15, 0.288 of the bound.
 
 B binds above the lane format's smallest normal — 2^-1022 for the double lanes, 2^-126 for the
 float ones. Below it the returned value is subnormal or zero, the format's own floor is what
