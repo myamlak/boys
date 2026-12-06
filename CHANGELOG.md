@@ -28,9 +28,9 @@ is n = 32, x = `kFlatHi`, at 0.288 of the bound. The corrected seed remains serv
 read, an accurate exponential and a division-form step an order, which the default does not pay.
 `BoysFarRepresentations` carries each arm's figure and the form it is stated in: `1e-13` of
 `F_0(x)` for the asymptotic recurrence, `1.776e-15` relative for the scaled table's span, and
-`2.842e-14` relative for the corrected seed. Every plain host entry's far ladder (arguments at or
-above the grid's hi-bound), the arguments lane and the region-C measurement lane run the default
-arm at the policy's division form.
+`2.842e-14` relative for the corrected seed. Every plain host entry's far ladder (arguments above
+the grid's hi-bound; the fit answers at the bound itself), the arguments lane and the region-C
+measurement lane run the default arm at the policy's division form.
 
 **The accuracy gate's recorded run is regenerated** at this default, with the faithful rows
 printed beside the region rows.

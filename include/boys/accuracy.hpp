@@ -723,10 +723,11 @@ const char* FarRepresentationName(FarRepresentation representation) noexcept;
 /// **The bare ladder, because the default entries enter the region where its tail holds.** The
 /// bare asymptotic recurrence is the closed form's seed with the series' own terms: one table
 /// read and two multiplies an order, and the cheapest of the three arms. Its guarantee is the
-/// published absolute bound, not its relative arm. Over the span the default entries reach it
-/// at, `[kFlatHi, inf)`, its worst measured cell is n = 32, x = `kFlatHi`, at 0.288 of the
-/// bound and a 3.47x margin, while the relative arm is the one it does not hold near the
-/// series' knee: at n = 32 just above x = 31 its error is 1.396 relative. The corrected seed
+/// published absolute bound, not its relative arm. Over the arm's own span, `[kFlatHi, inf)`,
+/// its worst measured cell is n = 32, x = `kFlatHi`, at 0.288 of the bound and a 3.47x margin;
+/// the default entries enter the span above `kFlatHi`, because the fitted grid's last argument
+/// is `kFlatHi` itself. The relative arm is the one it does not hold near the series' knee: at
+/// n = 32 just above x = 31 its error is 1.396 relative. The corrected seed
 /// repairs both defects and holds a 2^-45 relative figure over `[kX1, inf)`, at the price of
 /// one correction read and one exponential per call and a division-form step an order. It is
 /// served by name for a caller who wants that reading, and the default does not pay for it.

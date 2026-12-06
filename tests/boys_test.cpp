@@ -737,8 +737,13 @@ TEST(BoysTest, BareLadderIsTheFarDefaultAndCorrectedSeedIsSelectable) {
     }
 
     // Above the grid's top the plain entries are the bare arm bit for bit: the default reads
-    // the arm whose tail the published absolute bound covers there.
-    for (double x : {boys::detail::kFlatHi, 32.0, 61.5, 641.0})
+    // the arm whose tail the published absolute bound covers there. The grid's top itself
+    // belongs to the fitted grid - its locator clamps the last interval to kFlatHi - so the
+    // first argument the plain entry reads the ladder at is the first double above it. The
+    // far-representation entry, reached by naming the ladder, starts at kFlatHi itself.
+    const double kFirstAbove =
+        std::nextafter(boys::detail::kFlatHi, 1.0e300);
+    for (double x : {kFirstAbove, 32.0, 61.5, 641.0})
     {
         boys::BoysAllOrders(kMax, x, shipped.data());
         boys::BoysAllOrdersWithFarRepresentation<FarRepresentation::kAsymptoticRecurrence>(
