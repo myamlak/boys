@@ -222,13 +222,9 @@ constexpr double kNativeSmallestNormal = 6.103515625e-05; // 2^-14
 // suite has always asserted (kBoundHalfBase), so the sentence and the faithful row are one figure.
 constexpr double kHalfPublishedBound = 1e-7;
 
-// The four ordinary host lanes' published sentences, judged at every cell from the reference
-// rather than at a proxy figure: the double lane's 1e-13 F_0(x), the float lane's larger of
-// 2^-22 F_n(x) and 1.5e-7, and the half lanes' 1e-7 plus half a ULP of the returned value.
-// The double row reads kBoundSingleA for its 1e-13, the same tied figure the region rows state,
-// rather than writing the number a second time. The proxy rows above stay: they are the region
-// budgets the fits were placed against, and a build that meets the sentence can still fail a
-// tighter budget, which is a different statement.
+// The four ordinary lanes' published sentences, judged at every cell from the reference: the
+// double row reads kBoundSingleA for its tied 1e-13 rather than repeating the number. The
+// proxy rows above stay; they are tighter placement budgets, a different statement.
 // bfloat16: 7 stored mantissa bits, smallest normal exponent -126.
 constexpr int kBf16MantissaBits = 7;
 constexpr int kBf16MinNormalExp = -126;
@@ -2417,14 +2413,9 @@ void GateClassLadder(int nmax, double x, double* out) noexcept
 }
 
 // --- the faithful rows over every declared entry and division form ---------------
-// The published sentences bind a lane and not one entry: a caller reads any of the
-// lane's declared entries under the sentence, and the two single-precision lanes'
-// sentences carry a plain-reciprocal clause beside the base. These helpers evaluate
-// each shape's entry on the whole committed grid, under the policy named, and measure
-// every cell against the sentence's figure. The one-argument shapes take the grid a
-// cell at a time; the array shapes are called over the whole argument list, so the
-// packed bodies a batch caller reaches are the ones measured. A half lane evaluates
-// at its rounded argument; an argument the format cannot hold is skipped.
+// The sentences bind a lane, not one entry, and the single-precision lanes state a
+// plain-reciprocal term. These helpers measure every cell of the named shape under the
+// policy's own form; the array shapes are called over the whole argument list.
 
 template <int kFamily>
 void MeasureFaithfulCell(int claim,
@@ -3041,6 +3032,34 @@ int main(int argc, char** argv) {
                          kFloatFloor,
                          form == boys::DivisionForm::kPlainReciprocal ? floatPlainTerm : 0.0,
                          kFloatValueFloor};
+    };
+
+    // The half lanes' plain-reciprocal terms, read from their own rows rather than
+    // transcribed. A seam-closed build measures no half lane, so the terms are
+    // declared only where the lanes are carried.
+#ifdef BOYS_GATE_FP16
+    double f16PlainTerm = 0.0;
+    double bf16PlainTerm = 0.0;
+
+    for (const boys::LaneContractInfo& row : boys::BoysLaneContracts())
+    {
+        if (row.precision == boys::Precision::kFp16)
+        {
+            f16PlainTerm = row.plainAdditive;
+        }
+        else if (row.precision == boys::Precision::kBf16)
+        {
+            bf16PlainTerm = row.plainAdditive;
+        }
+    }
+#endif
+
+    // The term a call's own division form states beside the base. A build whose
+    // default rows are replaced may name the plain reciprocal as a class's default,
+    // so a faithful row reads the form its policy names rather than assuming the
+    // shipped default table's.
+    const auto faithfulAdditive = [](boys::DivisionForm form, double plain) {
+        return form == boys::DivisionForm::kPlainReciprocal ? plain : 0.0;
     };
 
     // The form each claim below divides in: BoysSingleF32, BoysAllOrdersF32, BoysAllNF32 and the
@@ -4253,6 +4272,14 @@ int main(int argc, char** argv) {
     // ---- float single and batch -------------------------------------------
     {
         std::array<float, 33> out{};
+        // The faithful rows read the form each entry divides in: the class's own
+        // default, which a replaced-defaults build may set to the plain reciprocal.
+        const double singleAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kFp32, boys::Shape::kSingle>::kDivision,
+            floatPlainTerm);
+        const double ordersAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kFp32, boys::Shape::kAllOrders>::kDivision,
+            floatPlainTerm);
 
         for (int n = 0; n <= nmax; ++n)
         {
@@ -4275,7 +4302,8 @@ int main(int argc, char** argv) {
                         asDouble,
                         ref.vf[k],
                         ref.decadeF[k],
-                        std::max(std::ldexp(1.0, -22) * ref.vf[k], kFloatValueFloor),
+                        std::max(std::ldexp(1.0, -22) * ref.vf[k], kFloatValueFloor)
+                            + singleAdditive,
                         got == 0.0f || std::fabs(asDouble) < std::numeric_limits<float>::min());
             }
         }
@@ -4303,7 +4331,8 @@ int main(int argc, char** argv) {
                         asDouble,
                         ref.vf[k],
                         ref.decadeF[k],
-                        std::max(std::ldexp(1.0, -22) * ref.vf[k], kFloatValueFloor),
+                        std::max(std::ldexp(1.0, -22) * ref.vf[k], kFloatValueFloor)
+                            + ordersAdditive,
                         out[static_cast<std::size_t>(n)] == 0.0f ||
                             std::fabs(asDouble) < std::numeric_limits<float>::min());
             }
@@ -5167,6 +5196,20 @@ int main(int argc, char** argv) {
     {
         std::array<boys::F16, 33> out16{};
         std::array<boys::Bf16, 33> outb{};
+        // The faithful rows read each entry's own default division form, as the
+        // float lane's do: a replaced-defaults build may name the plain reciprocal.
+        const double f16SingleAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kFp16, boys::Shape::kSingle>::kDivision,
+            f16PlainTerm);
+        const double f16OrdersAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kFp16, boys::Shape::kAllOrders>::kDivision,
+            f16PlainTerm);
+        const double bf16SingleAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kBf16, boys::Shape::kSingle>::kDivision,
+            bf16PlainTerm);
+        const double bf16OrdersAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kBf16, boys::Shape::kAllOrders>::kDivision,
+            bf16PlainTerm);
 
         for (int n = 0; n <= nmax; ++n)
         {
@@ -5192,7 +5235,7 @@ int main(int argc, char** argv) {
                             asDouble,
                             ref.v16[k],
                             ref.decade16[k],
-                            kHalfPublishedBound
+                            kHalfPublishedBound + f16SingleAdditive
                                 + 0.5 * UlpOf(asDouble, kF16MantissaBits, kF16MinNormalExp),
                             Unrepresentable(asDouble, kF16MinNormalExp));
                 }
@@ -5213,7 +5256,7 @@ int main(int argc, char** argv) {
                         asDoubleB,
                         ref.vb[k],
                         ref.decadeB[k],
-                        kHalfPublishedBound
+                        kHalfPublishedBound + bf16SingleAdditive
                             + 0.5 * UlpOf(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
                         Unrepresentable(asDoubleB, kBf16MinNormalExp));
             }
@@ -5243,7 +5286,7 @@ int main(int argc, char** argv) {
                         asDouble,
                         ref.v16[k],
                         ref.decade16[k],
-                        kHalfPublishedBound
+                        kHalfPublishedBound + f16OrdersAdditive
                             + 0.5 * UlpOf(asDouble, kF16MantissaBits, kF16MinNormalExp),
                         Unrepresentable(asDouble, kF16MinNormalExp));
 
@@ -5263,7 +5306,7 @@ int main(int argc, char** argv) {
                         asDoubleB,
                         ref.vb[k],
                         ref.decadeB[k],
-                        kHalfPublishedBound
+                        kHalfPublishedBound + bf16OrdersAdditive
                             + 0.5 * UlpOf(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
                         Unrepresentable(asDoubleB, kBf16MinNormalExp));
             }
@@ -5272,27 +5315,10 @@ int main(int argc, char** argv) {
 #endif // BOYS_GATE_FP16
 
     // ---- the faithful rows over every declared entry and both division forms ----
-    // The blocks above measure the single entry and the all-orders entry under the
-    // shipped default. The published sentences bind a lane, so the remaining declared
-    // entries are measured here; and every lane is measured under the plain reciprocal,
-    // the two single-precision lanes at the base plus that form's own published term
-    // and the double lane at the one figure its sentence states for all forms.
+    // The blocks above cover the single and all-orders entries under the shipped
+    // default; here the remaining declared entries are measured, and every lane is
+    // measured under the plain reciprocal at the form's own published term.
     {
-        double f16Plain = 0.0;
-        double bf16Plain = 0.0;
-
-        for (const boys::LaneContractInfo& row : boys::BoysLaneContracts())
-        {
-            if (row.precision == boys::Precision::kFp16)
-            {
-                f16Plain = row.plainAdditive;
-            }
-            else if (row.precision == boys::Precision::kBf16)
-            {
-                bf16Plain = row.plainAdditive;
-            }
-        }
-
         using PPlainF64 = boys::SeamPolicy<boys::kDefaultFitRoute,
                                            boys::kDefaultEvalScheme,
                                            boys::BoysBudget::kFloat,
@@ -5348,15 +5374,24 @@ int main(int argc, char** argv) {
         MeasureFaithfulShape<1, boys::Shape::kFixedN,
                              boys::DefaultPolicy<boys::Precision::kFp32,
                                                  boys::Shape::kFixedN>>(
-            ref, nmax, kFloatFaithfulBatch, 0.0);
+            ref, nmax, kFloatFaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp32,
+                                                 boys::Shape::kFixedN>::kDivision,
+                             floatPlainTerm));
         MeasureFaithfulShape<1, boys::Shape::kAllN,
                              boys::DefaultPolicy<boys::Precision::kFp32,
                                                  boys::Shape::kAllN>>(
-            ref, nmax, kFloatFaithfulBatch, 0.0);
+            ref, nmax, kFloatFaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp32,
+                                                 boys::Shape::kAllN>::kDivision,
+                             floatPlainTerm));
         MeasureFaithfulShape<1, boys::Shape::kAllNAtOrders,
                              boys::DefaultPolicy<boys::Precision::kFp32,
                                                  boys::Shape::kAllNAtOrders>>(
-            ref, nmax, kFloatFaithfulBatch, 0.0);
+            ref, nmax, kFloatFaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp32,
+                                                 boys::Shape::kAllNAtOrders>::kDivision,
+                             floatPlainTerm));
         MeasureFaithfulShape<1, boys::Shape::kSingle, PPlainF32>(
             ref, nmax, kFloatFaithful, floatPlainTerm);
         MeasureFaithfulShape<1, boys::Shape::kFixedN, PPlainF32>(
@@ -5375,48 +5410,66 @@ int main(int argc, char** argv) {
         MeasureFaithfulShape<2, boys::Shape::kFixedN,
                              boys::DefaultPolicy<boys::Precision::kFp16,
                                                  boys::Shape::kFixedN>>(
-            ref, nmax, kF16FaithfulBatch, 0.0);
+            ref, nmax, kF16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp16,
+                                                 boys::Shape::kFixedN>::kDivision,
+                             f16PlainTerm));
         MeasureFaithfulShape<2, boys::Shape::kAllN,
                              boys::DefaultPolicy<boys::Precision::kFp16,
                                                  boys::Shape::kAllN>>(
-            ref, nmax, kF16FaithfulBatch, 0.0);
+            ref, nmax, kF16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp16,
+                                                 boys::Shape::kAllN>::kDivision,
+                             f16PlainTerm));
         MeasureFaithfulShape<2, boys::Shape::kAllNAtOrders,
                              boys::DefaultPolicy<boys::Precision::kFp16,
                                                  boys::Shape::kAllNAtOrders>>(
-            ref, nmax, kF16FaithfulBatch, 0.0);
+            ref, nmax, kF16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp16,
+                                                 boys::Shape::kAllNAtOrders>::kDivision,
+                             f16PlainTerm));
         MeasureFaithfulShape<2, boys::Shape::kSingle, PPlainF16>(
-            ref, nmax, kF16Faithful, f16Plain);
+            ref, nmax, kF16Faithful, f16PlainTerm);
         MeasureFaithfulShape<2, boys::Shape::kFixedN, PPlainF16>(
-            ref, nmax, kF16FaithfulBatch, f16Plain);
+            ref, nmax, kF16FaithfulBatch, f16PlainTerm);
         MeasureFaithfulShape<2, boys::Shape::kAllOrders, PPlainF16>(
-            ref, nmax, kF16FaithfulBatch, f16Plain);
+            ref, nmax, kF16FaithfulBatch, f16PlainTerm);
         MeasureFaithfulShape<2, boys::Shape::kAllN, PPlainF16>(
-            ref, nmax, kF16FaithfulBatch, f16Plain);
+            ref, nmax, kF16FaithfulBatch, f16PlainTerm);
         MeasureFaithfulShape<2, boys::Shape::kAllNAtOrders, PPlainF16>(
-            ref, nmax, kF16FaithfulBatch, f16Plain);
+            ref, nmax, kF16FaithfulBatch, f16PlainTerm);
 
         MeasureFaithfulShape<3, boys::Shape::kFixedN,
                              boys::DefaultPolicy<boys::Precision::kBf16,
                                                  boys::Shape::kFixedN>>(
-            ref, nmax, kBf16FaithfulBatch, 0.0);
+            ref, nmax, kBf16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kBf16,
+                                                 boys::Shape::kFixedN>::kDivision,
+                             bf16PlainTerm));
         MeasureFaithfulShape<3, boys::Shape::kAllN,
                              boys::DefaultPolicy<boys::Precision::kBf16,
                                                  boys::Shape::kAllN>>(
-            ref, nmax, kBf16FaithfulBatch, 0.0);
+            ref, nmax, kBf16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kBf16,
+                                                 boys::Shape::kAllN>::kDivision,
+                             bf16PlainTerm));
         MeasureFaithfulShape<3, boys::Shape::kAllNAtOrders,
                              boys::DefaultPolicy<boys::Precision::kBf16,
                                                  boys::Shape::kAllNAtOrders>>(
-            ref, nmax, kBf16FaithfulBatch, 0.0);
+            ref, nmax, kBf16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kBf16,
+                                                 boys::Shape::kAllNAtOrders>::kDivision,
+                             bf16PlainTerm));
         MeasureFaithfulShape<3, boys::Shape::kSingle, PPlainBf16>(
-            ref, nmax, kBf16Faithful, bf16Plain);
+            ref, nmax, kBf16Faithful, bf16PlainTerm);
         MeasureFaithfulShape<3, boys::Shape::kFixedN, PPlainBf16>(
-            ref, nmax, kBf16FaithfulBatch, bf16Plain);
+            ref, nmax, kBf16FaithfulBatch, bf16PlainTerm);
         MeasureFaithfulShape<3, boys::Shape::kAllOrders, PPlainBf16>(
-            ref, nmax, kBf16FaithfulBatch, bf16Plain);
+            ref, nmax, kBf16FaithfulBatch, bf16PlainTerm);
         MeasureFaithfulShape<3, boys::Shape::kAllN, PPlainBf16>(
-            ref, nmax, kBf16FaithfulBatch, bf16Plain);
+            ref, nmax, kBf16FaithfulBatch, bf16PlainTerm);
         MeasureFaithfulShape<3, boys::Shape::kAllNAtOrders, PPlainBf16>(
-            ref, nmax, kBf16FaithfulBatch, bf16Plain);
+            ref, nmax, kBf16FaithfulBatch, bf16PlainTerm);
 #endif // BOYS_GATE_FP16
     }
 
