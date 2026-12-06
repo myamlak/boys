@@ -1493,8 +1493,8 @@ The device's four lanes are four rows and not one: each is its own precision of 
 own entries publish — `boys/boys_cuda.hpp` states the larger of `1e-13 · F_n(x)` and
 `1e-13 · F_0(x)` for the double entries,
 the larger of `2^-22 · F_n(x)` and 1.5e-7, plus its fast member's 8e-8, for the float ones, and `1e-7 + ½ ULP` for the half
-ones, which is tighter than the host half lane's base plus ½ ULP because the device's half lane is
-not the host's, and it states its own measured base rather than borrowing the host's.
+ones, the same base the host half lane publishes, stated on the device's own entries rather than
+borrowed from the host's.
 
 A combination carries **the lane's published form at the cell, plus the terms that sit beside it**,
 the same arithmetic the specification's contract table states lane by lane. The rows in the table
@@ -1721,9 +1721,9 @@ of an axis**: their scheme and partition members are fixed in the header (`kHorn
 a class's row may differ from them. The committed transcript of the full protocol is
 `tests/data/boys_option_probe_report.txt`: it ranks the whole space, while the default rows' own
 records name the runs their figures came from. Its tables carry every member of the six axes it
-crosses, and on it the uniform partition leads the fp64 single class — 127.76 against 338.34 ns
+crosses, and on it the uniform partition leads the fp64 single class — 99.67 against 269.63 ns
 per argument for the fastest narrow row, which is on the committed Chebyshev route; the fastest
-rational-route narrow row is 471.19 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
+rational-route narrow row is 402.38 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. Which member is faster is a property of the host, its flags and its card, and the

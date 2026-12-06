@@ -225,9 +225,10 @@ constexpr double kHalfPublishedBound = 1e-7;
 // The four ordinary host lanes' published sentences, judged at every cell from the reference
 // rather than at a proxy figure: the double lane's 1e-13 F_0(x), the float lane's larger of
 // 2^-22 F_n(x) and 1.5e-7, and the half lanes' 1e-7 plus half a ULP of the returned value.
-// The proxy rows above stay: they are the region budgets the fits were placed against, and a
-// build that meets the sentence can still fail a tighter budget, which is a different statement.
-constexpr double kDoubleFaithfulFigure = 1e-13;
+// The double row reads kBoundSingleA for its 1e-13, the same tied figure the region rows state,
+// rather than writing the number a second time. The proxy rows above stay: they are the region
+// budgets the fits were placed against, and a build that meets the sentence can still fail a
+// tighter budget, which is a different statement.
 // bfloat16: 7 stored mantissa bits, smallest normal exponent -126.
 constexpr int kBf16MantissaBits = 7;
 constexpr int kBf16MinNormalExp = -126;
@@ -1413,7 +1414,7 @@ std::string HalfSimdEvidenceAbsentEvidence(bool avx2Available)
 // registration table. The gate neither carries the enumeration nor decides which registered
 // claims restate their sentence; both are audit figures, named in the verdict line so a row count
 // is not read as documentation coverage.
-constexpr int kAuditClaimEnumeration = 156;
+constexpr int kAuditClaimEnumeration = 158;
 constexpr int kRegisteredClaimsMeasuredNotRestated = 1;
 
 // The last line of a passing run, in the one form both branches print: what was judged, and what
@@ -1542,14 +1543,14 @@ int RunGateSelfTest()
         "  PASS: every claim this gate judges is met at this revision: the claim book's 38 judged "
         "rows of 38. The registration table binds 37 documented claims, 1 of which are bound to "
         "rows that measure them without restating their sentences. Whether the documents' "
-        "156-claim enumeration is covered by a gate row is audited separately and is not a "
+        "158-claim enumeration is covered by a gate row is audited separately and is not a "
         "property of this gate\n";
     const std::string partialPass =
         "  PASS: every claim this gate judges is met at this revision: the claim book's 28 judged "
         "rows of 38, beside the 10 row(s) it does not carry and the 2 this build's books record "
         "without judging (named above with their reason, and neither met nor failed here). The "
         "registration table binds 37 documented claims, 1 of which are bound to rows that measure "
-        "them without restating their sentences. Whether the documents' 156-claim enumeration is "
+        "them without restating their sentences. Whether the documents' 158-claim enumeration is "
         "covered by a gate row is audited separately and is not a property of this gate\n";
 
     check(GatePassLine(38, 38, 0, 0, 37) == judgedPass, "the all-judged PASS line is exact");
@@ -2443,8 +2444,8 @@ void MeasureFaithfulCell(int claim,
                 got,
                 ref.v[k],
                 ref.decade[k],
-                std::max(kDoubleFaithfulFigure * ref.v[k],
-                         kDoubleFaithfulFigure * ref.v[ref.Index(0, i)]),
+                std::max(kBoundSingleA * ref.v[k],
+                         kBoundSingleA * ref.v[ref.Index(0, i)]),
                 Unrepresentable(got, -1022));
     }
     else if constexpr (kFamily == 1)
@@ -3121,9 +3122,9 @@ int main(int argc, char** argv) {
     // committed grid. The bound passed at a cell is the sentence itself, evaluated from the
     // reference (and, for a half lane, from the returned value's own last digit).
     const int kDoubleFaithful =
-        AddClaim("double single faithful", "whole committed grid", kDoubleFaithfulFigure);
+        AddClaim("double single faithful", "whole committed grid", kBoundSingleA);
     const int kDoubleFaithfulBatch =
-        AddClaim("double batch faithful", "whole committed grid", kDoubleFaithfulFigure);
+        AddClaim("double batch faithful", "whole committed grid", kBoundSingleA);
     const int kFloatFaithful =
         AddClaim("fp32 single faithful", "whole committed grid", kFloatValueFloor);
     const int kFloatFaithfulBatch =
@@ -3229,8 +3230,8 @@ int main(int argc, char** argv) {
                     got,
                     ref.v[k],
                     ref.decade[k],
-                    std::max(kDoubleFaithfulFigure * ref.v[k],
-                             kDoubleFaithfulFigure * ref.v[ref.Index(0, i)]),
+                    std::max(kBoundSingleA * ref.v[k],
+                             kBoundSingleA * ref.v[ref.Index(0, i)]),
                     Unrepresentable(got, -1022));
 
             if (x < boys::detail::kX0)
@@ -3384,8 +3385,8 @@ int main(int argc, char** argv) {
                         got,
                         ref.v[ref.Index(n, i)],
                         ref.decade[ref.Index(n, i)],
-                        std::max(kDoubleFaithfulFigure * ref.v[ref.Index(n, i)],
-                                 kDoubleFaithfulFigure * ref.v[ref.Index(0, i)]),
+                        std::max(kBoundSingleA * ref.v[ref.Index(n, i)],
+                                 kBoundSingleA * ref.v[ref.Index(0, i)]),
                         Unrepresentable(got, -1022));
             }
         }
@@ -8500,7 +8501,7 @@ int main(int argc, char** argv) {
         "README accuracy contract",
         kDefaultRowsAreReplaced ? Verdict::NotJudged
                                 : verdictOf({kDoubleFaithful}),
-        worstOf({kDoubleFaithful})).figureBound = kDoubleFaithfulFigure;
+        worstOf({kDoubleFaithful})).figureBound = kBoundSingleA;
 
     add("README.double.batch",
         "double batch: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x) at every cell, "
@@ -8509,7 +8510,7 @@ int main(int argc, char** argv) {
         "README accuracy contract",
         kDefaultRowsAreReplaced ? Verdict::NotJudged
                                 : verdictOf({kDoubleFaithfulBatch}),
-        worstOf({kDoubleFaithfulBatch})).figureBound = kDoubleFaithfulFigure;
+        worstOf({kDoubleFaithfulBatch})).figureBound = kBoundSingleA;
 
     add("README.float",
         "float single and batch: 2^-22 of F_n(x), or its 1.5e-7 floor where that is the larger, "

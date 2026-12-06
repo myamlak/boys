@@ -158,9 +158,9 @@ where the file's own criterion chose a cell. A run's name is `<machine>-<date>`,
 transcript is the file it wrote under `tests/data/`. The option report there is the release's
 full-protocol measurement; the default rows' own records name the runs their figures came from.
 It ranks the whole space — its tables carry every member of the scheme and partition axes, and on
-it the uniform partition leads the fp64 single class, 127.76 against 338.34 ns per argument for
+it the uniform partition leads the fp64 single class, 99.67 against 269.63 ns per argument for
 the fastest narrow row, which is on the committed Chebyshev route; the fastest rational-route
-narrow row is 471.19 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
+narrow row is 402.38 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. The option probe below is what ranks any of them, on the machine it is run on.
