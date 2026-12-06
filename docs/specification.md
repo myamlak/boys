@@ -22,16 +22,15 @@ judged every cell against that one figure. At `n = 32, x = 29`, F is 1.93e-14 an
 that form passed the cell. Read relative to F, the same cell is **2.55 times the true value**. The
 ladder-scaled bound holds there (the uniform grid, `FitGranularity::kUniform`, serves that argument:
 its hi-bound is `kFlatHi`, 31.0). That is what the ladder-scaled form binds and the absolute form did
-not: a budget spent where the value is tiny is spent where nothing needs it. What the same form does
-not give is a figure the returned value holds to in its own right: on the committed grid the double
-entries' delivered error is 3.496e-14 of `F_n(x)` at the worst cell below the region-C boundary,
-`x = 28.98933773882074`, and at `n = 32` it is under `1e-13` of the value again above `x ≈ 93`;
-between those, the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell,
-`n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value
-3.2822575294956117e-15. The bound is a budget, not a reading of what the lane delivers: the
-default far arm is the corrected seed, whose worst measured relative error over the far region is
-2.884e-15. The bare ladder, named `kAsymptoticRecurrence`, is the arm whose delivered error at that
-cell is 1.40 times the value: 4.582e-15 against 3.282e-15, 0.288 of the bound.
+not: a budget spent where the value is tiny is spent where nothing needs it. The bound
+`1e-13 · F_0(x)` permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 ·
+0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15. On the
+committed grid the double entries' delivered error reaches 3.496e-14 of `F_n(x)` at the worst
+cell, `n = 32` and `x = 0.0583`. The bound is a budget, not a reading of what the lane delivers:
+the default far arm is the corrected seed, whose worst measured relative error over the far region
+is 2.884e-15 and which delivers that cell to about `1e-15` relative. The bare ladder, named
+`kAsymptoticRecurrence`, is the arm whose delivered error there is 1.40 times the value:
+4.582e-15 against 3.282e-15, 0.288 of the bound.
 
 B binds above the lane format's smallest normal — 2^-1022 for the double lanes, 2^-126 for the
 float ones. Below it the returned value is subnormal or zero, the format's own floor is what
@@ -75,10 +74,10 @@ of its far-representation bars.
 
 **Two combinations of the double lane hold the bound's ladder-scaled arm and not a figure read
 against `F_n(x)`.** The bound above is the one the lanes' own entries hold, with margin: the gate's
-recorded run puts the double lane's worst delivered error at `0.288` of it, at `n = 32, x = 31`. The
-same cell is the worst the tree's own reference grid holds read against the value — a delivered
-error of 1.396 · F_32(31) — and the grid's worst below the region-C boundary,
-`x = 28.98933773882074`, is 3.496e-14 of `F_n(x)`. Two families of cells are held by the
+recorded run puts the double lane's worst delivered error at `0.249` of it, at `n = 32, x = 10.7836`.
+The worst the tree's own reference grid holds read against the value is 3.496e-14 of `F_n(x)`, at
+`n = 32` and `x = 0.0583`, and at `n = 32` at the first double above 31 the bare asymptotic arm's
+delivered error is 1.396 · F_32(31). Two families of cells are held by the
 ladder-scaled arm and not by a figure read against `F_n(x)`:
 
 | Family | What it holds | The cell it is worst at |
@@ -158,9 +157,9 @@ where the file's own criterion chose a cell. A run's name is `<machine>-<date>`,
 transcript is the file it wrote under `tests/data/`. The option report there is the release's
 full-protocol measurement; the default rows' own records name the runs their figures came from.
 It ranks the whole space — its tables carry every member of the scheme and partition axes, and on
-it the uniform partition leads the fp64 single class, 99.67 against 269.63 ns per argument for
+it the uniform partition leads the fp64 single class, 115.55 against 286.42 ns per argument for
 the fastest narrow row, which is on the committed Chebyshev route; the fastest rational-route
-narrow row is 402.38 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
+narrow row is 411.77 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. The option probe below is what ranks any of them, on the machine it is run on.
@@ -393,17 +392,16 @@ Run on the tree the run's file names, it printed this (an excerpt; the full run 
 lane and region). **Both columns are that run's own output, the `Bound claimed` one included**: the
 figures in it are the bounds the gate was judged against at the version and content the run names,
 which is older than the contract above — read the column as that run's record and not as this page's
-contract, and read the delivered column beside it the same way. **The `C` row's two figures are in
-units of the cell's own `F_n(x)`**: that row's worst cell is `n = 32, x = 31`, so it reads delivered
-`1.4 × F_32(31)` against a claimed `4.85 × F_32(31)` — the 140 % error above, beside the bound that
-carried it:
+contract, and read the delivered column beside it the same way. **Every row is on the
+ladder-scaled basis**: the delivered figure is the error scaled by `F_0(x)`, so it compares
+directly with the claimed coefficient, and the `C` row's worst cell is `n = 0, x = 821248`.
 
 | Lane | Region | Worst delivered | Bound claimed |
 |---|---|---|---|
 | double single | A | 3.11e-15 | 1e-13 |
 | double single | band | 1.68e-15 | 1e-13 |
 | double single | B | 2.21e-16 | 1e-13 |
-| double single | C | 1.4 | 4.85 |
+| double single | C | 2.22e-16 | 1e-13 |
 | float single | all | 8.3e-08 | 2.38e-07 |
 | fp16 store-half | single | 0.000122 | 0.000122 |
 | bf16 store-half | single | 0.000976 | 0.000977 |

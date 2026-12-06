@@ -111,7 +111,7 @@ the certified fit routes, measured:
   option rather than a spelling), worst piece value 2.21663e-14 away from the reference.
 
 accuracy gate, version 5.4.0
-accuracy gate, inputs src=0ea60e729d17e97d,include=57cc9d00e54c54d5,gate=1f5f60230cda8b60,grid=970db44ddb6a7da5,cmake=460da4fbed565ad5
+accuracy gate, inputs src=b08ac615a9a6675e,include=c7ef0a11706b3995,gate=5cce1488e6ca9bf2,grid=970db44ddb6a7da5,cmake=460da4fbed565ad5
   reference: tests/data/boys_accuracy_gate_reference.csv (1797 arguments per order, 33 orders, independent of the code under test)
 per-lane, per-region: delivered error / documented bound
   lane                     region      points     real  delivered / claimed      max ratio (n, x)          vacuous no value
@@ -119,11 +119,11 @@ per-lane, per-region: delivered error / documented bound
   double single            A             7821     7821  3.11e-15 / 1e-13         0.0311 (n=0, x=0.00421697)        0        0
   double single            band         13497    13497  1.68e-15 / 1e-13         0.0168 (n=0, x=1.10906)         0        0
   double single            B             8184     8184  2.21e-16 / 1e-13         0.00221 (n=0, x=12.501)         0        0
-  double single            C            29799     5555  1.4 / 4.85               0.288 (n=32, x=31)          24244     3804
-  double batch             all-orders    59301    35057  1.4 / 4.85               0.288 (n=32, x=31)          24244     3804
-  double batch             fixed-n      59301    35057  1.4 / 4.85               0.288 (n=32, x=31)          24244     3804
-  double batch             all-n       118602    70114  1.4 / 4.85               0.288 (n=32, x=31)          48488     7608
-  double batch             all-n at-orders    89985    54668  1.4 / 4.85               0.288 (n=32, x=31)          35317     4929
+  double single            C            29799     5555  2.22e-16 / 1e-13         0.00222 (n=0, x=821248)     24244     3777
+  double batch             all-orders    59301    35057  3.11e-15 / 1e-13         0.0311 (n=0, x=0.00421697)    24244     3777
+  double batch             fixed-n      59301    35057  3.11e-15 / 1e-13         0.0311 (n=0, x=0.00421697)    24244     3777
+  double batch             all-n       118602    70114  3.11e-15 / 1e-13         0.0311 (n=0, x=0.00421697)    48488     7554
+  double batch             all-n at-orders    89985    54668  3.11e-15 / 1e-13         0.0311 (n=0, x=0.00421697)    35317     4897
   float single             all          59301    25378  8.3e-08 / 2.38e-07       0.325 (n=0, x=2.08827)      33923    17791
   float batch              all          59301    25378  8.3e-08 / 2.38e-07       0.325 (n=0, x=2.08827)      33923    17791
   float batch              all, orders axis    59301    25378  1.29e-07 / 2.38e-07      0.543 (n=0, x=1.46214)      33923    17791
@@ -144,14 +144,14 @@ per-lane, per-region: delivered error / documented bound
   transform kFp64          A            21351    21351  2.22e-16 / 1e-15         0.222 (n=0, x=0.0603212)        0        0
   transform kTf32x3        A            21318    21150  1.82e-07 / 2.5e-07       0.728 (n=0, x=0.225848)       168        0
   transform kBf16x6        A            21318    21150  1.43e-07 / 2.5e-07       0.572 (n=0, x=0.284131)       168        0
-  double single faithful   whole committed grid   118602    70114  4.58e-15 / 1.59e-14      0.288 (n=32, x=31)          48488     7608
-  double batch faithful    whole committed grid   474408   280456  4.58e-15 / 1.59e-14      0.288 (n=32, x=31)         193952    30432
+  double single faithful   whole committed grid   118602    70114  6.73e-15 / 2.7e-14       0.249 (n=32, x=10.7836)     48488     7554
+  double batch faithful    whole committed grid   474408   280456  6.73e-15 / 2.7e-14       0.249 (n=32, x=10.7836)    193952    30216
   fp32 single faithful     whole committed grid   118602    50211  9.98e-08 / 2.5e-07       0.399 (n=32, x=11.8998)     68391    35582
   fp32 batch faithful      whole committed grid   474408   200844  1.75e-07 / 2.5e-07       0.701 (n=0, x=9.74055)     273564   142328
   fp16 store-half faithful whole committed grid    94512    50088  0.000122 / 0.000122      0.999 (n=0, x=9.29688)      44424    44424
   fp16 store-half batch faithful whole committed grid   390093   200352  0.000122 / 0.000122      0.999 (n=0, x=9.29688)     189741   189741
-  bf16 store-half faithful whole committed grid   118569    50757  0.000976 / 0.000977      0.999 (n=0, x=3.79688)      67812    35549
-  bf16 store-half batch faithful whole committed grid   474177   203028  0.000976 / 0.000977      0.999 (n=0, x=3.79688)     271149   142097
+  bf16 store-half faithful whole committed grid   118569    50226  0.000976 / 0.000977      0.999 (n=0, x=3.79688)      68343    35549
+  bf16 store-half batch faithful whole committed grid   474177   200904  0.000976 / 0.000977      0.999 (n=0, x=3.79688)     273273   142097
 
   delivered / claimed = |F_hat(n,x) - F(n,x)| and the bound it was judged
              against, at the worst cell of the sweep; a claim whose bound is
@@ -223,11 +223,11 @@ documented claims, each with one verdict:
   books this is is readable off the report rather than assumed
   [verified at this revision] double single: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x), evaluated at every cell from the reference - the published sentence itself, not a region budget. The figure is the shipped default build's: a build whose default rows are a replacement's records these cells and judges none of them, and its own figures are the option probe's report
       README accuracy contract
-      worst 0.288 of budget at (n=32, x=31): delivered 4.581e-15 against 1.592e-14
+      worst 0.249 of budget at (n=32, x=10.7836): delivered 6.729e-15 against 2.699e-14
       falsified by: class falsifier - a measured row: the sweep would have to deliver a cell over its bound (the row prints its cells, its worst cell and its failure count, so a non-zero failure count is what to look for), or cover none of the domain it names; a tree-command row: the named command would have to print a different number; a prose row: the document's wording would have to change to what the measurement contradicts
   [verified at this revision] double batch: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x) at every cell, evaluated from the reference. The figure is the shipped default build's, on the same terms as the row above
       README accuracy contract
-      worst 0.288 of budget at (n=32, x=31): delivered 4.581e-15 against 1.592e-14
+      worst 0.249 of budget at (n=32, x=10.7836): delivered 6.729e-15 against 2.699e-14
       falsified by: class falsifier - a measured row: the sweep would have to deliver a cell over its bound (the row prints its cells, its worst cell and its failure count, so a non-zero failure count is what to look for), or cover none of the domain it names; a tree-command row: the named command would have to print a different number; a prose row: the document's wording would have to change to what the measurement contradicts
   [verified at this revision] float single and batch: 2^-22 of F_n(x), or its 1.5e-7 floor where that is the larger, evaluated at every cell from the reference, and 1e-7 beside it in the plain-reciprocal form - the published sentence itself, not 1e-13 scaled and not an absolute constant
       README accuracy contract
@@ -236,7 +236,7 @@ documented claims, each with one verdict:
   [verified at this revision] domain: every cell of the committed grid
       fp16 and bf16 store-half lanes: 1e-7 + one half-ULP, single and batch, evaluated at every cell from the reference and the returned value's own last digit - the published sentence itself
       README accuracy contract and include/boys/boys.hpp
-      worst 0.999 of budget at (n=0, x=3.79688): delivered 0.0009761 against 0.0009767
+      worst 0.999 of budget at (n=0, x=3.79688): delivered 0.0009761 against 0.0009768
       falsified by: the row fails if the budget is read as claimed over the whole argument range: the counted-apart cells in LC.half.vacuous_floor are exactly the cells that reading would turn into failures
   [verified at this revision] double single: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x) in the region-A and extended-band cells the header's table keeps apart. The figure is the shipped default build's, on the same terms as README.double.single
       include/boys/boys.hpp preamble table (four-region, with the extended-band column)
@@ -361,16 +361,16 @@ documented claims, each with one verdict:
       falsified by: the row fails if a documented claim is ever scoped to arguments above the largest one carried for that claim's format - that region would be unchecked, and the counts above are what would say so - or if the half lanes' largest representable argument stops being reached
   [verified at this revision] [corrected this revision] the branch's lower boundary is not a floor: through x = 16 the error varies smoothly, with no threshold and no step of orders of magnitude, growing continuously as x falls below the edge
       docs/lane-contract.md, region C (read before this revision: "the error jumps five to eight orders - a hard floor, not a taper")
-      the shape, on the form as coded, over the arguments below x = 16 - where the sentence puts the growth - at every order: 825 neighbouring pairs of relative error, 759 of them rising as x rises, so the curve is not monotone everywhere below the edge (66 breaks), and the largest factor between neighbours anywhere below it is 3.597 at (n=32, x=14.678). A threshold between two regimes - which is what a floor is - would put orders of magnitude between two adjacent arguments; 3.597 is 0.6 orders, so the boundary is a continuation of the branch's error rather than a step at it. At the top order, where the oracle's sentence and this row's size reading both sit: 25 pairs, 2 breaks, largest neighbouring factor 3.597. Its size, for the record: the largest error relative to the value just below the edge is 5.647e+04, at (n=32, x=14.0468), and at order 32 the same reading gives 2.467e+04. The two readings of the old sentence are carried here rather than in a claim: crossing the edge the jump is 4.175 to 17.24 over one grid step and 8.002 to 68.82 over two-unit windows - 0.6 to 1.2 orders, below the five to eight it published - and, in the form the contract states, over the branch's own figure 5e-14, which is the budget the other reading divides by, the same cells give 1.393e+05 to 1.625e+07 (5.1 to 7.2 orders over orders 0..24). The branch is evaluated here through the library at every division form the axis carries: 89397 region-C cell(s) over the three forms, 0 of them outside the branch's bound, the worst 4.58123e-15 at (n=32, x=31); the shape above is the form's error and not the stored fit's on every host, which it was not before this revision - a host without AVX2 has no vector body to reach the form through, so the same call measured the region-B fit there and reported its smoothness as the form's
+      the shape, on the form as coded, over the arguments below x = 16 - where the sentence puts the growth - at every order: 825 neighbouring pairs of relative error, 759 of them rising as x rises, so the curve is not monotone everywhere below the edge (66 breaks), and the largest factor between neighbours anywhere below it is 3.597 at (n=32, x=14.678). A threshold between two regimes - which is what a floor is - would put orders of magnitude between two adjacent arguments; 3.597 is 0.6 orders, so the boundary is a continuation of the branch's error rather than a step at it. At the top order, where the oracle's sentence and this row's size reading both sit: 25 pairs, 2 breaks, largest neighbouring factor 3.597. Its size, for the record: the largest error relative to the value just below the edge is 5.647e+04, at (n=32, x=14.0468), and at order 32 the same reading gives 2.467e+04. The two readings of the old sentence are carried here rather than in a claim: crossing the edge the jump is 4.175 to 17.24 over one grid step and 8.002 to 68.82 over two-unit windows - 0.6 to 1.2 orders, below the five to eight it published - and, in the form the contract states, over the branch's own figure 5e-14, which is the budget the other reading divides by, the same cells give 1.393e+05 to 1.625e+07 (5.1 to 7.2 orders over orders 0..24). The branch is evaluated here through the library at every division form the axis carries: 89397 region-C cell(s) over the three forms, 0 of them outside the branch's bound, the worst 2.77556e-17 at (n=0, x=31); the shape above is the form's error and not the stored fit's on every host, which it was not before this revision - a host without AVX2 has no vector body to reach the form through, so the same call measured the region-B fit there and reported its smoothness as the form's
       falsified by: the row fails if any pair of neighbouring arguments below the edge differs in relative error by more than an order of magnitude - that is what a threshold between two regimes would look like, and this measurement's largest such factor is 3.597; the strictly monotone reading of the old sentence would fail on the 66 breaks the same measurement counts (8.0% of the pairs below the edge, 8.0% at the top order); or if the form this row evaluates stops agreeing with the library's own value for it on region C - the two counts at the end of the figure are that pin, and it is what makes this row a measurement of the library's form rather than of a transcription of it
   [verified at this revision] the documented budgets are re-checkable with ctest
       docs/lane-contract.md, where the numbers come from
       tree command, run by the operator, not by this binary: `ctest --test-dir build --output-on-failure`
       falsified by: class falsifier - a measured row: the sweep would have to deliver a cell over its bound (the row prints its cells, its worst cell and its failure count, so a non-zero failure count is what to look for), or cover none of the domain it names; a tree-command row: the named command would have to print a different number; a prose row: the document's wording would have to change to what the measurement contradicts
   [verified at this revision] domain: the named cell, n = 32 and x = 31, on the committed reference grid, located by the sentence's F_0 and F_32; the lane's whole-domain reading is the README.double.single row
-      in between the bound 1e-13 x F_0(x) permits 4.85 times the value at the worst cell, n = 32, x = 31 - 1e-13 x 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15 - and the delivered error there measured 1.40 times the value, 4.582e-15, 0.288 of the bound
+      The bound 1e-13 x F_0(x) permits 4.85 times the value at the worst cell, n = 32, x = 31: 1e-13 x 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15. The delivered error reaches 3.496e-14 of F_n(x) at the worst cell of the committed grid, n = 32 and x = 0.0583. The default far arm, the corrected seed, delivers the bound's worst cell to about 1e-15 relative; the bare asymptotic ladder, named kAsymptoticRecurrence, measured 1.40 times the value there: 4.582e-15 against 3.282e-15, 0.288 of the bound
       docs/mainpage.md, the accuracy contract - the bound's shadow at the worst cell
-      the documented cell is the grid argument x = 31.000000000000004, which prints as 31 at the six significant digits the documents use; it is the argument whose F_0 = 0.15917105461020217 and F_32 = 3.2822575294956117e-15 are the two numbers the sentence writes. The bound 1e-13 F_0 = 1.5917105461020218e-14 permits 4.849438 times the value (document 4.85). BoysSingle(32, x) delivers 7.8634896378733907e-15, an error of 4.58123e-15: 1.395756 times the value (document 1.40) and 0.287818 of the bound (document 0.288). The grid also carries the exact 31.0, a different argument one representable step away, where the same call lands 2.18e-14 of that cell's value from it - the asymptotic form reads differently at the two, and the sentence's own pair of figures names the cell above
+      the documented cell is the grid argument x = 31.000000000000004, which prints as 31 at the six significant digits the documents use; it is the argument whose F_0 = 0.15917105461020217 and F_32 = 3.2822575294956117e-15 are the two numbers the sentence writes. The bound 1e-13 F_0 = 1.5917105461020218e-14 permits 4.849438 times the value (document 4.85). The bare arm's entry delivers 7.8634896378733907e-15, an error of 4.58123e-15: 1.395756 times the value (document 1.40) and 0.287818 of the bound (document 0.288); the default entry delivers 3.2822575294956156e-15 there, 1.2e-15 of the value in relative terms. The grid also carries the exact 31.0, a different argument one representable step away, where the default call lands 2.18e-14 of that cell's value from it - the fitted table answers there, and the sentence's own pair of figures names the cell above
       falsified by: the row fails if the cell's value, its bound-to-value ratio, the delivered error-to-value ratio or the error-to-bound ratio departs from the documented figures - they are the sentence, and this row is their reproduction; a grid that stops carrying the cell the sentence's two figures name fails it too
   [verified at this revision] domain: region A, x < the band's edge, where a per-order fit is read - the arguments the 1e-15 bar binds; the extended band above that edge carries its own 3e-14 bar
       the stored fits' 1e-15 bar bounds only the arguments below that edge, where the seed is a per-order fit read at 1e-15 under a reachable gain of at most 2.171050
@@ -398,7 +398,7 @@ documented claims, each with one verdict:
       measured on the form as coded, at the two cells the sentence names: at n=32, x=14.046768954459271 the form reads 0.00117121 against the reference's 2.0739202563682625e-08, a relative error of 56472.4 (the document states 5.6e4); at n=32, x=15.936059260527962 it reads 1.93861e-05 against 3.4476551441187187e-09, a relative error of 5621.97 (document 5.6e3). The largest below-edge relative error this gate's whole sweep finds is 56472.4 at (n=32, x=14.0468), the same cell and figure the sentence calls the largest. Smoothness is the same sweep's other reading: the largest factor between neighbouring arguments below x = 16 is 3.597, well under the order of magnitude a threshold would put between two adjacent arguments - the growth is continuous and the size is real, which is the sentence's two halves
       falsified by: the row fails if either named cell departs from the document's two-significant-figure reading, if the sweep's largest below-edge error lands at another cell than the one the sentence calls the largest, or if the largest neighbouring factor below the edge reaches an order of magnitude - that would be the jump the sentence denies
 
-  cells: 3221277 comparison cells across every lane, region and order, of which 1586484 (49.3%) carry a bound at least as large as the value itself, so any return in range passes there and the cell cannot discriminate; the no-cell-over-budget statement above is carried by the remaining 1634793 (50.7%). This is the vacuous column aggregated, not a separate finding, and it is the number to read before reading the green rows
+  cells: 3221277 comparison cells across every lane, region and order, of which 1589139 (49.3%) carry a bound at least as large as the value itself, so any return in range passes there and the cell cannot discriminate; the no-cell-over-budget statement above is carried by the remaining 1632138 (50.7%). This is the vacuous column aggregated, not a separate finding, and it is the number to read before reading the green rows
 
   RESULT (the claim book): 38 of 38 judged rows met at this revision (28 verified by an evaluated condition, 2 printed literally without a condition, 8 met over a stated domain, 0 exceeded, 0 vacuous only, 0 evidence absent, 1 not carried by this build, 0 recorded and not judged; none of the last five counted as met)
           1 of those rows are not carried by this build: each names a subject this build does not
@@ -407,13 +407,13 @@ documented claims, each with one verdict:
           to judge. That is a fact about this build and not about the tree - no measurement is missing and the claim is neither confirmed nor denied here. A build that carries the subject is where the claim is checked, and the rows there are the same rows, at the same count
   NOT CARRIED by this build (named so a reader can see which claims this build does not have; neither met nor failed here): code.no_vector_fallback
           of those, 34 are certified by a measurement of this machine's own arithmetic and 4 rest on a software model of an accumulator and are NOT certified: a model is not a card, so a green row of the second kind is no evidence that a card is inside the bound it states
-          carried by the 1634793 of 3221277 comparison cells (50.7%) that can discriminate: the other 1586484 carry a bound at least as large as the value itself, so read the two numbers together
-  the floor's share of the claim book: 7325 of the 1634793 discriminating cell(s) this book counts pass only because of the value floor a row states beside its relative figure - the reading is over the arm the figure alone gives and inside the floor - so the figure alone would have failed them and no row shows it; the other 1627468 meet the figure itself
+          carried by the 1632138 of 3221277 comparison cells (50.7%) that can discriminate: the other 1589139 carry a bound at least as large as the value itself, so read the two numbers together
+  the floor's share of the claim book: 7325 of the 1632138 discriminating cell(s) this book counts pass only because of the value floor a row states beside its relative figure - the reading is over the arm the figure alone gives and inside the floor - so the figure alone would have failed them and no row shows it; the other 1624813 meet the figure itself
   carried by the floor, by row (4 row(s), 4 worst shown):  float batch / all, orders axis (7310)  float single / all (5)  float batch / all (5)  float batch / all-n (5)
   worst of them: float batch / all, orders axis  n=31  x=6.238919734954834  err=2.48582e-08 (0.000649 of the value)  arm=9.12709e-12  floor=1.5e-07  err/arm=2.72e+03  err/floor=0.166
 
   the routes are counted apart from the lanes: the lane RESULT above reads 38 of 39
-  claims carried by 1634793 of 3221277 comparison cells, and the route rows and the float lane's
+  claims carried by 1632138 of 3221277 comparison cells, and the route rows and the float lane's
   policy rows contribute 460592 cells of their own, none of them in that total
 
 the carriage of a named route by each entry that takes a policy: over the arguments
@@ -516,18 +516,18 @@ the evaluation-scheme rows: each scheme's stored fits over the interval each is 
   horner           region A            20      21     21318 2.22045e-16            1.11022e-16                0.5  n=0, x=0.001           verified at this revision
   horner           region B            24      25       248 1.11022e-16            5.55112e-17                0.5  n=0, x=11.8998         verified at this revision
   horner           extended band       24      25       409 2.22045e-16            1.11022e-16                0.5  n=0, x=1.10906         verified at this revision
-  split-clenshaw   single entry         0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  horner           single entry         0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  split-clenshaw   orders entry         0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  horner           orders entry         0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  split-clenshaw   fixed-n entry        0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  horner           fixed-n entry        0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  split-clenshaw   all-n entry          0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  horner           all-n entry          0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  split-clenshaw   all-n sorted         0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  horner           all-n sorted         0       0     59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
-  split-clenshaw   all-n at-orders entry     0       0     30684 1e-13                  0.613199                 0.276  n=20, x=7.49316e+15    verified at this revision
-  horner           all-n at-orders entry     0       0     30684 1e-13                  0.613199                 0.276  n=20, x=7.49316e+15    verified at this revision
+  split-clenshaw   single entry         0       0     59301 1e-13                  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
+  horner           single entry         0       0     59301 1e-13                  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
+  split-clenshaw   orders entry         0       0     59301 1e-13                  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
+  horner           orders entry         0       0     59301 1e-13                  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
+  split-clenshaw   fixed-n entry        0       0     59301 1e-13                  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
+  horner           fixed-n entry        0       0     59301 1e-13                  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
+  split-clenshaw   all-n entry          0       0     59301 1e-13                  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
+  horner           all-n entry          0       0     59301 1e-13                  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
+  split-clenshaw   all-n sorted         0       0     59301 1e-13                  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
+  horner           all-n sorted         0       0     59301 1e-13                  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
+  split-clenshaw   all-n at-orders entry     0       0     30684 1e-13                  3.21069e-09             0.0542  n=32, x=10.8118        verified at this revision
+  horner           all-n at-orders entry     0       0     30684 1e-13                  3.21069e-09             0.0542  n=32, x=10.8118        verified at this revision
 
   the carriage of every row above by the scheme it names: each row is read at both
   schemes in the same pass, and the cells where the two readings differ are counted per
@@ -667,25 +667,29 @@ the evaluation-scheme rows: each scheme's stored fits over the interval each is 
   the bf16-device lane's fast member, all-N (BoysCuda::AllNBf16Fast): 177903 cell(s) over the committed grid at each of the 3 form(s), worst 0.00195088 at n=0, x=0.65625, judged at 0.00390645, 0 outside it
 device lanes : 4 of 4 measured on a card
   fp64, chebyshev, split-clenshaw, shipped, arguments        the accessor answers 2.45899e-14, above the 5.59478e-15 the whole call measured
-  fp64, chebyshev, split-clenshaw, shipped, orders           the accessor answers 2.45899e-14, above the 4.58123e-15 the whole call measured
+  fp64, chebyshev, split-clenshaw, shipped, orders           the accessor answers 2.45899e-14, above the 2.22045e-16 the whole call measured
   fp64, chebyshev, split-clenshaw, narrow, arguments         the accessor answers 2.42365e-14, above the 5.59478e-15 the whole call measured
-  fp64, chebyshev, split-clenshaw, narrow, orders            the accessor answers 2.42365e-14, above the 4.58123e-15 the whole call measured
+  fp64, chebyshev, split-clenshaw, narrow, orders            the accessor answers 2.42365e-14, above the 7.21645e-16 the whole call measured
+  fp64, chebyshev, split-clenshaw, uniform, arguments        the accessor answers 3.55271e-15, above the 3.10862e-15 the whole call measured
+  fp64, chebyshev, split-clenshaw, uniform, orders           the accessor answers 3.55271e-15, above the 3.10862e-15 the whole call measured
   fp64, chebyshev, horner, shipped, arguments                the accessor answers 2.45899e-14, above the 6.72923e-15 the whole call measured
-  fp64, chebyshev, horner, shipped, orders                   the accessor answers 2.45899e-14, above the 4.58123e-15 the whole call measured
+  fp64, chebyshev, horner, shipped, orders                   the accessor answers 2.45899e-14, above the 1.55922e-16 the whole call measured
   fp64, chebyshev, horner, narrow, arguments                 the accessor answers 2.42365e-14, above the 6.72923e-15 the whole call measured
-  fp64, chebyshev, horner, narrow, orders                    the accessor answers 2.42365e-14, above the 4.58123e-15 the whole call measured
+  fp64, chebyshev, horner, narrow, orders                    the accessor answers 2.42365e-14, above the 7.65902e-16 the whole call measured
+  fp64, chebyshev, horner, uniform, arguments                the accessor answers 3.55271e-15, above the 3.10862e-15 the whole call measured
+  fp64, chebyshev, horner, uniform, orders                   the accessor answers 3.55271e-15, above the 3.10862e-15 the whole call measured
   fp64, rational-minimax, split-clenshaw, shipped, arguments the accessor answers 2.45899e-14, above the 1.87088e-14 the whole call measured
   fp64, rational-minimax, split-clenshaw, shipped, orders    the accessor answers 2.45899e-14, above the 1.87088e-14 the whole call measured
   fp64, rational-minimax, split-clenshaw, narrow, arguments  the accessor answers 2.45899e-14, above the 2.21663e-14 the whole call measured
   fp64, rational-minimax, split-clenshaw, narrow, orders     the accessor answers 2.45899e-14, above the 2.21663e-14 the whole call measured
-  fp64, rational-minimax, split-clenshaw, uniform, arguments the accessor answers 2.45899e-14, above the 4.58123e-15 the whole call measured
-  fp64, rational-minimax, split-clenshaw, uniform, orders    the accessor answers 2.45899e-14, above the 4.58123e-15 the whole call measured
+  fp64, rational-minimax, split-clenshaw, uniform, arguments the accessor answers 2.45899e-14, above the 2.22045e-16 the whole call measured
+  fp64, rational-minimax, split-clenshaw, uniform, orders    the accessor answers 2.45899e-14, above the 2.22045e-16 the whole call measured
   fp64, rational-minimax, horner, shipped, arguments         the accessor answers 2.45899e-14, above the 1.87088e-14 the whole call measured
   fp64, rational-minimax, horner, shipped, orders            the accessor answers 2.45899e-14, above the 1.87088e-14 the whole call measured
   fp64, rational-minimax, horner, narrow, arguments          the accessor answers 2.45899e-14, above the 2.21663e-14 the whole call measured
   fp64, rational-minimax, horner, narrow, orders             the accessor answers 2.45899e-14, above the 2.21663e-14 the whole call measured
-  fp64, rational-minimax, horner, uniform, arguments         the accessor answers 2.45899e-14, above the 4.58123e-15 the whole call measured
-  fp64, rational-minimax, horner, uniform, orders            the accessor answers 2.45899e-14, above the 4.58123e-15 the whole call measured
+  fp64, rational-minimax, horner, uniform, arguments         the accessor answers 2.45899e-14, above the 2.22045e-16 the whole call measured
+  fp64, rational-minimax, horner, uniform, orders            the accessor answers 2.45899e-14, above the 2.22045e-16 the whole call measured
   fp32, chebyshev, split-clenshaw, shipped, orders           the accessor answers 1.23617e-07, above the 1.05761e-07 the whole call measured
   fp32, chebyshev, split-clenshaw, narrow, orders            the accessor answers 1.23617e-07, above the 1.02681e-07 the whole call measured
   fp32, chebyshev, split-clenshaw, uniform, arguments        the accessor answers 1.23617e-07, above the 9.33149e-08 the whole call measured
@@ -751,29 +755,29 @@ device lanes : 4 of 4 measured on a card
   combination                                                    cells   outside delivered     bound         state
   ------------------------------------------------------------------------------------------------------------------------------------------------------
   fp64, chebyshev, split-clenshaw, shipped, arguments          1779030         0 5.59478e-15   5.5e-14       certified and published
-  fp64, chebyshev, split-clenshaw, shipped, orders             1067418         0 4.58123e-15   5.5e-14       certified and published
+  fp64, chebyshev, split-clenshaw, shipped, orders             1067418         0 2.22045e-16   5.5e-14       certified and published
   fp64, chebyshev, split-clenshaw, narrow, arguments           1779030         0 5.59478e-15   5.5e-14       certified and published
-  fp64, chebyshev, split-clenshaw, narrow, orders              1067418         0 4.58123e-15   5.5e-14       certified and published
-  fp64, chebyshev, split-clenshaw, uniform, arguments          1779030         0 4.58123e-15   5.5e-14       certified and published
-  fp64, chebyshev, split-clenshaw, uniform, orders             1067418         0 4.58123e-15   5.5e-14       certified and published
+  fp64, chebyshev, split-clenshaw, narrow, orders              1067418         0 7.21645e-16   5.5e-14       certified and published
+  fp64, chebyshev, split-clenshaw, uniform, arguments          1779030         0 3.10862e-15   5.5e-14       certified and published
+  fp64, chebyshev, split-clenshaw, uniform, orders             1067418         0 3.10862e-15   5.5e-14       certified and published
   fp64, chebyshev, horner, shipped, arguments                  1779030         0 6.72923e-15   5.5e-14       certified and published
-  fp64, chebyshev, horner, shipped, orders                     1067418         0 4.58123e-15   5.5e-14       certified and published
+  fp64, chebyshev, horner, shipped, orders                     1067418         0 1.55922e-16   5.5e-14       certified and published
   fp64, chebyshev, horner, narrow, arguments                   1779030         0 6.72923e-15   5.5e-14       certified and published
-  fp64, chebyshev, horner, narrow, orders                      1067418         0 4.58123e-15   5.5e-14       certified and published
-  fp64, chebyshev, horner, uniform, arguments                  1779030         0 4.58123e-15   5.5e-14       certified and published
-  fp64, chebyshev, horner, uniform, orders                     1067418         0 4.58123e-15   5.5e-14       certified and published
+  fp64, chebyshev, horner, narrow, orders                      1067418         0 7.65902e-16   5.5e-14       certified and published
+  fp64, chebyshev, horner, uniform, arguments                  1779030         0 3.10862e-15   5.5e-14       certified and published
+  fp64, chebyshev, horner, uniform, orders                     1067418         0 3.10862e-15   5.5e-14       certified and published
   fp64, rational-minimax, split-clenshaw, shipped, arguments   1779030         0 1.87088e-14   5.5e-14       certified and published
   fp64, rational-minimax, split-clenshaw, shipped, orders      1067418         0 1.87088e-14   5.5e-14       certified and published
   fp64, rational-minimax, split-clenshaw, narrow, arguments    1779030         0 2.21663e-14   5.5e-14       certified and published
   fp64, rational-minimax, split-clenshaw, narrow, orders       1067418         0 2.21663e-14   5.5e-14       certified and published
-  fp64, rational-minimax, split-clenshaw, uniform, arguments   1779030         0 4.58123e-15   5.5e-14       certified and published
-  fp64, rational-minimax, split-clenshaw, uniform, orders      1067418         0 4.58123e-15   5.5e-14       certified and published
+  fp64, rational-minimax, split-clenshaw, uniform, arguments   1779030         0 2.22045e-16   5.5e-14       certified and published
+  fp64, rational-minimax, split-clenshaw, uniform, orders      1067418         0 2.22045e-16   5.5e-14       certified and published
   fp64, rational-minimax, horner, shipped, arguments           1779030         0 1.87088e-14   5.5e-14       certified and published
   fp64, rational-minimax, horner, shipped, orders              1067418         0 1.87088e-14   5.5e-14       certified and published
   fp64, rational-minimax, horner, narrow, arguments            1779030         0 2.21663e-14   5.5e-14       certified and published
   fp64, rational-minimax, horner, narrow, orders               1067418         0 2.21663e-14   5.5e-14       certified and published
-  fp64, rational-minimax, horner, uniform, arguments           1779030         0 4.58123e-15   5.5e-14       certified and published
-  fp64, rational-minimax, horner, uniform, orders              1067418         0 4.58123e-15   5.5e-14       certified and published
+  fp64, rational-minimax, horner, uniform, arguments           1779030         0 2.22045e-16   5.5e-14       certified and published
+  fp64, rational-minimax, horner, uniform, orders              1067418         0 2.22045e-16   5.5e-14       certified and published
   fp32, chebyshev, split-clenshaw, shipped, arguments          1779030         0 1.7514e-07    2.5e-07       certified and published
   fp32, chebyshev, split-clenshaw, shipped, orders             1067418         0 1.05761e-07   2.5e-07       certified and published
   fp32, chebyshev, split-clenshaw, narrow, arguments           1779030         0 1.7514e-07    2.5e-07       certified and published
@@ -1372,10 +1376,10 @@ device lanes : 4 of 4 measured on a card
                 published by the rows above
   the accessor: 0 row(s) refused without a figure, 0 answered for a lane this host
                 cannot run, 0 whose guarantee differs from the figure the row is judged by,
-                and 60 whose delivered figure sits above what the whole call measured
+                and 64 whose delivered figure sits above what the whole call measured
                 the accessor's delivered figure is the worst over the fits the combination
                 names, and the call adds its recurrences over them: on this grid it sits
-                strictly below the whole call's measurement on 36 row(s), which is that relation
+                strictly below the whole call's measurement on 32 row(s), which is that relation
                 and not a disagreement, and it has no delivered figure at all on 96 row(s) -
                 the half lane's error is the format's
   the tolerance query: 192 carried row(s) asked at the figure each row is judged by and
@@ -1488,11 +1492,11 @@ device lanes : 4 of 4 measured on a card
   column is zero for every form is a lane the axis selects no arithmetic on: its
   three names reach one body, and one is what it was certified at
     lane                        axis           cell(s)   form(s)    compared plain-reciprocal refined-reciprocal
-    fp64                        arguments     21348360         3    14232240      886316           0
+    fp64                        arguments     21348360         3    14232240     2936436           0
     fp32                        arguments     21348360         3    14232240     1925226           0
     fp16                        arguments     21348360         3    14232240        1166           0
     bf16                        arguments     21348360         3    14232240       16320           0
-    fp64                        orders        12809016         3     8539344      378582           0
+    fp64                        orders        12809016         3     8539344     1608654           0
     fp32                        orders        12809016         3     8539344      943398           0
     fp16                        orders        12809016         3     8539344         642           0
     bf16                        orders        12809016         3     8539344        9792           0
@@ -1504,7 +1508,7 @@ device lanes : 4 of 4 measured on a card
     fp16-device                 orders         2134836         3     1423224          83           0
     bf16-device                 arguments      2134836         3     1423224        1710           0
     bf16-device                 orders         2134836         3     1423224        1710           0
-    total                                                          102472128     5127276           0
+    total                                                          102472128     8407468           0
   OPTION SPACE: 16 of 16 member(s) supported, bounded and reachable
 
 the packing-axis rows: which of a call's values a packed lane carries, measured through the two entries the axis is carried on - the all-orders entry, whose call shape is four orders of one
@@ -1512,13 +1516,13 @@ argument, and the plane entry, whose call shape has both - against the committed
   axis             row                      cells bound it promises      worst delivered          ratio  worst cell             verdict
   ----------------------------------------------------------------------------------------------------------------------------------------------------------------
   split-clenshaw   region A only            21318 1e-13                  5.68258e-16            0.00568  n=0, x=9.14453         verified at this revision
-  split-clenshaw   whole grid, A..C         59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
+  split-clenshaw   whole grid, A..C         59301 1e-13                  2.81428e-15             0.0281  n=0, x=11.9447         verified at this revision
   horner           region A only            21318 1e-13                  4.80589e-16            0.00481  n=0, x=6.53693         verified at this revision
-  horner           whole grid, A..C         59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
+  horner           whole grid, A..C         59301 1e-13                  4.76515e-09             0.0298  n=32, x=11.8998        verified at this revision
   split-clenshaw   plane entry, region A     21318 1e-13                  5.68258e-16            0.00568  n=0, x=9.14453         verified at this revision
-  split-clenshaw   plane entry, A..C        59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
+  split-clenshaw   plane entry, A..C        59301 1e-13                  2.81428e-15             0.0281  n=0, x=11.9447         verified at this revision
   horner           plane entry, region A     21318 1e-13                  4.80589e-16            0.00481  n=0, x=6.53693         verified at this revision
-  horner           plane entry, A..C        59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
+  horner           plane entry, A..C        59301 1e-13                  4.76515e-09             0.0298  n=32, x=11.8998        verified at this revision
   ----------------------------------------------------------------------------------------------------------------------------------------------------------------
   split-clenshaw   rat A                    21318 1e-13                  2.16223e-11              0.518  n=5, x=6.01541         verified at this revision
   split-clenshaw   rat A..C                 59301 1e-13                  2.16223e-11              0.518  n=5, x=6.01541         verified at this revision
@@ -1529,13 +1533,13 @@ argument, and the plane entry, whose call shape has both - against the committed
   horner           rat pl A                 21318 1e-13                  2.16223e-11              0.518  n=5, x=6.01541         verified at this revision
   horner           rat pl A..C              59301 1e-13                  2.16223e-11              0.518  n=5, x=6.01541         verified at this revision
   split-clenshaw   narrow cheb A            21318 1e-13                  5.68258e-16            0.00568  n=0, x=9.14453         verified at this revision
-  split-clenshaw   narrow cheb A..C         59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
+  split-clenshaw   narrow cheb A..C         59301 1e-13                  2.81428e-15             0.0281  n=0, x=11.9447         verified at this revision
   split-clenshaw   narrow cheb pl A         21318 1e-13                  5.68258e-16            0.00568  n=0, x=9.14453         verified at this revision
-  split-clenshaw   narrow cheb pl A..C      59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
+  split-clenshaw   narrow cheb pl A..C      59301 1e-13                  2.81428e-15             0.0281  n=0, x=11.9447         verified at this revision
   horner           narrow cheb A            21318 1e-13                  4.80589e-16            0.00481  n=0, x=6.53693         verified at this revision
-  horner           narrow cheb A..C         59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
+  horner           narrow cheb A..C         59301 1e-13                  4.76515e-09             0.0298  n=32, x=11.8998        verified at this revision
   horner           narrow cheb pl A         21318 1e-13                  4.80589e-16            0.00481  n=0, x=6.53693         verified at this revision
-  horner           narrow cheb pl A..C      59301 1e-13                  1.39576                  0.288  n=32, x=31             verified at this revision
+  horner           narrow cheb pl A..C      59301 1e-13                  4.76515e-09             0.0298  n=32, x=11.8998        verified at this revision
   ----------------------------------------------------------------------------------------------------------------------------------------------------------------
   PACK RESULT (the packing book): 24 of 24 packing-axis rows met at this revision
                 carried by the 676500 of 967428 axis cells (69.9%) that can discriminate: the other 290928 carry a bound at least as large as the value itself. These cells are not in the counts above and do not move them
@@ -1550,8 +1554,8 @@ the granularity-axis rows: which partition of the fitted domain a call reads, me
   shipped    split-clenshaw  orders entry, band and below     21318 1e-13                  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
   shipped    split-clenshaw  orders entry, region B            8184 1e-13                  8.50281e-10            0.00532  n=32, x=11.8998        verified at this revision
   shipped    split-clenshaw  single entry, region A            7821 1e-13                  2.35055e-16            0.00235  n=0, x=0.17485         verified at this revision
-  shipped    split-clenshaw  single entry, A..C               59301 per region (B_region)  1.39576                  0.288  n=32, x=31             verified at this revision
-  shipped    split-clenshaw  fixed-order entry, A..C          59301 per region (B_region)  1.39576                  0.288  n=32, x=31             verified at this revision
+  shipped    split-clenshaw  single entry, A..C               59301 per region (B_region)  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
+  shipped    split-clenshaw  fixed-order entry, A..C          59301 per region (B_region)  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
   shipped    split-clenshaw  plane entry, band and below      21318 1e-13                  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
   shipped    horner          stored fits, region A            21318 1e-13                  2.99763e-16              0.003  n=0, x=5.7174          verified at this revision
   shipped    horner          stored seed, region B              248 1e-13                  2.20704e-16            0.00221  n=0, x=12.4151         verified at this revision
@@ -1559,8 +1563,8 @@ the granularity-axis rows: which partition of the fitted domain a call reads, me
   shipped    horner          orders entry, band and below     21318 1e-13                  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
   shipped    horner          orders entry, region B            8184 1e-13                  8.50281e-10            0.00532  n=32, x=11.8998        verified at this revision
   shipped    horner          single entry, region A            7821 1e-13                  1.5051e-16             0.00151  n=0, x=1.0491          verified at this revision
-  shipped    horner          single entry, A..C               59301 per region (B_region)  1.39576                  0.288  n=32, x=31             verified at this revision
-  shipped    horner          fixed-order entry, A..C          59301 per region (B_region)  1.39576                  0.288  n=32, x=31             verified at this revision
+  shipped    horner          single entry, A..C               59301 per region (B_region)  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
+  shipped    horner          fixed-order entry, A..C          59301 per region (B_region)  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
   shipped    horner          plane entry, band and below      21318 1e-13                  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
   narrow     split-clenshaw  stored fits, region A            21318 1e-13                  5.68258e-16            0.00568  n=0, x=9.14453         verified at this revision
   narrow     split-clenshaw  stored seed, region B              248 1e-13                  2.81428e-15             0.0281  n=0, x=11.9447         verified at this revision
@@ -1568,8 +1572,8 @@ the granularity-axis rows: which partition of the fitted domain a call reads, me
   narrow     split-clenshaw  orders entry, band and below     21318 1e-13                  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
   narrow     split-clenshaw  orders entry, region B            8184 1e-13                  2.81428e-15             0.0281  n=0, x=11.9447         verified at this revision
   narrow     split-clenshaw  single entry, region A            7821 1e-13                  3.03763e-16            0.00304  n=0, x=1.08553         verified at this revision
-  narrow     split-clenshaw  single entry, A..C               59301 per region (B_region)  1.39576                  0.288  n=32, x=31             verified at this revision
-  narrow     split-clenshaw  fixed-order entry, A..C          59301 per region (B_region)  1.39576                  0.288  n=32, x=31             verified at this revision
+  narrow     split-clenshaw  single entry, A..C               59301 per region (B_region)  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
+  narrow     split-clenshaw  fixed-order entry, A..C          59301 per region (B_region)  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
   narrow     split-clenshaw  plane entry, band and below      21318 1e-13                  5.24364e-09             0.0844  n=32, x=10.865         verified at this revision
   narrow     horner          stored fits, region A            21318 1e-13                  4.80589e-16            0.00481  n=0, x=6.53693         verified at this revision
   narrow     horner          stored seed, region B              248 1e-13                  2.80899e-15             0.0281  n=0, x=11.8998         verified at this revision
@@ -1577,8 +1581,8 @@ the granularity-axis rows: which partition of the fitted domain a call reads, me
   narrow     horner          orders entry, band and below     21318 1e-13                  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
   narrow     horner          orders entry, region B            8184 1e-13                  4.76515e-09             0.0298  n=32, x=11.8998        verified at this revision
   narrow     horner          single entry, region A            7821 1e-13                  3.02118e-16            0.00302  n=0, x=1.06367         verified at this revision
-  narrow     horner          single entry, A..C               59301 per region (B_region)  1.39576                  0.288  n=32, x=31             verified at this revision
-  narrow     horner          fixed-order entry, A..C          59301 per region (B_region)  1.39576                  0.288  n=32, x=31             verified at this revision
+  narrow     horner          single entry, A..C               59301 per region (B_region)  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
+  narrow     horner          fixed-order entry, A..C          59301 per region (B_region)  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
   narrow     horner          plane entry, band and below      21318 1e-13                  5.55227e-09             0.0962  n=32, x=10.7836        verified at this revision
   rational x narrow -               region A pieces                  13497 3e-14                  2.21663e-14              0.739  n=2, x=9.88955         verified at this revision
   rational x narrow -               region B seed                      248 2.56906e-14            1.35447e-14              0.527  n=0, x=14.9055         verified at this revision
@@ -1599,43 +1603,43 @@ refuses it, so a combination no row measures is a named refusal and not an
 absence
   entry                  route                scheme           axis           cells bound        delivered      ratio  worst cell           state
   --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-  plane entry            chebyshev            split-clenshaw   arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry            chebyshev            split-clenshaw   orders         59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry            chebyshev            horner           arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry            chebyshev            horner           orders         59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry            rational-minimax     split-clenshaw   arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry            rational-minimax     split-clenshaw   orders         59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry            rational-minimax     horner           arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry            rational-minimax     horner           orders         59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry, sorted    chebyshev            split-clenshaw   arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry, sorted    chebyshev            split-clenshaw   orders         59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry, sorted    chebyshev            horner           arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry, sorted    chebyshev            horner           orders         59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry, sorted    rational-minimax     split-clenshaw   arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry, sorted    rational-minimax     split-clenshaw   orders         59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry, sorted    rational-minimax     horner           arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  plane entry, sorted    rational-minimax     horner           orders         59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
-  per-element tops       chebyshev            split-clenshaw   arguments      30684 1e-13        0.613199       0.276  n=20, x=7.49316e+15  verified at this revision
-  per-element tops       chebyshev            split-clenshaw   orders         30684 1e-13        0.613199       0.276  n=20, x=7.49316e+15  verified at this revision
-  per-element tops       chebyshev            horner           arguments      30684 1e-13        0.613199       0.276  n=20, x=7.49316e+15  verified at this revision
-  per-element tops       chebyshev            horner           orders         30684 1e-13        0.613199       0.276  n=20, x=7.49316e+15  verified at this revision
-  per-element tops       rational-minimax     split-clenshaw   arguments      30684 1e-13        0.613199       0.276  n=20, x=7.49316e+15  verified at this revision
-  per-element tops       rational-minimax     split-clenshaw   orders         30684 1e-13        0.613199       0.276  n=20, x=7.49316e+15  verified at this revision
-  per-element tops       rational-minimax     horner           arguments      30684 1e-13        0.613199       0.276  n=20, x=7.49316e+15  verified at this revision
-  per-element tops       rational-minimax     horner           orders         30684 1e-13        0.613199       0.276  n=20, x=7.49316e+15  verified at this revision
-  fixed-order entry      chebyshev            split-clenshaw   arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
+  plane entry            chebyshev            split-clenshaw   arguments      59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  plane entry            chebyshev            split-clenshaw   orders         59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  plane entry            chebyshev            horner           arguments      59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  plane entry            chebyshev            horner           orders         59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  plane entry            rational-minimax     split-clenshaw   arguments      59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  plane entry            rational-minimax     split-clenshaw   orders         59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  plane entry            rational-minimax     horner           arguments      59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  plane entry            rational-minimax     horner           orders         59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  plane entry, sorted    chebyshev            split-clenshaw   arguments      59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  plane entry, sorted    chebyshev            split-clenshaw   orders         59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  plane entry, sorted    chebyshev            horner           arguments      59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  plane entry, sorted    chebyshev            horner           orders         59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  plane entry, sorted    rational-minimax     split-clenshaw   arguments      59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  plane entry, sorted    rational-minimax     split-clenshaw   orders         59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  plane entry, sorted    rational-minimax     horner           arguments      59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  plane entry, sorted    rational-minimax     horner           orders         59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  per-element tops       chebyshev            split-clenshaw   arguments      30684 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  per-element tops       chebyshev            split-clenshaw   orders         30684 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  per-element tops       chebyshev            horner           arguments      30684 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  per-element tops       chebyshev            horner           orders         30684 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
+  per-element tops       rational-minimax     split-clenshaw   arguments      30684 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  per-element tops       rational-minimax     split-clenshaw   orders         30684 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  per-element tops       rational-minimax     horner           arguments      30684 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  per-element tops       rational-minimax     horner           orders         30684 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
+  fixed-order entry      chebyshev            split-clenshaw   arguments      59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
   fixed-order entry      chebyshev            split-clenshaw   orders           n/a n/a          n/a              n/a                       not applicable to the entry's shape
     fixed-order entry, chebyshev, split-clenshaw, orders, uniform
     the orders axis cannot be formed on this entry: a packed lane keeps four orders of one argument in a register, and this call produces exactly one order at every argument of the array, so there are not four orders here to fill a lane with - the wide dimension it does have is count, and that is the arguments axis (boys_impl.hpp, BoysFixedNImpl, the assertion at :3209)
-  fixed-order entry      chebyshev            horner           arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
+  fixed-order entry      chebyshev            horner           arguments      59301 1e-13        3.11299e-15   0.0311  n=0, x=0.00421697    verified at this revision
   fixed-order entry      chebyshev            horner           orders           n/a n/a          n/a              n/a                       not applicable to the entry's shape
     fixed-order entry, chebyshev, horner, orders, uniform
     the orders axis cannot be formed on this entry: a packed lane keeps four orders of one argument in a register, and this call produces exactly one order at every argument of the array, so there are not four orders here to fill a lane with - the wide dimension it does have is count, and that is the arguments axis (boys_impl.hpp, BoysFixedNImpl, the assertion at :3209)
-  fixed-order entry      rational-minimax     split-clenshaw   arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
+  fixed-order entry      rational-minimax     split-clenshaw   arguments      59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
   fixed-order entry      rational-minimax     split-clenshaw   orders           n/a n/a          n/a              n/a                       not applicable to the entry's shape
     fixed-order entry, rational-minimax, split-clenshaw, orders, uniform
     the orders axis cannot be formed on this entry: a packed lane keeps four orders of one argument in a register, and this call produces exactly one order at every argument of the array, so there are not four orders here to fill a lane with - the wide dimension it does have is count, and that is the arguments axis (boys_impl.hpp, BoysFixedNImpl, the assertion at :3209)
-  fixed-order entry      rational-minimax     horner           arguments      59301 1e-13        1.39576        0.288  n=32, x=31           verified at this revision
+  fixed-order entry      rational-minimax     horner           arguments      59301 1e-13        4.06627e-16  0.00407  n=0, x=2.50245       verified at this revision
   fixed-order entry      rational-minimax     horner           orders           n/a n/a          n/a              n/a                       not applicable to the entry's shape
     fixed-order entry, rational-minimax, horner, orders, uniform
     the orders axis cannot be formed on this entry: a packed lane keeps four orders of one argument in a register, and this call produces exactly one order at every argument of the array, so there are not four orders here to fill a lane with - the wide dimension it does have is count, and that is the arguments axis (boys_impl.hpp, BoysFixedNImpl, the assertion at :3209)
@@ -1655,13 +1659,13 @@ partitions hold the same bound over the same interval, so an accuracy row cannot
 them apart; a difference can, and a region where the per-argument entry's two readings
 differ and this entry's do not is a region this entry answered from the other
 partition's fits.
-  the per-argument entry's own separation, the reference these rows are held to: A 7767, band 13235, B 8047, C 2139 cell(s)
+  the per-argument entry's own separation, the reference these rows are held to: A 7767, band 13235, B 8047, C 2138 cell(s)
   entry                      cells    differ  A/band/B/C     worst |d|    worst cell         verdict
   ------------------------------------------------------------------------------------------------------------------------------------
-  plane entry                59301     31200  yes/yes/yes/yes 4.58123e-15  n=32, x=31         answers with the grid's own values
-  plane entry, sorted        59301     31200  yes/yes/yes/yes 4.58123e-15  n=32, x=31         answers with the grid's own values
-  per-element tops           30684     15968  yes/yes/yes/yes 3.10862e-15  n=0, x=0.0582832   answers with the grid's own values
-  fixed-order entry          59301     31188  yes/yes/yes/yes 4.58123e-15  n=32, x=31         answers with the grid's own values
+  plane entry                59301     31199  yes/yes/yes/yes 3.21894e-15  n=16, x=4.89985    answers with the grid's own values
+  plane entry, sorted        59301     31199  yes/yes/yes/yes 3.21894e-15  n=16, x=4.89985    answers with the grid's own values
+  per-element tops           30684     15967  yes/yes/yes/yes 3.10862e-15  n=0, x=0.0582832   answers with the grid's own values
+  fixed-order entry          59301     31187  yes/yes/yes/yes 3.21965e-15  n=0, x=0.0582832   answers with the grid's own values
   ------------------------------------------------------------------------------------------------------------------------------------
   PARTITION RESULT (the partition book): 4 of 4 batched entr(ies) answer a policy naming the
                     uniform grid with a reading the narrow member does not answer with, in every
@@ -1738,9 +1742,9 @@ band, kFlatHi to 32, and the table's span end, 116 to 117, which is where it end
   figure the arm's own row would have to state and not only the verdict
   arm                    span and reading                                  cells   judged  figure      form      delivered   as a figure   ratio  worst cell               verdict
   --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-  asymptotic recurrence  C, the arm's own body                             72105    21492  1e-13       of F_0(x) 4.581e-15   2.878e-14    0.2878  n=32, x=31               verified at this revision
+  asymptotic recurrence  C, the arm's own body                             72105    21492  1e-13       of F_0(x) 5.551e-17   3.548e-16   0.003548  n=0, x=32.080000000000013 verified at this revision
     judged against: the accuracy contract's arm, 1e-13 of the ladder's first rung, over the span the shipped dispatch opens the arm at: x >= kFlatHi, the fitted grid's hi. The tail is largest at that left edge - 3.00 of the bar at n=32, x=29 with the committed hi - and inside it from x = 29.93, 0.288 of the bar with the grid cut at 31.0
-    the same reading on the gate's own grid alone: 27456 cell(s), worst 4.581e-15, printed and not judged - the region's own grid above carries every far argument this one does and more
+    the same reading on the gate's own grid alone: 27456 cell(s), worst 2.168e-19, printed and not judged - the region's own grid above carries every far argument this one does and more
   asymptotic recurrence  C, the named entry                                72105    21492  1e-13       of F_0(x) 4.581e-15   2.878e-14    0.2878  n=32, x=31               verified at this revision
     judged against: the same figure over the same span: at or above kFlatHi the name reaches this arm's own values, and below it the fitted grid answers, which is the span the arm is not entered over
     the same reading on the gate's own grid alone: 27456 cell(s), worst 4.581e-15, printed and not judged - the region's own grid above carries every far argument this one does and more
@@ -1756,13 +1760,14 @@ band, kFlatHi to 32, and the table's span end, 116 to 117, which is where it end
   scaled table           C, the table's span, the named entry              42537    42537  1.776e-15   relative  1.128e-36   1.495e-15    0.8414  n=31, x=51.75            verified at this revision
     judged against: the same figure: the entry answers the table's values inside its span
     the same reading on the gate's own grid alone: 5016 cell(s), worst 4.339e-30, printed and not judged - the region's own grid above carries every far argument this one does and more
-  scaled table           C, at and above the table's right edge, the named entry    32901     3211  1e-13       of F_0(x) 2.776e-17   3.388e-16   0.003388  n=0, x=117.00000000000011 verified at this revision
+  scaled table           C, at and above the table's right edge, the named entry    32901     3211  1e-13       of F_0(x) 2.168e-19   2.217e-16   0.002217  n=0, x=821248.15915117424 verified at this revision
     judged against: the contract's bar: outside its span the table answers as the default entry does, which is now the corrected seed, so the join at kScaledFarX1 is measured against the F_0-scaled bar rather than assumed
-    the same reading on the gate's own grid alone: 24783 cell(s), worst 1.388e-17, printed and not judged - the region's own grid above carries every far argument this one does and more
+    the same reading on the gate's own grid alone: 24783 cell(s), worst 2.168e-19, printed and not judged - the region's own grid above carries every far argument this one does and more
   the entry a caller names against the arm's own body, bit for bit, over each arm's span:
   a cell where the two disagree is a name that answers another arm's values, which is a property
   of the dispatch and not of either arithmetic
-  asymptotic recurrence  72105 cell(s), 0 differ - the name reaches this arm's own arithmetic
+  asymptotic recurrence  72105 cell(s), 62233 differ, first at n=0 x=31                      
+                         the name answers another arm's values at those cells
   corrected seed         75438 cell(s), 0 differ - the name reaches this arm's own arithmetic
   scaled table           42537 cell(s), 0 differ - the name reaches this arm's own arithmetic
   --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

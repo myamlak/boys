@@ -712,9 +712,10 @@ TEST(BoysTest, ScaledFarRepresentationIsSelectableAndNotSelected) {
         << "worst " << worst << " at n=" << worst_n << " x=" << worst_x;
 }
 
-TEST(BoysTest, CorrectedSeedIsSelectableAndNotSelected) {
+TEST(BoysTest, CorrectedSeedIsSelectableAndIsTheFarDefault) {
     // The corrected seed is held to its contract: the same function reached more accurately, not
-    // a second definition, so the shipped arm is measured beside it here rather than agreed with.
+    // a second definition. It is the far default, so the plain entries run it above the grid's
+    // top; below kX1 the fitted regions answer and the name changes nothing.
     using boys::FarRepresentation;
     constexpr int kMax = boys::kMaxBoysOrder;
     std::vector<double> named(kMax + 1);

@@ -25,8 +25,10 @@ cell whose honest error is `1.539e-7`; the tightened bound, `1.298e-7` there, re
 cells, against 1.396 for the bare ladder at n = 32 just above x = 31. `BoysFarRepresentations`
 now carries each arm's figure and the form it is stated in: `1e-13` of `F_0(x)` for the asymptotic
 recurrence, `1.776e-15` relative for the scaled table's span, and `2.842e-14` relative for the
-corrected seed. The default changes delivered values in region C; no published bound changes, and
-the bare ladder and the scaled table remain served by name.
+corrected seed. Every plain host entry's far ladder (arguments at or above the grid's hi-bound),
+the arguments lane and the region-C measurement lane run the default arm at the policy's division
+form. The default changes delivered values in region C; no published bound changes, and the bare
+ladder and the scaled table remain served by name.
 
 **The accuracy gate's recorded run is regenerated** at the new default, with the faithful rows
 printed beside the region rows.

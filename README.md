@@ -292,15 +292,13 @@ feature, and how to read the bound you got.
 returned value is at or below **`1e-13 · F_0(x)`** — the ladder's first rung scaled by `1e-13`, not
 the value the caller asked for. F is decreasing in the order, so the `1e-13 · F_n(x)` arm of the
 pair is never the wider one, and where the order's own value is tiny the figure the bound is stated
-in is a large part of it. Read against `F_n(x)`'s own value the bound is therefore not uniform: on
-the committed grid the delivered error is 3.496e-14 of `F_n(x)` at the worst cell below the
-region-C boundary, `x = 28.98933773882074`, and at `n = 32` it is under `1e-13` of the value again
-above `x ≈ 93`; in between, the bound costs the value accuracy, and at the worst cell there,
-`n = 32` at the first double above 31, `x = 31.000000000000004`, the bound permits an error
-4.85 times the value: 1.592e-14 against 3.282e-15. The default far arm is the corrected seed, whose worst measured relative
-error over the far region is 2.884e-15; the bare asymptotic ladder, named
-`kAsymptoticRecurrence`, is the arm whose returned value at that cell is wrong by 140 % of its
-own. The bound holds above the lane format's smallest normal, 2^-1022 in
+in is a large part of it. Read against `F_n(x)`'s own value the bound is therefore not uniform: the
+bound `1e-13 · F_0(x)` permits an error 4.85 times the value at `n = 32` at the first double
+above 31, `x = 31.000000000000004`: 1.592e-14 against 3.282e-15. The delivered error reaches 3.496e-14 of
+`F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. The default far arm is
+the corrected seed, whose worst measured relative error over the far region is 2.884e-15 and which
+delivers that cell to about `1e-15` relative; the bare asymptotic ladder, named
+`kAsymptoticRecurrence`, is the arm whose returned value there is wrong by 140 % of its own. The bound holds above the lane format's smallest normal, 2^-1022 in
 double and 2^-126 in float; below that the return is subnormal or zero and no accuracy is
 claimed. The guarantee is the ladder-scaled floor, not a constant one: where F is small the
 two forms disagree. At `n = 32, x = 29`, F is 1.93e-14; the lane's measured error there
@@ -309,7 +307,7 @@ contract, not from this lane, and it is not the promise: the guarantee at a cell
 `BoysAccuracyGuaranteed`'s answer there, or `DefaultGuarantee<Precision, Shape, Device>`
 for a call that names no policy. That argument is served by the uniform grid —
 `FitGranularity::kUniform`, the table whose hi-bound is `kFlatHi`, 31.0 in this build — and
-the ladder-scaled figure holds at every cell of it, at `0.288` of the bound at worst.
+the ladder-scaled figure holds at every cell of it, at `0.0311` of the bound at worst.
 
 **Two combinations the option space offers do not hold the bound read against `F_n(x)` alone.** The
 double entries hold the ladder-scaled bound everywhere: the bare ladder's own worst cell is the low

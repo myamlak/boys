@@ -112,10 +112,10 @@ inline void BoysRegionASimd(int n, const double* x, double* out, std::size_t cou
 }
 
 
-// The far region's ladder in the arguments lane: four arguments of ONE ladder's terms at once,
-// written through the scalar body's own operations in its own order, so the lane's values are the
-// per-argument body's at every bit. Neither the division form (the ladder's one division is the
-// seed's closed form, not a step of a chain) nor the multiply-add route (no a * b + c below) reaches it.
+// The far region's ladder in the arguments lane: four arguments of ONE ladder at once, written
+// through the scalar body's operations in its order, so the lane is that body's at every bit. The
+// default arm is the corrected seed; its seed and exp are the scalar bodies' per argument, and the
+// bare ladder, the other arm a default build can name, is the closed-form walk below.
 
 // One order's four values into the four columns the writer named. Four consecutive doubles are
 // one register store - the sorted entry's groups, which is the shape the tile exists for - and a
@@ -144,16 +144,77 @@ void StoreLanes(int order, std::size_t stride, double* const* cols, __m256d f) n
 // group of three or fewer terms takes the same registers at the running power - the scalar loop's
 // own cut - so the four arguments are the scalar body's four values bit for bit.
 
-// The low orders are the recurrence's, four arguments of it at once: the scalar recurrence's own
-// steps in vectors, so the lane is still the scalar body's at every bit - FarLadderRun answers the
-// same orders through BoysFarRecurLowOrders, and this is that body lane for lane. Every request
-// takes it; past the cut the walk resumes at the running power the walk's own schedule gives (h^4).
+// One order's divide, in the form the scalar step names, lane for lane: the exact form divides
+// every lane, the plain one multiplies the reciprocal, and the refined one carries the product's
+// error back through the reciprocal exactly as DivideByReciprocal does - with the infinite
+// divisor's blend to the product, which is the signed zero the form returns there.
+template <DivisionForm kForm>
+inline __m256d DivideLanes(__m256d a, __m256d x, __m256d invx) noexcept {
+    if constexpr (kForm == DivisionForm::kExactDivision)
+    {
+        static_cast<void>(invx);
+        return _mm256_div_pd(a, x);
+    } else if constexpr (kForm == DivisionForm::kPlainReciprocal)
+    {
+        static_cast<void>(x);
+        return _mm256_mul_pd(a, invx);
+    } else
+    {
+        const __m256d quotient = _mm256_mul_pd(a, invx);
+        const __m256d refined = _mm256_fmadd_pd(
+            _mm256_fmadd_pd(_mm256_sub_pd(_mm256_setzero_pd(), quotient), x, a), invx, quotient);
+
+        return _mm256_blendv_pd(refined, quotient,
+                                _mm256_cmp_pd(x, _mm256_set1_pd(HUGE_VAL), _CMP_EQ_OQ));
+    }
+}
+
+// The corrected seed's ladder in the arguments lane: the scalar body's steps in vectors, with the
+// seed and the step's exp term read per argument through the scalar bodies so the four lanes are
+// that body's four values bit for bit.
 template <DivisionForm kForm, bool kContiguous>
-void FarLadderLanesAt(int nmax,
-                      const double* x,
-                      std::size_t stride,
-                      double* const* cols) noexcept {
-    static_cast<void>(kForm); // the ladder's one division is the seed's closed form, as in the body
+void CorrectedSeedLanesAt(int nmax,
+                          const double* x,
+                          std::size_t stride,
+                          double* const* cols) noexcept {
+    alignas(32) double seeds[4];
+    alignas(32) double exps[4];
+
+    for (int t = 0; t < 4; ++t)
+    {
+        seeds[t] = FarSeedAt(x[t]);
+        exps[t] = RegionBHalfExp<RegionBExp::kAccurate>(x[t]);
+    }
+
+    const __m256d xv = _mm256_loadu_pd(x);
+    const __m256d expx = _mm256_loadu_pd(exps);
+    __m256d invx = _mm256_setzero_pd();
+    __m256d f = _mm256_loadu_pd(seeds);
+
+    if constexpr (kForm != DivisionForm::kExactDivision)
+    {
+        invx = _mm256_div_pd(_mm256_set1_pd(1.0), xv);
+    }
+
+    StoreLanes<kContiguous>(0, stride, cols, f);
+
+    for (int l = 1; l <= nmax; ++l)
+    {
+        const __m256d a = _mm256_sub_pd(_mm256_mul_pd(_mm256_set1_pd(l - 0.5), f), expx);
+        f = DivideLanes<kForm>(a, xv, invx);
+        StoreLanes<kContiguous>(l, stride, cols, f);
+    }
+}
+
+// The bare ladder's lane: the low orders are the recurrence's, four arguments of it at once, the
+// scalar recurrence's own steps in vectors, so the lane is the scalar body's at every bit. Past
+// the cut the walk resumes at the running power the walk's own schedule gives (h^4).
+template <DivisionForm kForm, bool kContiguous>
+void FarBareLadderLanesAt(int nmax,
+                          const double* x,
+                          std::size_t stride,
+                          double* const* cols) noexcept {
+    static_cast<void>(kForm); // the bare ladder's one division is the seed's closed form, as in the body
 
     const __m256d xv = _mm256_loadu_pd(x);
 
@@ -234,6 +295,20 @@ void FarLadderLanesAt(int nmax,
                 l, stride, cols,
                 _mm256_mul_pd(_mm256_mul_pd(w[l & 3], _mm256_set1_pd(kDoubleFactorial[l])), p));
         }
+    }
+}
+
+// The far region's lane at the build's default arm, chosen where the default is read.
+template <DivisionForm kForm, bool kContiguous>
+inline void FarLadderLanesAt(int nmax,
+                             const double* x,
+                             std::size_t stride,
+                             double* const* cols) noexcept {
+    if constexpr (kDefaultFarRepresentation == FarRepresentation::kCorrectedSeed)
+    {
+        CorrectedSeedLanesAt<kForm, kContiguous>(nmax, x, stride, cols);
+    } else {
+        FarBareLadderLanesAt<kForm, kContiguous>(nmax, x, stride, cols);
     }
 }
 

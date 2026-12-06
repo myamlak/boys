@@ -187,14 +187,76 @@ void BoysRegionBSimd(int n, const double* x, double* out, std::size_t count) noe
     }
 }
 
-// No entry point calls this lane; its callers are the tests and the benchmark. It takes no policy
-// and runs the region C body at face value, four arguments at a time: the low orders are the
-// entry's own recurrence (BoysFarRecurLowOrders) in vectors, the rest the body's product form,
-// no second arithmetic either way - the lane returns BoysSingle's value bit for bit.
-void BoysRegionCSimd(int n, const double* x, double* out, std::size_t count) noexcept {
-    assert(n >= 0 && n <= kMaxBoysOrder);
-    assert(BoysAvx2Available());
+// The corrected seed's step at one order, four arguments at once: DivideLanes' body (see
+// boys_arguments_lanes.hpp) at this TU's own name, the refined form's recovery included.
+template <DivisionForm kForm>
+inline __m256d DivideFourLanes(__m256d a, __m256d x, __m256d invx) noexcept {
+    if constexpr (kForm == DivisionForm::kExactDivision)
+    {
+        static_cast<void>(invx);
+        return _mm256_div_pd(a, x);
+    } else if constexpr (kForm == DivisionForm::kPlainReciprocal)
+    {
+        static_cast<void>(x);
+        return _mm256_mul_pd(a, invx);
+    } else
+    {
+        const __m256d quotient = _mm256_mul_pd(a, invx);
+        const __m256d refined = _mm256_fmadd_pd(
+            _mm256_fmadd_pd(_mm256_sub_pd(_mm256_setzero_pd(), quotient), x, a), invx, quotient);
 
+        return _mm256_blendv_pd(refined, quotient,
+                                _mm256_cmp_pd(x, _mm256_set1_pd(HUGE_VAL), _CMP_EQ_OQ));
+    }
+}
+
+// The corrected seed's region-C lane: four arguments at a time, the seed and the step's exp read
+// per argument through the scalar bodies and every order stepped in vectors at the form the
+// default class's row names.
+void RegionCFarCorrectedSimd(int n, const double* x, double* out, std::size_t count) noexcept {
+    // The twin this lane answers beside is the class's own default entry (BoysSingle<>), whose row
+    // is DefaultPolicy<kFp64, kSingle> and not the seam's point: the step's form is the row's.
+    constexpr DivisionForm kForm = DefaultPolicy<Precision::kFp64, Shape::kSingle>::kDivision;
+
+    for (std::size_t i = 0; i + 3 < count; i += 4)
+    {
+        alignas(32) double seeds[4];
+        alignas(32) double exps[4];
+
+        for (int t = 0; t < 4; ++t)
+        {
+            seeds[t] = FarSeedAt(x[i + static_cast<std::size_t>(t)]);
+            exps[t] = RegionBHalfExp<RegionBExp::kAccurate>(x[i + static_cast<std::size_t>(t)]);
+        }
+
+        const __m256d xv = _mm256_loadu_pd(x + i);
+        const __m256d expx = _mm256_loadu_pd(exps);
+        __m256d invx = _mm256_setzero_pd();
+        __m256d f = _mm256_loadu_pd(seeds);
+
+        if constexpr (kForm != DivisionForm::kExactDivision)
+        {
+            invx = _mm256_div_pd(_mm256_set1_pd(1.0), xv);
+        }
+
+        for (int l = 1; l <= n; ++l)
+        {
+            const __m256d step = _mm256_sub_pd(_mm256_mul_pd(_mm256_set1_pd(l - 0.5), f), expx);
+            f = DivideFourLanes<kForm>(step, xv, invx);
+        }
+
+        _mm256_storeu_pd(out + i, f);
+    }
+
+    for (std::size_t i = count - (count % 4); i < count; ++i)
+    {
+        out[i] = BoysSingle<>(n, x[i]);
+    }
+}
+
+// The bare asymptotic ladder's region-C lane: the closed-form walk a build that names the bare
+// arm as its default runs, the same values the ladder's product form writes.
+void RegionCFarBareSimd(int n, const double* x, double* out, std::size_t count) noexcept {
     const __m256d a = _mm256_set1_pd(kDoubleFactorial[n]);
     const __m256d f0 = _mm256_set1_pd(kHalfSqrtPi);
 
@@ -245,6 +307,20 @@ void BoysRegionCSimd(int n, const double* x, double* out, std::size_t count) noe
     for (std::size_t i = count - (count % 4); i < count; ++i)
     {
         out[i] = BoysSingle<>(n, x[i]);
+    }
+}
+
+// No entry point calls this lane; its callers are the tests and the benchmark. It runs the default
+// far arm and returns BoysSingle's value bit for bit on the build it is compiled in.
+void BoysRegionCSimd(int n, const double* x, double* out, std::size_t count) noexcept {
+    assert(n >= 0 && n <= kMaxBoysOrder);
+    assert(BoysAvx2Available());
+
+    if constexpr (kDefaultFarRepresentation == FarRepresentation::kCorrectedSeed)
+    {
+        RegionCFarCorrectedSimd(n, x, out, count);
+    } else {
+        RegionCFarBareSimd(n, x, out, count);
     }
 }
 

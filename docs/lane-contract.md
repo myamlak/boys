@@ -431,7 +431,7 @@ partitions, and the last is the bound the gate's row promises, stated in the bas
 | batch entry, region B | 8.50281e-10 (n=32, x=11.8998) | 4.76515e-09 (n=32, x=11.8998) | contract: 1e-13 · F_n, 1e-13 · F_0 |
 | stored fits and single entry, region A | 2.99763e-16 (n=0, x=5.7174) | 5.68258e-16 (n=0, x=9.14453) | contract: 1e-13 · F_n, 1e-13 · F_0 |
 | batch and plane entry, band and below | 5.55227e-09 (n=32, x=10.7836) | 5.55227e-09 (n=32, x=10.7836) | contract: 1e-13 · F_n, 1e-13 · F_0 |
-| single, fixed-order and plane entry, whole grid | 1.39576 (n=32, x=31) | 1.39576 (n=32, x=31) | per region (B_region) |
+| single, fixed-order and plane entry, whole grid | 5.55227e-09 (n=32, x=10.7836) | 5.55227e-09 (n=32, x=10.7836) | per region (B_region) |
 | rational route, region-A pieces | 2.46e-14 (shipped cover, published) | 2.21663e-14 (n=2, x=9.88955) | absolute: 3e-14 |
 | rational route, region-B seed | 6.04e-15 (shipped seed) | 1.35447e-14 (n=0, x=14.9055) | absolute: 2.57e-14 (contract band max) |
 | rational route, batch entry | — | 3.20701e-10 (n=5, x=10.2881) | contract: 1e-13 · F_n, 1e-13 · F_0 |
@@ -1721,9 +1721,9 @@ of an axis**: their scheme and partition members are fixed in the header (`kHorn
 a class's row may differ from them. The committed transcript of the full protocol is
 `tests/data/boys_option_probe_report.txt`: it ranks the whole space, while the default rows' own
 records name the runs their figures came from. Its tables carry every member of the six axes it
-crosses, and on it the uniform partition leads the fp64 single class — 99.67 against 269.63 ns
+crosses, and on it the uniform partition leads the fp64 single class — 115.55 against 286.42 ns
 per argument for the fastest narrow row, which is on the committed Chebyshev route; the fastest
-rational-route narrow row is 402.38 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
+rational-route narrow row is 411.77 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. Which member is faster is a property of the host, its flags and its card, and the

@@ -70,11 +70,11 @@ inline namespace BOYS_DETAIL_ISA_NAMESPACE {
 namespace kernel {
 
 template void CorrectedSeedLadder<DivisionForm::kExactDivision, LadderLeg::kAskingLeg>(
-    int, double, double*) noexcept;
+    int, double, double*, std::size_t) noexcept;
 template void CorrectedSeedLadder<DivisionForm::kPlainReciprocal, LadderLeg::kAskingLeg>(
-    int, double, double*) noexcept;
+    int, double, double*, std::size_t) noexcept;
 template void CorrectedSeedLadder<DivisionForm::kRefinedReciprocal, LadderLeg::kAskingLeg>(
-    int, double, double*) noexcept;
+    int, double, double*, std::size_t) noexcept;
 
 template void ScaledFarLadder<DivisionForm::kExactDivision, LadderLeg::kAskingLeg>(
     int, double, double*) noexcept;

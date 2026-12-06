@@ -10066,7 +10066,21 @@ int main(int argc, char** argv) {
         const double d13Value = at < count ? ref.v[ref.Index(nmax, at)] : 0.0;
         const double d13F0 = at < count ? ref.v[ref.Index(0, at)] : 0.0;
         const double d13X = at < count ? ref.x[at] : 0.0;
-        const double d13Got = at < count ? boys::BoysSingle(nmax, d13X) : 0.0;
+        // The sentence's delivered-error figure is the bare arm's, and the arm is measured at its
+        // own entry: the far default is the corrected seed, so the default entry's value at this
+        // cell is accurate and does not carry the figure the sentence states.
+        double d13Ladder[boys::kMaxBoysOrder + 1] = {};
+        double d13Got = 0.0;
+        double d13Default = 0.0;
+
+        if (at < count)
+        {
+            boys::BoysAllOrdersWithFarRepresentation<
+                boys::FarRepresentation::kAsymptoticRecurrence>(nmax, d13X, d13Ladder);
+            d13Got = d13Ladder[nmax];
+            d13Default = boys::BoysSingle(nmax, d13X);
+        }
+
         const double d13Bound = kBoundSingleA * d13F0;
         const double d13Err = at < count ? std::abs(d13Got - d13Value) : 0.0;
         const double boundOverValue = d13Value > 0.0 ? d13Bound / d13Value : 0.0;
@@ -10083,21 +10097,25 @@ int main(int argc, char** argv) {
             && std::abs(errOverValue - 1.40) <= 0.01 && std::abs(errOverBound - 0.288) <= 0.001;
 
         add("LC.double.worst_cell",
-            "in between the bound 1e-13 x F_0(x) permits 4.85 times the value at the worst cell, "
-            "n = 32, x = 31 - 1e-13 x 0.15917105461020217 = 1.5917105461020217e-14 against the "
-            "value 3.2822575294956117e-15 - and the delivered error there measured 1.40 times the "
-            "value, 4.582e-15, 0.288 of the bound",
+            "The bound 1e-13 x F_0(x) permits 4.85 times the value at the worst cell, n = 32, "
+            "x = 31: 1e-13 x 0.15917105461020217 = 1.5917105461020217e-14 against the value "
+            "3.2822575294956117e-15. The delivered error reaches 3.496e-14 of F_n(x) at the worst "
+            "cell of the committed grid, n = 32 and x = 0.0583. The default far arm, the corrected "
+            "seed, delivers the bound's worst cell to about 1e-15 relative; the bare asymptotic "
+            "ladder, named kAsymptoticRecurrence, measured 1.40 times the value there: 4.582e-15 "
+            "against 3.282e-15, 0.288 of the bound",
             "docs/mainpage.md, the accuracy contract - the bound's shadow at the worst cell",
             reproduced ? Verdict::Verified : Verdict::Exceeded,
             Fmt("the documented cell is the grid argument x = %.17g, which prints as 31 at the "
                 "six significant digits the documents use; it is the argument whose F_0 = %.17g "
                 "and F_32 = %.17g are the two numbers the sentence writes. The bound "
-                "1e-13 F_0 = %.17g permits %.6f times the value (document 4.85). BoysSingle(32, "
-                "x) delivers %.17g, an error of %.6g: %.6f times the value (document 1.40) and "
-                "%.6f of the bound (document 0.288). The grid also carries the exact 31.0, a "
-                "different argument one representable step away, where the same call lands "
-                "%.3g of that cell's value from it - the asymptotic form reads differently at "
-                "the two, and the sentence's own pair of figures names the cell above",
+                "1e-13 F_0 = %.17g permits %.6f times the value (document 4.85). The bare arm's "
+                "entry delivers %.17g, an error of %.6g: %.6f times the value (document 1.40) and "
+                "%.6f of the bound (document 0.288); the default entry delivers %.17g there, "
+                "%.3g of the value in relative terms. The grid also carries the exact 31.0, a "
+                "different argument one representable step away, where the default call lands "
+                "%.3g of that cell's value from it - the fitted table answers there, and the "
+                "sentence's own pair of figures names the cell above",
                 d13X,
                 d13F0,
                 d13Value,
@@ -10107,6 +10125,8 @@ int main(int argc, char** argv) {
                 d13Err,
                 errOverValue,
                 errOverBound,
+                d13Default,
+                d13Value > 0.0 ? std::abs(d13Default - d13Value) / d13Value : 0.0,
                 exactRel),
             "the named cell, n = 32 and x = 31, on the committed reference grid, located by the "
             "sentence's F_0 and F_32; the lane's whole-domain reading is the README.double.single "
@@ -10590,16 +10610,16 @@ int main(int argc, char** argv) {
         {"D01", "README.double.batch", "README.md", "lines 291-293, the bound's first paragraph",
          "For every `n <= 32` and every `x >= 0` the error of a returned value is at or below **`1e-13 · F_0(x)`** — the ladder's first rung scaled by `1e-13`, not the value the caller asked for.",
          "1e-13"},
-        {"F01", "README.float", "README.md", "lines 320-323, the float lane's figure",
+        {"F01", "README.float", "README.md", "lines 318-321, the float lane's figure",
          "The float lane's figure carries a floor of its own for the same reason: binary32 arithmetic on values of order one leaves about `1e-7` behind whatever the value is, so that lane states the larger of `2^-22 · F_n(x)` and the `1.5e-7` it already published, plus `1e-7` in the plain-reciprocal form.",
          "1.5e-7"}, // the max form's binding figure at the gate's worst float cell, which is the row's base; 2^-22 is the relative arm of the same sentence
-        {"H01", "README.half", "docs/mainpage.md", "lines 219-219, the lanes table",
+        {"H01", "README.half", "docs/mainpage.md", "lines 220-220, the lanes table",
          "| fp16 / bf16 | ≤ 1e-7 + ½ ULP, or ≤ 2e-7 + ½ ULP in the plain-reciprocal form — the lane's base is above the fp32 engine's measured delivered worst of 6.36e-8, and the half digit is the term the store adds; the suite asserts this bar |",
          "1e-7"}, // the published base the faithful row is judged at
-        {"D13", "LC.double.worst_cell", "docs/mainpage.md", "lines 199-202, the accuracy contract",
-         "in between the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15, and the delivered error there measured 1.40 times the value, 4.582e-15, 0.288 of the bound.",
+        {"D13", "LC.double.worst_cell", "docs/mainpage.md", "lines 197-203, the accuracy contract",
+         "the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15. The delivered error reaches 3.496e-14 of `F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. The default far arm, the corrected seed, delivers the bound's worst cell to about `1e-15` relative; the bare asymptotic ladder, named `kAsymptoticRecurrence`, measured 1.40 times the value there: 4.582e-15 against 3.282e-15, 0.288 of the bound.",
          "1e-13"}, // the bound the sentence's cell is a fraction of; 4.85, 1.40 and 0.288 are readings against it
-        {"P02", "native.half.suite_worst", "docs/mainpage.md", "lines 311-312, the native half lane",
+        {"P02", "native.half.suite_worst", "docs/mainpage.md", "lines 312-313, the native half lane",
          "The native half lane is the one lane whose figure is not a fraction of the value: it is stated in ULP of the returned value, ≤ 8 ULP, measured at a worst of 4.3.",
          "8"}, // the ≤ 8 ULP bound; 4.3 is the measured worst stated beside it
         {"D07", "LC.double.ceiling", "docs/lane-contract.md", "lines 140-142, the double lane",
@@ -10647,13 +10667,13 @@ int main(int argc, char** argv) {
         {"P06", "LC.packed.rescale_exact", "docs/lane-contract.md", "lines 726-727, packed half",
          "Rescaling each order buys range and no accuracy. The rescaling is exact, so a rescaled lane returns bit-identical results to an unscaled one.",
          nullptr}, // no numeric figure: the sentence states bit-identity, not a bound
-        {"P09", "code.half_simd_cells", "src/boys_simd.cpp", "lines 373-375, the comment on the individual bound",
+        {"P09", "code.half_simd_cells", "src/boys_simd.cpp", "lines 449-451, the comment on the individual bound",
          "// The 8-wide half-I/O region kernels hold the published half-lane budget // (1e-7 plus one half-ULP) on the region each documents as its precondition, // on the x86_64 targets that carry those kernels.",
          nullptr}, // no numeric figure: the sentence states the bound's form without a number the row is judged at
-        {"P12", "code.half_simd_budget", "src/boys_simd.cpp", "lines 381-383, the comment on the shared half-I/O kernels",
+        {"P12", "code.half_simd_budget", "src/boys_simd.cpp", "lines 457-459, the comment on the shared half-I/O kernels",
          "The 8-wide half-I/O region kernels never drift from the certified scalar half // lane by a value the 1e-7 fit budgets cannot absorb, on the x86_64 // targets that carry those kernels.",
          nullptr}, // no numeric figure: the sentence states a pair-sum relation
-        {"P10", "code.no_vector_fallback", "src/boys_simd.cpp", "lines 643-646, the no-vector fallback comment",
+        {"P10", "code.no_vector_fallback", "src/boys_simd.cpp", "lines 719-722, the no-vector fallback comment",
          "// A target with no vector engine compiled in: the same entry points, defined against the // certified scalar lanes. Each returns the certified scalar lane's value bit for bit at the same // argument, over the region the entry documents as its precondition and every supported order; // the region contract stays a sufficient precondition, just not a required one.",
          nullptr}, // no numeric figure: the sentence states bit-identity with the certified scalar lane
         {"P01", "native.half.bound", "docs/lane-contract.md", "lines 687-688, packed half",

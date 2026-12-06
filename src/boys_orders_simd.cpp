@@ -169,11 +169,11 @@ namespace kernel {
 // (LadderLeg), so a unit compiles the leg it names and the asking leg's copies come from units
 // without the fused flag. Measured, one shared definition cost 28.84 instructions per order.
 template void CorrectedSeedLadder<DivisionForm::kExactDivision, LadderLeg::kFusedLeg>(
-    int, double, double*) noexcept;
+    int, double, double*, std::size_t) noexcept;
 template void CorrectedSeedLadder<DivisionForm::kPlainReciprocal, LadderLeg::kFusedLeg>(
-    int, double, double*) noexcept;
+    int, double, double*, std::size_t) noexcept;
 template void CorrectedSeedLadder<DivisionForm::kRefinedReciprocal, LadderLeg::kFusedLeg>(
-    int, double, double*) noexcept;
+    int, double, double*, std::size_t) noexcept;
 
 template void ScaledFarLadder<DivisionForm::kExactDivision, LadderLeg::kFusedLeg>(
     int, double, double*) noexcept;

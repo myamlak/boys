@@ -662,15 +662,15 @@ inline const char* MulAddRouteName(MulAddRoute route) noexcept;
 /// are ranked by measurement rather than by construction.
 ///
 /// **A named representation serves the arguments it covers and changes nothing
-/// else.** \c kAsymptoticRecurrence is the bare ladder above the fitted grid's
-/// hi-bound, \c [kFlatHi, inf), at the default entry's values: the same seed the
-/// other two arms read with the series' own terms, and neither of the two repairs,
-/// so it is the one arm whose error is the region's own rather than a fit's or a
-/// table's, and the fitted regions below its span answer as they do under every name
-/// on this axis. \c kScaledTable serves the arguments in \c [kScaledFarX0,
-/// kScaledFarX1) from the stored scaled table and is the default entry's elsewhere,
-/// so every argument a caller may pass is answered under either name and the values
-/// outside the table's span are the same under both.
+/// else.** \c kAsymptoticRecurrence is the bare ladder over \c [kFlatHi, inf):
+/// the closed form's seed with the series' own terms and neither of the two
+/// repairs, so it is the one arm whose error is the region's own rather than a
+/// fit's or a table's, and the default entry answers below its span as it does
+/// under every name on this axis. \c kScaledTable serves the arguments in
+/// \c [kScaledFarX0, kScaledFarX1) from the stored scaled table and leaves the
+/// default entry answering elsewhere, so every argument a caller may pass is
+/// answered under either name and the values outside the table's span are the
+/// default entry's under both.
 ///
 /// \ingroup boys
 enum class FarRepresentation : std::uint8_t {
