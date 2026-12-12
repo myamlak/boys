@@ -21,7 +21,7 @@
         "include/boys/boys_decl.hpp :: BoysAllOrdersWithFarRepresentation"
       ],
       "verified_by": [
-        "tests/boys_test.cpp :: BoysTest.CorrectedSeedIsSelectableAndNotSelected"
+        "tests/boys_test.cpp :: BoysTest.BareLadderIsTheFarDefaultAndCorrectedSeedIsSelectable"
       ]
     },
     {
@@ -146,7 +146,7 @@
     },
     {
       "id": "host.simd.double.region-c",
-      "body": "src/boys_simd.cpp::BoysRegionCSimd",
+      "body": "src/boys_simd.cpp::RegionCFarBareSimd",
       "bar": [
         "tests/boys_accuracy_gate.cpp :: kBoundSingleC"
       ],
@@ -267,7 +267,7 @@
     },
     {
       "id": "host.double.far.simd-lanes",
-      "body": "include/boys/boys_arguments_lanes.hpp::FarLadderLanesAt",
+      "body": "include/boys/boys_arguments_lanes.hpp::FarBareLadderLanesAt",
       "bar": [
         "tests/boys_accuracy_gate.cpp :: kBoundDoubleBatch",
         "tests/boys_accuracy_gate.cpp :: kBoundSingleC"
