@@ -1722,9 +1722,9 @@ of an axis**: their scheme and partition members are fixed in the header (`kHorn
 a class's row may differ from them. The committed transcript of the full protocol is
 `tests/data/boys_option_probe_report.txt`: it ranks the whole space, while the default rows' own
 records name the runs their figures came from. Its tables carry every member of the six axes it
-crosses, and on it the uniform partition leads the fp64 single class — 107.02 against 294.89 ns
+crosses, and on it the uniform partition leads the fp64 single class — 108.20 against 291.58 ns
 per argument for the fastest narrow row, which is on the committed Chebyshev route; the fastest
-rational-route narrow row is 429.70 (`single-batch-narrow-rational-minimax-accurate-fp64`). The route and the packing axis
+rational-route narrow row is 427.12 (`single-batch-narrow-rational-minimax-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. Which member is faster is a property of the host, its flags and its card, and the
