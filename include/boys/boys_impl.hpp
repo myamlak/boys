@@ -1298,14 +1298,10 @@ void BoysAllOrdersImpl(int nmax, double x, double* out) noexcept {
         // because the orders it does not pack go to the scalar single lane, whose steps divide.
         if constexpr (Policy::kGranularity == FitGranularity::kUniform)
         {
-            // Above kFlatHi the uniform partition has one answer whatever the scheme, route and
-            // form: the packed arm's own predicate sends x > kFlatHi through the certified scalar
-            // orders lane into this same ladder, so the ladder is read here and the packed body's
-            // prologue and its classification are not paid on the far body's low orders. The
-            // boundary belongs to the fitted grid: its locator clamps the last interval to
-            // kFlatHi, so the fit answers at kFlatHi itself and the ladder above it. The
-            // far-representation entry, which a caller reaches by naming the ladder, starts at
-            // kFlatHi; that is the arm's own span, not the default entry's.
+            // Above kFlatHi the uniform partition reads this ladder: the packed predicate
+            // sends x > kFlatHi through the scalar orders lane into it, so no packed prologue
+            // is paid. kFlatHi belongs to the fitted grid; the far-representation entry,
+            // reached by naming the ladder, starts there, as the arm's own span.
             if (x > kFlatHi)
             {
                 DefaultFarLadder<Policy::kDivision>(nmax, x, out, 1);
