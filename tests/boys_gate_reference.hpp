@@ -22,15 +22,15 @@ namespace boys_gate {
 
 // --- the bound the narrow formats are measured in --------------------------
 
-// The internal fit budget the gate's half rows have always used; tighter
-// than the published fp16/bf16 contract (1.5e-7 + one half-ULP), so a pass
-// here implies a pass there. A row carrying the published claim uses
-// kBoundHalfPublic below.
+// The half lane's published base, 1e-7 plus one half-ULP. From 5.4.0 the
+// published figure is the bar the gate's internal rows have always used, so
+// the two constants below are one figure and the rows carrying the published
+// claim read it here.
 constexpr double kBoundHalfBase = 1e-7;
 
-// The published fp16/bf16 base: 1.5e-7 plus one half-ULP, the bound in the
-// header's contract table. P09's individual-accuracy row uses this.
-constexpr double kBoundHalfPublic = 1.5e-7;
+// The published fp16/bf16 base, the bound in the header's contract table.
+// P09's individual-accuracy row uses this; since 5.4.0 it is kBoundHalfBase.
+constexpr double kBoundHalfPublic = 1e-7;
 
 // IEEE-754 binary16: 10 stored mantissa bits, smallest normal exponent -14.
 constexpr int kF16MantissaBits = 10;

@@ -431,7 +431,7 @@ partitions, and the last is the bound the gate's row promises, stated in the bas
 | batch entry, region B | 8.50281e-10 (n=32, x=11.8998) | 4.76515e-09 (n=32, x=11.8998) | contract: 1e-13 · F_n, 1e-13 · F_0 |
 | stored fits and single entry, region A | 2.99763e-16 (n=0, x=5.7174) | 5.68258e-16 (n=0, x=9.14453) | contract: 1e-13 · F_n, 1e-13 · F_0 |
 | batch and plane entry, band and below | 5.55227e-09 (n=32, x=10.7836) | 5.55227e-09 (n=32, x=10.7836) | contract: 1e-13 · F_n, 1e-13 · F_0 |
-| single, fixed-order and plane entry, whole grid | 1.39576 (n=32, x=31) | 1.39576 (n=32, x=31) | per region (B_region) |
+| single, fixed-order and plane entry, whole grid | 5.55227e-09 (n=32, x=10.7836) | 5.55227e-09 (n=32, x=10.7836) | per region (B_region) |
 | rational route, region-A pieces | 2.46e-14 (shipped cover, published) | 2.21663e-14 (n=2, x=9.88955) | absolute: 3e-14 |
 | rational route, region-B seed | 6.04e-15 (shipped seed) | 1.35447e-14 (n=0, x=14.9055) | absolute: 2.57e-14 (contract band max) |
 | rational route, batch entry | — | 3.20701e-10 (n=5, x=10.2881) | contract: 1e-13 · F_n, 1e-13 · F_0 |
@@ -630,12 +630,13 @@ seed at no order at all.
 
 ## half — storing 16-bit values and computing in 32-bit
 
-**At most `1.5e-7` plus half of the last representable digit of the result.** This is the one bound
+**At most `1e-7` plus half of the last representable digit of the result.** This is the one bound
 that mixes kinds: the second term is proportional to the size of the result — half of one of the
 result's own last digits, which is what a relative bound is — and the first is the fp32 engine's
 arithmetic cost stated absolutely, a floor that involves no value. It is left in that form: it is
 already the value's own digit beside a floor, and the floor is why the lane claims nothing below a
-certain size.
+certain size. The base is the figure the suite has always asserted; 5.4.0 publishes it, so the
+sentence and the row are one figure rather than a published bar and a tighter internal one.
 
 Half precision takes no part in the arithmetic. **The argument is rounded to 16 bits and the
 evaluation runs at that rounded value**, so the bound compares the result against the function at the
@@ -647,15 +648,14 @@ lane.
 **The margin is thin, and it is not the same for both formats.** Both figures below were measured
 against a 45-digit reference, over every argument either format can represent and every order: a
 16-bit input is a finite set, so that sweep is exhaustive rather than dense, and it is the
-instrument the two figures rest on. The fractions are of the accuracy gate's internal test slot,
-`1e-7` plus half an ULP of the returned value, and **not** of the published `1.5e-7` plus
-half-ULP contract this lane states above: the slot is the tighter bar the suite asserts, and a
-fraction of it is not a fraction of the published figure. A sparser grid understates them — the
+instrument the two figures rest on. The fractions are of the published `1e-7` plus
+half-ULP bound this lane states above, which is also the bar the suite asserts. A sparser grid
+understates them — the
 committed reference grid reads 0.999 of the slot for the 16-bit format and 0.9994 for the
 brain-float one, and both figures here are worse. For the 16-bit format the worst case is
-**0.9993 of the slot**, a margin of 0.07 per cent. For the 16-bit brain-float format the worst
-case is **0.99992 of the slot**, a margin of 0.008 per cent, against the 16-bit format's 0.07. At
-that distance the representation term is very nearly the whole slot, and the arithmetic term has
+**0.9993 of the published bound**, a margin of 0.07 per cent. For the 16-bit brain-float format the worst
+case is **0.99992 of the published bound**, a margin of 0.008 per cent, against the 16-bit format's 0.07. At
+that distance the representation term is very nearly the whole bound, and the arithmetic term has
 almost nothing left to spend. One extra step of error anywhere in the lane therefore pushes a
 result over its bound. Treat this lane as inside its bound with nothing to spare.
 
@@ -671,7 +671,7 @@ about eleven significant bits, or five parts in ten thousand, and the bound alre
 one such step on representing the result.
 
 **Below a certain size the lane returns nothing usable.** The bound holds only where the result is
-larger than `1.5e-7` plus half a representable digit. Smaller than that, the returned value becomes a
+larger than `1e-7` plus half a representable digit. Smaller than that, the returned value becomes a
 subnormal 16-bit number, and then exactly zero. **The bound is claimed over those larger arguments
 and over no others.**
 
@@ -1325,20 +1325,25 @@ command. The entry's own row is `--variant=orders-f32-orders-axis`, which calls 
 ### The far region's own lane, and the three arithmetics behind that region
 
 Regions A and B are reached through the entries a caller names. Region C — `kX1` and every argument
-above it — is not: it is decided by three arithmetics, and a call reaches one of them through the
-lane's own default entry. The first is the asymptotic seed and its upward recurrence, which drops
-the `exp(-x)/2` term the recurrence otherwise carries, so its error is a fraction of the value
-rather than of the bound. The second is the same recurrence seeded and stepped correctly, carrying
-the seed's own `erfc(sqrt(x))` error. The third is a stored scaled table, read rather than recursed,
-and its figure is the one the library publishes in its own row. A gate that measures the first
-through the default entry measures one of the three and speaks for all of them.
+above it — is decided by three arithmetics, and a call reaches one through the lane's default entry
+or by naming the arm. The default is the bare asymptotic seed and its upward recurrence: the
+cheapest arm, whose guarantee is the F_0-scaled 1e-13 of the ladder's first rung, which is not a
+relative bound. Its worst measured cell in the default entries' span is n = 32, x = `kFlatHi`, at
+0.288 of the bound; at n = 32 just above x = 31 its relative error is 1.396. The corrected seed is
+the upward recurrence seeded and stepped correctly, carrying the seed's own `erfc(sqrt(x))` error
+and restoring the `exp(-x)/2` term the asymptotic step drops. Its published figure is 2^-45
+relative (2.842e-14); its measured worst relative error is 2.884e-15 over the gate's 75,438
+region-C cells. The third is a stored scaled table, read rather than recursed, with
+a published relative figure of 2^-49 (1.776e-15) over its span. `BoysFarRepresentations` carries
+each arm's figure and the form it is stated in, so a consumer can see what a name buys before
+choosing it.
 
-**That third row's figure is a reading and not a bound.** The stored table's partition is a
-placeholder — equal width at one degree, over 22 intervals from `kX1` to the right edge at 117.0,
-marked a placeholder in `include/boys/boys_coefficients_d_far.hpp` — and its figure is a swept
-maximum over that placeholder, so the row says what the shipped placeholder delivers and not what
-the far region guarantees. The bound over the far region is the recurrence's own: 1e-13 of the
-ladder's first rung.
+**The scaled table's figure is a reading and not a partition-independent bound.** The stored
+table's partition is a placeholder — equal width at one degree, over 22 intervals from `kX1` to the
+right edge at 117.0, marked a placeholder in `include/boys/boys_coefficients_d_far.hpp` — and its
+figure is a swept maximum over that placeholder, so the row says what the shipped placeholder
+delivers. The default's bound is the bare ladder's F_0-scaled 1e-13 of the ladder's first rung;
+the corrected seed's is the 2^-45 relative figure, served by name.
 
 **The across-arguments lane belongs to this region.** Above the fits the recurrence is a ladder, so
 the orders axis has no lane to trade away there, and the far region is where an argument-packing
@@ -1467,8 +1472,8 @@ the bound is here.
 |---|---|---|---|
 | double | the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` | — | `Precision::kFp64` |
 | float | the larger of `2^-22 · F_n(x)` and 1.5e-7 | plus 1e-7 in the plain-reciprocal form | `Precision::kFp32` |
-| half, fp16 | 1.5e-7 | plus half of the last representable digit of the returned value, claimed only where the value exceeds the sum; the format's digit is 2^-11 | `Precision::kFp16` |
-| half, bfloat16 | 1.5e-7 | the same term, in this format's own digit — 2^-8 = 3.90625e-03, the coarser of the two | `Precision::kBf16` |
+| half, fp16 | 1e-7 | plus half of the last representable digit of the returned value, claimed only where the value exceeds the sum; the format's digit is 2^-11 | `Precision::kFp16` |
+| half, bfloat16 | 1e-7 | the same term, in this format's own digit — 2^-8 = 3.90625e-03, the coarser of the two | `Precision::kBf16` |
 | float on a device | the larger of `2^-22 · F_n(x)` and 1.5e-7 | plus 8e-8 under the fast region-B exponential | `Precision::kFp32Device` |
 | double on a device | the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` | — | `Precision::kFp64Device` |
 | half on a device | 1e-7 | plus half of the last representable digit of the returned value, claimed only where the value exceeds the sum; and, under the plain reciprocal, its own 1e-7 beside that base and beside the same half-digit term — 1e-7 + 1e-7 = 2e-7 — because at a subnormal result that form's rounding leaves the base | `Precision::kFp16Device` |
@@ -1489,8 +1494,8 @@ The device's four lanes are four rows and not one: each is its own precision of 
 own entries publish — `boys/boys_cuda.hpp` states the larger of `1e-13 · F_n(x)` and
 `1e-13 · F_0(x)` for the double entries,
 the larger of `2^-22 · F_n(x)` and 1.5e-7, plus its fast member's 8e-8, for the float ones, and `1e-7 + ½ ULP` for the half
-ones, which is tighter than the host half lane's base plus ½ ULP because the device's half lane is
-not the host's, and it states its own measured base rather than borrowing the host's.
+ones, the same base the host half lane publishes, stated on the device's own entries rather than
+borrowed from the host's.
 
 A combination carries **the lane's published form at the cell, plus the terms that sit beside it**,
 the same arithmetic the specification's contract table states lane by lane. The rows in the table
@@ -1594,7 +1599,7 @@ measured to deliver.** One combination per lane, from this run:
 | fp32-device, chebyshev, split-clenshaw, shipped, arguments | 2.38419e-07 | 4.44089e-16 | 2.38419e-07 | 1.48716e-07 | bound: plus 8e-8 under the fast region-B exponential, which is the corrected seed's own contribution — the term its fast member adds, and this class's entry does not select that member. delivered: `BoysFitRoutes()` |
 | fp64-device, chebyshev, split-clenshaw, shipped, arguments | 1e-13 | 2.45899e-14 | 1e-13 | 2.22045e-16 | bound: the CUDA fp64 row states the same contract as the CPU double lanes, the larger of 1e-13 × F_n(x) and 1e-13 × F_0(x), at the cell asked. delivered: `BoysFitRoutes()`, `BoysFitGranularities()` and `BoysEvalSchemes()` |
 | fp16-device, chebyshev, split-clenshaw, shipped, arguments | 1e-07 | no figure | 1e-07 | 0.0002438 | bound: plus half of the last representable digit of the returned value, claimed only where the value exceeds the sum. delivered: no row of this library measured a half-typed return |
-| bf16, chebyshev, split-clenshaw, shipped, arguments | 1.5e-07 | no figure | 1.5e-07 | 0.00195088 | bound: the lane's row states 1.5e-7 plus half of the last representable digit of the returned value; this format's digit is 2^-8 = 3.90625e-03, and the claim holds only where the value exceeds the sum. delivered: no row of this library measured a half-typed return |
+| bf16, chebyshev, split-clenshaw, shipped, arguments | 1e-07 | no figure | 1e-07 | 0.00195088 | bound: the lane's row states 1e-7 plus half of the last representable digit of the returned value; this format's digit is 2^-8 = 3.90625e-03, and the claim holds only where the value exceeds the sum. delivered: no row of this library measured a half-typed return |
 | bf16-device, chebyshev, split-clenshaw, shipped, arguments | 1e-07 | no figure | 1e-07 | 0.00195088 | bound: the row's base is 1e-7 plus half of the last representable digit of the returned value; this store's digit is 2^-8 = 3.90625e-03, and the claim holds only where the value exceeds the sum. delivered: no row of this library measured a half-typed return |
 
 **The delivered figure is a measurement of the fits and never a bound, and the bound is never a
@@ -1717,9 +1722,9 @@ of an axis**: their scheme and partition members are fixed in the header (`kHorn
 a class's row may differ from them. The committed transcript of the full protocol is
 `tests/data/boys_option_probe_report.txt`: it ranks the whole space, while the default rows' own
 records name the runs their figures came from. Its tables carry every member of the six axes it
-crosses, and on it the uniform partition leads the fp64 single class — 127.76 against 338.34 ns
+crosses, and on it the uniform partition leads the fp64 single class — 108.20 against 291.58 ns
 per argument for the fastest narrow row, which is on the committed Chebyshev route; the fastest
-rational-route narrow row is 471.19 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
+rational-route narrow row is 427.12 (`single-batch-narrow-rational-minimax-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. Which member is faster is a property of the host, its flags and its card, and the
@@ -1769,8 +1774,8 @@ reads a bound off this page relies on is that bound, and it is the lane's own at
 
 **The bound each name carries is the lane's own**, stated above and not restated here: `1e-13 ·
 F_n(x)` for the double single and double batch entries alike, over the whole of x >= 0, and `2^-22 ·
-F_n(x)`, or 1.5e-7 where that is the larger, for the float lane, plus 1e-7 in its plain-reciprocal form; the half lanes carry the fp32
-engine's arithmetic stated absolutely, `1.5e-7`, plus half of the last representable digit of the
+F_n(x)`, or 1.5e-7 where that is the larger, for the float lane, plus 1e-7 in its plain-reciprocal form; the half lanes carry a published base of `1e-7`, above the fp32 engine's measured delivered
+worst of 6.36e-8, plus half of the last representable digit of the
 result. A call that names an axis is judged against that axis's section rather than against this
 table.
 

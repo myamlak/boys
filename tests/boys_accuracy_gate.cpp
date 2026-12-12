@@ -218,9 +218,13 @@ constexpr double kFarCorrectedSeedFigure = 2.842170943040401e-14; // 2^-45
 constexpr double kNativeScale = 32768.0; // 2^15, the entry's per-order scale
 constexpr double kNativeUlpBound = 8.0;  // the published bound, in ULP
 constexpr double kNativeSmallestNormal = 6.103515625e-05; // 2^-14
-// The half lanes' published absolute bound, which the sentence at the ceiling states: the suite
-// asserts the tighter 1e-7 bar (kBoundHalfBase), so the two are kept apart by name.
-constexpr double kHalfPublishedBound = 1.5e-7;
+// The half lanes' published absolute bound. From 5.4.0 the published figure is the 1e-7 bar the
+// suite has always asserted (kBoundHalfBase), so the sentence and the faithful row are one figure.
+constexpr double kHalfPublishedBound = 1e-7;
+
+// The four ordinary lanes' published sentences, judged at every cell from the reference: the
+// double row reads kBoundSingleA for its tied 1e-13 rather than repeating the number. The
+// proxy rows above stay; they are tighter placement budgets, a different statement.
 // bfloat16: 7 stored mantissa bits, smallest normal exponent -126.
 constexpr int kBf16MantissaBits = 7;
 constexpr int kBf16MinNormalExp = -126;
@@ -1406,7 +1410,7 @@ std::string HalfSimdEvidenceAbsentEvidence(bool avx2Available)
 // registration table. The gate neither carries the enumeration nor decides which registered
 // claims restate their sentence; both are audit figures, named in the verdict line so a row count
 // is not read as documentation coverage.
-constexpr int kAuditClaimEnumeration = 156;
+constexpr int kAuditClaimEnumeration = 158;
 constexpr int kRegisteredClaimsMeasuredNotRestated = 1;
 
 // The last line of a passing run, in the one form both branches print: what was judged, and what
@@ -1535,14 +1539,14 @@ int RunGateSelfTest()
         "  PASS: every claim this gate judges is met at this revision: the claim book's 38 judged "
         "rows of 38. The registration table binds 37 documented claims, 1 of which are bound to "
         "rows that measure them without restating their sentences. Whether the documents' "
-        "156-claim enumeration is covered by a gate row is audited separately and is not a "
+        "158-claim enumeration is covered by a gate row is audited separately and is not a "
         "property of this gate\n";
     const std::string partialPass =
         "  PASS: every claim this gate judges is met at this revision: the claim book's 28 judged "
         "rows of 38, beside the 10 row(s) it does not carry and the 2 this build's books record "
         "without judging (named above with their reason, and neither met nor failed here). The "
         "registration table binds 37 documented claims, 1 of which are bound to rows that measure "
-        "them without restating their sentences. Whether the documents' 156-claim enumeration is "
+        "them without restating their sentences. Whether the documents' 158-claim enumeration is "
         "covered by a gate row is audited separately and is not a property of this gate\n";
 
     check(GatePassLine(38, 38, 0, 0, 37) == judgedPass, "the all-judged PASS line is exact");
@@ -2408,6 +2412,355 @@ void GateClassLadder(int nmax, double x, double* out) noexcept
     }
 }
 
+// --- the faithful rows over every declared entry and division form ---------------
+// The sentences bind a lane, not one entry, and the single-precision lanes state a
+// plain-reciprocal term. These helpers measure every cell of the named shape under the
+// policy's own form; the array shapes are called over the whole argument list.
+
+template <int kFamily>
+void MeasureFaithfulCell(int claim,
+                         const Reference& ref,
+                         int n,
+                         std::size_t i,
+                         double got,
+                         double additive)
+{
+    const std::size_t k = ref.Index(n, i);
+
+    if constexpr (kFamily == 0)
+    {
+        Measure(claim,
+                n,
+                ref.x[i],
+                got,
+                ref.v[k],
+                ref.decade[k],
+                std::max(kBoundSingleA * ref.v[k],
+                         kBoundSingleA * ref.v[ref.Index(0, i)]),
+                Unrepresentable(got, -1022));
+    }
+    else if constexpr (kFamily == 1)
+    {
+        Measure(claim,
+                n,
+                ref.xf[i],
+                got,
+                ref.vf[k],
+                ref.decadeF[k],
+                std::max(std::ldexp(1.0, -22) * ref.vf[k], kFloatValueFloor) + additive,
+                got == 0.0 || std::fabs(got) < std::numeric_limits<float>::min());
+    }
+    else if constexpr (kFamily == 2)
+    {
+        Measure(claim,
+                n,
+                ref.x16[i],
+                got,
+                ref.v16[k],
+                ref.decade16[k],
+                kHalfPublishedBound + additive
+                    + 0.5 * UlpOf(got, kF16MantissaBits, kF16MinNormalExp),
+                Unrepresentable(got, kF16MinNormalExp));
+    }
+    else
+    {
+        Measure(claim,
+                n,
+                ref.xb[i],
+                got,
+                ref.vb[k],
+                ref.decadeB[k],
+                kHalfPublishedBound + additive
+                    + 0.5 * UlpOf(got, kBf16MantissaBits, kBf16MinNormalExp),
+                Unrepresentable(got, kBf16MinNormalExp));
+    }
+}
+
+template <int kFamily, boys::Shape kShape, boys::EvalPolicyLike P>
+void MeasureFaithfulShape(const Reference& ref, int nmax, int claim, double additive)
+{
+    const std::size_t count = ref.count;
+    std::array<double, 33> ladder{};
+
+    if constexpr (kShape == boys::Shape::kSingle || kShape == boys::Shape::kAllOrders)
+    {
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            if constexpr (kFamily == 2)
+            {
+                if (!std::isfinite(ref.x16[i]))
+                {
+                    continue;
+                }
+            }
+            else if constexpr (kFamily == 3)
+            {
+                if (!std::isfinite(ref.xb[i]))
+                {
+                    continue;
+                }
+            }
+
+            GateClassLadder<kFamily, kShape, P>(nmax, ref.x[i], ladder.data());
+
+            for (int n = 0; n <= nmax; ++n)
+            {
+                MeasureFaithfulCell<kFamily>(
+                    claim, ref, n, i, ladder[static_cast<std::size_t>(n)], additive);
+            }
+        }
+    }
+    else if constexpr (kFamily == 0)
+    {
+        std::vector<double> vals(count * static_cast<std::size_t>(nmax + 1));
+
+        if constexpr (kShape == boys::Shape::kFixedN)
+        {
+            for (int n = 0; n <= nmax; ++n)
+            {
+                boys::BoysFixedN<P>(n, ref.x.data(), vals.data(), count);
+
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    MeasureFaithfulCell<0>(claim, ref, n, i, vals[i], additive);
+                }
+            }
+        }
+        else if constexpr (kShape == boys::Shape::kAllN)
+        {
+            boys::BoysAllN<P>(nmax, ref.x.data(), vals.data(), count);
+
+            for (int n = 0; n <= nmax; ++n)
+            {
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    MeasureFaithfulCell<0>(claim, ref, n, i, vals[ref.Index(n, i)], additive);
+                }
+            }
+        }
+        else
+        {
+            std::vector<int> tops(count, nmax);
+            boys::BoysAllNAtOrders<P>(tops.data(), ref.x.data(), vals.data(), count);
+
+            for (int n = 0; n <= nmax; ++n)
+            {
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    MeasureFaithfulCell<0>(claim, ref, n, i, vals[ref.Index(n, i)], additive);
+                }
+            }
+        }
+    }
+    else if constexpr (kFamily == 1)
+    {
+        std::vector<float> args(count);
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            args[i] = static_cast<float>(ref.xf[i]);
+        }
+
+        std::vector<float> vals(count * static_cast<std::size_t>(nmax + 1));
+
+        if constexpr (kShape == boys::Shape::kFixedN)
+        {
+            for (int n = 0; n <= nmax; ++n)
+            {
+                boys::BoysFixedNF32<P>(n, args.data(), vals.data(), count);
+
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    MeasureFaithfulCell<1>(claim, ref, n, i, static_cast<double>(vals[i]), additive);
+                }
+            }
+        }
+        else if constexpr (kShape == boys::Shape::kAllN)
+        {
+            boys::BoysAllNF32<P>(nmax, args.data(), vals.data(), count);
+
+            for (int n = 0; n <= nmax; ++n)
+            {
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    MeasureFaithfulCell<1>(
+                        claim, ref, n, i, static_cast<double>(vals[ref.Index(n, i)]), additive);
+                }
+            }
+        }
+        else
+        {
+            std::vector<int> tops(count, nmax);
+            boys::BoysAllNAtOrdersF32<P>(tops.data(), args.data(), vals.data(), count);
+
+            for (int n = 0; n <= nmax; ++n)
+            {
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    MeasureFaithfulCell<1>(
+                        claim, ref, n, i, static_cast<double>(vals[ref.Index(n, i)]), additive);
+                }
+            }
+        }
+    }
+    else if constexpr (kFamily == 2)
+    {
+        std::vector<boys::F16> args(count);
+        std::vector<char> held(count, 0);
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            if (std::isfinite(ref.x16[i]))
+            {
+                args[i] = boys::F16(static_cast<float>(ref.x16[i]));
+                held[i] = 1;
+            }
+            else
+            {
+                args[i] = boys::F16(1.0f);
+            }
+        }
+
+        std::vector<boys::F16> vals(count * static_cast<std::size_t>(nmax + 1));
+
+        if constexpr (kShape == boys::Shape::kFixedN)
+        {
+            for (int n = 0; n <= nmax; ++n)
+            {
+                boys::BoysFixedNF16<P>(n, args.data(), vals.data(), count);
+
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    if (held[i] != 0)
+                    {
+                        MeasureFaithfulCell<2>(claim, ref, n, i,
+                                               static_cast<double>(
+                                                   static_cast<float>(vals[i])),
+                                               additive);
+                    }
+                }
+            }
+        }
+        else if constexpr (kShape == boys::Shape::kAllN)
+        {
+            boys::BoysAllNF16<P>(nmax, args.data(), vals.data(), count);
+
+            for (int n = 0; n <= nmax; ++n)
+            {
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    if (held[i] != 0)
+                    {
+                        MeasureFaithfulCell<2>(
+                            claim, ref, n, i,
+                            static_cast<double>(
+                                static_cast<float>(vals[ref.Index(n, i)])),
+                            additive);
+                    }
+                }
+            }
+        }
+        else
+        {
+            std::vector<int> tops(count, nmax);
+            boys::BoysAllNAtOrdersF16<P>(tops.data(), args.data(), vals.data(), count);
+
+            for (int n = 0; n <= nmax; ++n)
+            {
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    if (held[i] != 0)
+                    {
+                        MeasureFaithfulCell<2>(
+                            claim, ref, n, i,
+                            static_cast<double>(
+                                static_cast<float>(vals[ref.Index(n, i)])),
+                            additive);
+                    }
+                }
+            }
+        }
+    }
+    else
+    {
+        std::vector<boys::Bf16> args(count);
+        std::vector<char> held(count, 0);
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            if (std::isfinite(ref.xb[i]))
+            {
+                args[i] = boys::Bf16(static_cast<float>(ref.xb[i]));
+                held[i] = 1;
+            }
+            else
+            {
+                args[i] = boys::Bf16(1.0f);
+            }
+        }
+
+        std::vector<boys::Bf16> vals(count * static_cast<std::size_t>(nmax + 1));
+
+        if constexpr (kShape == boys::Shape::kFixedN)
+        {
+            for (int n = 0; n <= nmax; ++n)
+            {
+                boys::BoysFixedNBf16<P>(n, args.data(), vals.data(), count);
+
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    if (held[i] != 0)
+                    {
+                        MeasureFaithfulCell<3>(claim, ref, n, i,
+                                               static_cast<double>(
+                                                   static_cast<float>(vals[i])),
+                                               additive);
+                    }
+                }
+            }
+        }
+        else if constexpr (kShape == boys::Shape::kAllN)
+        {
+            boys::BoysAllNBf16<P>(nmax, args.data(), vals.data(), count);
+
+            for (int n = 0; n <= nmax; ++n)
+            {
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    if (held[i] != 0)
+                    {
+                        MeasureFaithfulCell<3>(
+                            claim, ref, n, i,
+                            static_cast<double>(
+                                static_cast<float>(vals[ref.Index(n, i)])),
+                            additive);
+                    }
+                }
+            }
+        }
+        else
+        {
+            std::vector<int> tops(count, nmax);
+            boys::BoysAllNAtOrdersBf16<P>(tops.data(), args.data(), vals.data(), count);
+
+            for (int n = 0; n <= nmax; ++n)
+            {
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    if (held[i] != 0)
+                    {
+                        MeasureFaithfulCell<3>(
+                            claim, ref, n, i,
+                            static_cast<double>(
+                                static_cast<float>(vals[ref.Index(n, i)])),
+                            additive);
+                    }
+                }
+            }
+        }
+    }
+}
+
 // One book's floor-rescue reading, printed beside the book's own count: how many of the cells it
 // judges pass only because of the value floor a row states beside its relative figure, which rows
 // they sit in, and which is the worst. Zero is printed as zero, because a figure judging every cell
@@ -2681,6 +3034,34 @@ int main(int argc, char** argv) {
                          kFloatValueFloor};
     };
 
+    // The half lanes' plain-reciprocal terms, read from their own rows rather than
+    // transcribed. A seam-closed build measures no half lane, so the terms are
+    // declared only where the lanes are carried.
+#ifdef BOYS_GATE_FP16
+    double f16PlainTerm = 0.0;
+    double bf16PlainTerm = 0.0;
+
+    for (const boys::LaneContractInfo& row : boys::BoysLaneContracts())
+    {
+        if (row.precision == boys::Precision::kFp16)
+        {
+            f16PlainTerm = row.plainAdditive;
+        }
+        else if (row.precision == boys::Precision::kBf16)
+        {
+            bf16PlainTerm = row.plainAdditive;
+        }
+    }
+#endif
+
+    // The term a call's own division form states beside the base. A build whose
+    // default rows are replaced may name the plain reciprocal as a class's default,
+    // so a faithful row reads the form its policy names rather than assuming the
+    // shipped default table's.
+    const auto faithfulAdditive = [](boys::DivisionForm form, double plain) {
+        return form == boys::DivisionForm::kPlainReciprocal ? plain : 0.0;
+    };
+
     // The form each claim below divides in: BoysSingleF32, BoysAllOrdersF32, BoysAllNF32 and the
     // orders-axis policy name no form at their call site, so each divides in the one its own
     // class's default carries - read from that default, not from kDefaultDivisionForm alone.
@@ -2735,8 +3116,8 @@ int main(int argc, char** argv) {
     const int kBf16Single = AddClaim("bf16 store-half", "single", kBoundHalfBase);
     const int kBf16Orders = AddClaim("bf16 store-half", "batch", kBoundHalfBase);
     // The packed-half individual row carries P09's published-bound sentence,
-    // so its slots use the published 1.5e-7 + half-ULP base, not the tighter
-    // internal 1e-7 fit budget the other half rows use.
+    // so its slots use the published base, kBoundHalfPublic. Since 5.4.0 that
+    // base is the same 1e-7 the half rows' fits are placed against.
     const int kF16PackedA = AddClaim("fp16 simd-half", "A", kBoundHalfPublic);
     const int kF16PackedB = AddClaim("fp16 simd-half", "B", kBoundHalfPublic);
     const int kF16PackedC = AddClaim("fp16 simd-half", "C", kBoundHalfPublic);
@@ -2756,6 +3137,25 @@ int main(int argc, char** argv) {
     const int kTransformFp64 = AddClaim("transform kFp64", "A", kTransformFp64Bound);
     const int kTransformTf32x3 = AddClaim("transform kTf32x3", "A", kTransformSplitBound);
     const int kTransformBf16x6 = AddClaim("transform kBf16x6", "A", kTransformSplitBound);
+    // The four ordinary lanes' published sentences, one row each, measured over the whole
+    // committed grid. The bound passed at a cell is the sentence itself, evaluated from the
+    // reference (and, for a half lane, from the returned value's own last digit).
+    const int kDoubleFaithful =
+        AddClaim("double single faithful", "whole committed grid", kBoundSingleA);
+    const int kDoubleFaithfulBatch =
+        AddClaim("double batch faithful", "whole committed grid", kBoundSingleA);
+    const int kFloatFaithful =
+        AddClaim("fp32 single faithful", "whole committed grid", kFloatValueFloor);
+    const int kFloatFaithfulBatch =
+        AddClaim("fp32 batch faithful", "whole committed grid", kFloatValueFloor);
+    const int kF16Faithful =
+        AddClaim("fp16 store-half faithful", "whole committed grid", kHalfPublishedBound);
+    const int kF16FaithfulBatch =
+        AddClaim("fp16 store-half batch faithful", "whole committed grid", kHalfPublishedBound);
+    const int kBf16Faithful =
+        AddClaim("bf16 store-half faithful", "whole committed grid", kHalfPublishedBound);
+    const int kBf16FaithfulBatch =
+        AddClaim("bf16 store-half batch faithful", "whole committed grid", kHalfPublishedBound);
 
     const std::vector<int> singleClaims = {kSingleA, kSingleBand, kSingleB, kSingleC};
 
@@ -2841,6 +3241,16 @@ int main(int argc, char** argv) {
                     DoubleCellFigure(Claims()[static_cast<std::size_t>(slot)].baseBound,
                                      ref.v[ref.Index(0, i)],
                                      ref.v[k]),
+                    Unrepresentable(got, -1022));
+
+            Measure(kDoubleFaithful,
+                    n,
+                    x,
+                    got,
+                    ref.v[k],
+                    ref.decade[k],
+                    std::max(kBoundSingleA * ref.v[k],
+                             kBoundSingleA * ref.v[ref.Index(0, i)]),
                     Unrepresentable(got, -1022));
 
             if (x < boys::detail::kX0)
@@ -2987,6 +3397,15 @@ int main(int argc, char** argv) {
                         DoubleCellFigure(kBoundDoubleBatch,
                                          ref.v[ref.Index(0, i)],
                                          ref.v[ref.Index(n, i)]),
+                        Unrepresentable(got, -1022));
+                Measure(kDoubleFaithfulBatch,
+                        n,
+                        ref.x[i],
+                        got,
+                        ref.v[ref.Index(n, i)],
+                        ref.decade[ref.Index(n, i)],
+                        std::max(kBoundSingleA * ref.v[ref.Index(n, i)],
+                                 kBoundSingleA * ref.v[ref.Index(0, i)]),
                         Unrepresentable(got, -1022));
             }
         }
@@ -3853,6 +4272,14 @@ int main(int argc, char** argv) {
     // ---- float single and batch -------------------------------------------
     {
         std::array<float, 33> out{};
+        // The faithful rows read the form each entry divides in: the class's own
+        // default, which a replaced-defaults build may set to the plain reciprocal.
+        const double singleAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kFp32, boys::Shape::kSingle>::kDivision,
+            floatPlainTerm);
+        const double ordersAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kFp32, boys::Shape::kAllOrders>::kDivision,
+            floatPlainTerm);
 
         for (int n = 0; n <= nmax; ++n)
         {
@@ -3868,6 +4295,15 @@ int main(int argc, char** argv) {
                         ref.vf[k],
                         ref.decadeF[k],
                         kBoundFloat,
+                        got == 0.0f || std::fabs(asDouble) < std::numeric_limits<float>::min());
+                Measure(kFloatFaithful,
+                        n,
+                        ref.xf[i],
+                        asDouble,
+                        ref.vf[k],
+                        ref.decadeF[k],
+                        std::max(std::ldexp(1.0, -22) * ref.vf[k], kFloatValueFloor)
+                            + singleAdditive,
                         got == 0.0f || std::fabs(asDouble) < std::numeric_limits<float>::min());
             }
         }
@@ -3887,6 +4323,16 @@ int main(int argc, char** argv) {
                         ref.vf[k],
                         ref.decadeF[k],
                         kBoundFloat,
+                        out[static_cast<std::size_t>(n)] == 0.0f ||
+                            std::fabs(asDouble) < std::numeric_limits<float>::min());
+                Measure(kFloatFaithfulBatch,
+                        n,
+                        ref.xf[i],
+                        asDouble,
+                        ref.vf[k],
+                        ref.decadeF[k],
+                        std::max(std::ldexp(1.0, -22) * ref.vf[k], kFloatValueFloor)
+                            + ordersAdditive,
                         out[static_cast<std::size_t>(n)] == 0.0f ||
                             std::fabs(asDouble) < std::numeric_limits<float>::min());
             }
@@ -4750,6 +5196,20 @@ int main(int argc, char** argv) {
     {
         std::array<boys::F16, 33> out16{};
         std::array<boys::Bf16, 33> outb{};
+        // The faithful rows read each entry's own default division form, as the
+        // float lane's do: a replaced-defaults build may name the plain reciprocal.
+        const double f16SingleAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kFp16, boys::Shape::kSingle>::kDivision,
+            f16PlainTerm);
+        const double f16OrdersAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kFp16, boys::Shape::kAllOrders>::kDivision,
+            f16PlainTerm);
+        const double bf16SingleAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kBf16, boys::Shape::kSingle>::kDivision,
+            bf16PlainTerm);
+        const double bf16OrdersAdditive = faithfulAdditive(
+            boys::DefaultPolicy<boys::Precision::kBf16, boys::Shape::kAllOrders>::kDivision,
+            bf16PlainTerm);
 
         for (int n = 0; n <= nmax; ++n)
         {
@@ -4769,6 +5229,15 @@ int main(int argc, char** argv) {
                             ref.decade16[k],
                             HalfBound(asDouble, kF16MantissaBits, kF16MinNormalExp),
                             Unrepresentable(asDouble, kF16MinNormalExp));
+                    Measure(kF16Faithful,
+                            n,
+                            ref.x16[i],
+                            asDouble,
+                            ref.v16[k],
+                            ref.decade16[k],
+                            kHalfPublishedBound + f16SingleAdditive
+                                + 0.5 * UlpOf(asDouble, kF16MantissaBits, kF16MinNormalExp),
+                            Unrepresentable(asDouble, kF16MinNormalExp));
                 }
 
                 const boys::Bf16 gotb = boys::BoysSingleBf16(n, boys::Bf16(static_cast<float>(ref.x[i])));
@@ -4780,6 +5249,15 @@ int main(int argc, char** argv) {
                         ref.vb[k],
                         ref.decadeB[k],
                         HalfBound(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
+                        Unrepresentable(asDoubleB, kBf16MinNormalExp));
+                Measure(kBf16Faithful,
+                        n,
+                        ref.xb[i],
+                        asDoubleB,
+                        ref.vb[k],
+                        ref.decadeB[k],
+                        kHalfPublishedBound + bf16SingleAdditive
+                            + 0.5 * UlpOf(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
                         Unrepresentable(asDoubleB, kBf16MinNormalExp));
             }
         }
@@ -4802,6 +5280,15 @@ int main(int argc, char** argv) {
                         ref.decade16[k],
                         HalfBound(asDouble, kF16MantissaBits, kF16MinNormalExp),
                         Unrepresentable(asDouble, kF16MinNormalExp));
+                Measure(kF16FaithfulBatch,
+                        n,
+                        ref.x16[i],
+                        asDouble,
+                        ref.v16[k],
+                        ref.decade16[k],
+                        kHalfPublishedBound + f16OrdersAdditive
+                            + 0.5 * UlpOf(asDouble, kF16MantissaBits, kF16MinNormalExp),
+                        Unrepresentable(asDouble, kF16MinNormalExp));
 
                 const double asDoubleB = static_cast<double>(static_cast<float>(
                     outb[static_cast<std::size_t>(n)]));
@@ -4813,10 +5300,178 @@ int main(int argc, char** argv) {
                         ref.decadeB[k],
                         HalfBound(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
                         Unrepresentable(asDoubleB, kBf16MinNormalExp));
+                Measure(kBf16FaithfulBatch,
+                        n,
+                        ref.xb[i],
+                        asDoubleB,
+                        ref.vb[k],
+                        ref.decadeB[k],
+                        kHalfPublishedBound + bf16OrdersAdditive
+                            + 0.5 * UlpOf(asDoubleB, kBf16MantissaBits, kBf16MinNormalExp),
+                        Unrepresentable(asDoubleB, kBf16MinNormalExp));
             }
         }
     }
 #endif // BOYS_GATE_FP16
+
+    // ---- the faithful rows over every declared entry and both division forms ----
+    // The blocks above cover the single and all-orders entries under the shipped
+    // default; here the remaining declared entries are measured, and every lane is
+    // measured under the plain reciprocal at the form's own published term.
+    {
+        using PPlainF64 = boys::SeamPolicy<boys::kDefaultFitRoute,
+                                           boys::kDefaultEvalScheme,
+                                           boys::BoysBudget::kFloat,
+                                           boys::kDefaultPackAxis,
+                                           boys::kDefaultFitGranularity,
+                                           boys::DivisionForm::kPlainReciprocal>;
+        using PPlainF32 = boys::SeamPolicy<boys::kDefaultFitRoute,
+                                           boys::kDefaultEvalScheme,
+                                           boys::BoysBudget::kFloat,
+                                           boys::kDefaultPackAxis,
+                                           boys::kDefaultFitGranularity,
+                                           boys::DivisionForm::kPlainReciprocal>;
+        using PPlainF16 = boys::SeamPolicy<boys::kDefaultFitRoute,
+                                           boys::kDefaultEvalScheme,
+                                           boys::BoysBudget::kFp16,
+                                           boys::kDefaultPackAxis,
+                                           boys::kDefaultFitGranularity,
+                                           boys::DivisionForm::kPlainReciprocal>;
+        using PPlainBf16 = boys::SeamPolicy<boys::kDefaultFitRoute,
+                                            boys::kDefaultEvalScheme,
+                                            boys::BoysBudget::kFp16,
+                                            boys::kDefaultPackAxis,
+                                            boys::kDefaultFitGranularity,
+                                            boys::DivisionForm::kPlainReciprocal>;
+
+        // The double lane: the three batch shapes the block above does not reach,
+        // then every shape under the plain reciprocal.
+        MeasureFaithfulShape<0, boys::Shape::kFixedN,
+                             boys::DefaultPolicy<boys::Precision::kFp64,
+                                                 boys::Shape::kFixedN>>(
+            ref, nmax, kDoubleFaithfulBatch, 0.0);
+        MeasureFaithfulShape<0, boys::Shape::kAllN,
+                             boys::DefaultPolicy<boys::Precision::kFp64,
+                                                 boys::Shape::kAllN>>(
+            ref, nmax, kDoubleFaithfulBatch, 0.0);
+        MeasureFaithfulShape<0, boys::Shape::kAllNAtOrders,
+                             boys::DefaultPolicy<boys::Precision::kFp64,
+                                                 boys::Shape::kAllNAtOrders>>(
+            ref, nmax, kDoubleFaithfulBatch, 0.0);
+        MeasureFaithfulShape<0, boys::Shape::kSingle, PPlainF64>(
+            ref, nmax, kDoubleFaithful, 0.0);
+        MeasureFaithfulShape<0, boys::Shape::kFixedN, PPlainF64>(
+            ref, nmax, kDoubleFaithfulBatch, 0.0);
+        MeasureFaithfulShape<0, boys::Shape::kAllOrders, PPlainF64>(
+            ref, nmax, kDoubleFaithfulBatch, 0.0);
+        MeasureFaithfulShape<0, boys::Shape::kAllN, PPlainF64>(
+            ref, nmax, kDoubleFaithfulBatch, 0.0);
+        MeasureFaithfulShape<0, boys::Shape::kAllNAtOrders, PPlainF64>(
+            ref, nmax, kDoubleFaithfulBatch, 0.0);
+
+        // The float lane: the three batch shapes at the default, then every shape
+        // under the plain reciprocal, whose own 1e-7 term the sentence adds.
+        MeasureFaithfulShape<1, boys::Shape::kFixedN,
+                             boys::DefaultPolicy<boys::Precision::kFp32,
+                                                 boys::Shape::kFixedN>>(
+            ref, nmax, kFloatFaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp32,
+                                                 boys::Shape::kFixedN>::kDivision,
+                             floatPlainTerm));
+        MeasureFaithfulShape<1, boys::Shape::kAllN,
+                             boys::DefaultPolicy<boys::Precision::kFp32,
+                                                 boys::Shape::kAllN>>(
+            ref, nmax, kFloatFaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp32,
+                                                 boys::Shape::kAllN>::kDivision,
+                             floatPlainTerm));
+        MeasureFaithfulShape<1, boys::Shape::kAllNAtOrders,
+                             boys::DefaultPolicy<boys::Precision::kFp32,
+                                                 boys::Shape::kAllNAtOrders>>(
+            ref, nmax, kFloatFaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp32,
+                                                 boys::Shape::kAllNAtOrders>::kDivision,
+                             floatPlainTerm));
+        MeasureFaithfulShape<1, boys::Shape::kSingle, PPlainF32>(
+            ref, nmax, kFloatFaithful, floatPlainTerm);
+        MeasureFaithfulShape<1, boys::Shape::kFixedN, PPlainF32>(
+            ref, nmax, kFloatFaithfulBatch, floatPlainTerm);
+        MeasureFaithfulShape<1, boys::Shape::kAllOrders, PPlainF32>(
+            ref, nmax, kFloatFaithfulBatch, floatPlainTerm);
+        MeasureFaithfulShape<1, boys::Shape::kAllN, PPlainF32>(
+            ref, nmax, kFloatFaithfulBatch, floatPlainTerm);
+        MeasureFaithfulShape<1, boys::Shape::kAllNAtOrders, PPlainF32>(
+            ref, nmax, kFloatFaithfulBatch, floatPlainTerm);
+
+#ifdef BOYS_GATE_FP16
+        // The fp16 and bf16 lanes: the three batch shapes at the default, then every
+        // shape under the plain reciprocal, whose 1e-7 term the sentence adds beside
+        // the base before the store's half digit.
+        MeasureFaithfulShape<2, boys::Shape::kFixedN,
+                             boys::DefaultPolicy<boys::Precision::kFp16,
+                                                 boys::Shape::kFixedN>>(
+            ref, nmax, kF16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp16,
+                                                 boys::Shape::kFixedN>::kDivision,
+                             f16PlainTerm));
+        MeasureFaithfulShape<2, boys::Shape::kAllN,
+                             boys::DefaultPolicy<boys::Precision::kFp16,
+                                                 boys::Shape::kAllN>>(
+            ref, nmax, kF16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp16,
+                                                 boys::Shape::kAllN>::kDivision,
+                             f16PlainTerm));
+        MeasureFaithfulShape<2, boys::Shape::kAllNAtOrders,
+                             boys::DefaultPolicy<boys::Precision::kFp16,
+                                                 boys::Shape::kAllNAtOrders>>(
+            ref, nmax, kF16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kFp16,
+                                                 boys::Shape::kAllNAtOrders>::kDivision,
+                             f16PlainTerm));
+        MeasureFaithfulShape<2, boys::Shape::kSingle, PPlainF16>(
+            ref, nmax, kF16Faithful, f16PlainTerm);
+        MeasureFaithfulShape<2, boys::Shape::kFixedN, PPlainF16>(
+            ref, nmax, kF16FaithfulBatch, f16PlainTerm);
+        MeasureFaithfulShape<2, boys::Shape::kAllOrders, PPlainF16>(
+            ref, nmax, kF16FaithfulBatch, f16PlainTerm);
+        MeasureFaithfulShape<2, boys::Shape::kAllN, PPlainF16>(
+            ref, nmax, kF16FaithfulBatch, f16PlainTerm);
+        MeasureFaithfulShape<2, boys::Shape::kAllNAtOrders, PPlainF16>(
+            ref, nmax, kF16FaithfulBatch, f16PlainTerm);
+
+        MeasureFaithfulShape<3, boys::Shape::kFixedN,
+                             boys::DefaultPolicy<boys::Precision::kBf16,
+                                                 boys::Shape::kFixedN>>(
+            ref, nmax, kBf16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kBf16,
+                                                 boys::Shape::kFixedN>::kDivision,
+                             bf16PlainTerm));
+        MeasureFaithfulShape<3, boys::Shape::kAllN,
+                             boys::DefaultPolicy<boys::Precision::kBf16,
+                                                 boys::Shape::kAllN>>(
+            ref, nmax, kBf16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kBf16,
+                                                 boys::Shape::kAllN>::kDivision,
+                             bf16PlainTerm));
+        MeasureFaithfulShape<3, boys::Shape::kAllNAtOrders,
+                             boys::DefaultPolicy<boys::Precision::kBf16,
+                                                 boys::Shape::kAllNAtOrders>>(
+            ref, nmax, kBf16FaithfulBatch,
+            faithfulAdditive(boys::DefaultPolicy<boys::Precision::kBf16,
+                                                 boys::Shape::kAllNAtOrders>::kDivision,
+                             bf16PlainTerm));
+        MeasureFaithfulShape<3, boys::Shape::kSingle, PPlainBf16>(
+            ref, nmax, kBf16Faithful, bf16PlainTerm);
+        MeasureFaithfulShape<3, boys::Shape::kFixedN, PPlainBf16>(
+            ref, nmax, kBf16FaithfulBatch, bf16PlainTerm);
+        MeasureFaithfulShape<3, boys::Shape::kAllOrders, PPlainBf16>(
+            ref, nmax, kBf16FaithfulBatch, bf16PlainTerm);
+        MeasureFaithfulShape<3, boys::Shape::kAllN, PPlainBf16>(
+            ref, nmax, kBf16FaithfulBatch, bf16PlainTerm);
+        MeasureFaithfulShape<3, boys::Shape::kAllNAtOrders, PPlainBf16>(
+            ref, nmax, kBf16FaithfulBatch, bf16PlainTerm);
+#endif // BOYS_GATE_FP16
+    }
 
     // ---- the half kernels' path divergence and their claimed domain --------
     // The vector body against the certified scalar half entry at the same cell: they disagree by
@@ -7891,52 +8546,45 @@ int main(int argc, char** argv) {
     };
 
     add("README.double.single",
-        "double single: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x) - the accuracy "
-        "contract's figure over the whole domain, the ladder's first rung being its wider arm "
-        "wherever the order's own value is the smaller - which is what the four regions the "
-        "report reads are each judged against. The figure is the shipped default build's: a "
-        "build whose default rows are a replacement's records these cells and judges none of "
-        "them, and its own figures are the option probe's report",
+        "double single: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x), evaluated at every "
+        "cell from the reference - the published sentence itself, not a region budget. The "
+        "figure is the shipped default build's: a build whose default rows are a replacement's "
+        "records these cells and judges none of them, and its own figures are the option probe's "
+        "report",
         "README accuracy contract",
         kDefaultRowsAreReplaced ? Verdict::NotJudged
-                                : verdictOf({kSingleA, kSingleBand, kSingleB, kSingleC}),
-        worstOf({kSingleA, kSingleBand, kSingleB, kSingleC})).figureBound = kBoundSingleA;
+                                : verdictOf({kDoubleFaithful}),
+        worstOf({kDoubleFaithful})).figureBound = kBoundSingleA;
 
     add("README.double.batch",
-        "double batch: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x) in every region, all "
-        "entries. The figure is the shipped default build's, on the same terms as the row above",
+        "double batch: the larger of 1e-13 of F_n(x) and 1e-13 of F_0(x) at every cell, "
+        "evaluated from the reference. The figure is the shipped default build's, on the same "
+        "terms as the row above",
         "README accuracy contract",
         kDefaultRowsAreReplaced ? Verdict::NotJudged
-                                : verdictOf({kOrders, kFixedN, kAllN, kAllNAtOrders}),
-        worstOf({kOrders, kFixedN, kAllN, kAllNAtOrders})).figureBound = kBoundDoubleBatch;
+                                : verdictOf({kDoubleFaithfulBatch}),
+        worstOf({kDoubleFaithfulBatch})).figureBound = kBoundSingleA;
 
     add("README.float",
         "float single and batch: 2^-22 of F_n(x), or its 1.5e-7 floor where that is the larger, "
-        "in every region, and 1e-7 beside it in the plain-reciprocal form - the lane's own bar, "
-        "not 1e-13 scaled",
+        "evaluated at every cell from the reference, and 1e-7 beside it in the plain-reciprocal "
+        "form - the published sentence itself, not 1e-13 scaled and not an absolute constant",
         "README accuracy contract",
-        verdictOf({kFloatSingle, kFloatOrders, kFloatOrdersPacked, kFloatAllN}),
-        worstOf({kFloatSingle, kFloatOrders, kFloatOrdersPacked, kFloatAllN})).figureBound =
-        kBoundFloat;
+        verdictOf({kFloatFaithful, kFloatFaithfulBatch}),
+        worstOf({kFloatFaithful, kFloatFaithfulBatch})).figureBound = kFloatValueFloor;
 
     add("README.half",
-        "fp16 and bf16 store-half lanes: 1.5e-7 + one half-ULP, single and batch - the fp32 "
-        "engine's arithmetic stated absolutely, which is the arithmetic these lanes run, plus "
-        "the half-ULP term their store adds",
+        "fp16 and bf16 store-half lanes: 1e-7 + one half-ULP, single and batch, evaluated at "
+        "every cell from the reference and the returned value's own last digit - the published "
+        "sentence itself",
         "README accuracy contract and include/boys/boys.hpp",
 #ifdef BOYS_GATE_FP16
-        verdictOf({kF16Single, kF16Orders, kBf16Single, kBf16Orders}) == Verdict::Verified
-            ? Verdict::MetOverDomain
-            : verdictOf({kF16Single, kF16Orders, kBf16Single, kBf16Orders}),
-        worstOf({kF16Single, kF16Orders, kBf16Single, kBf16Orders}),
-        "the arguments where |F_n(x)| > 1e-7 + one half-ULP of the returned value, and no "
-        "others - the restriction the half lanes' paragraph in docs/lane-contract.md states. "
-        "The row judges at that base, which is the region target the half lanes' fits are cut "
-        "for and is tighter than the 1.5e-7 the library publishes for them, so its domain is "
-        "wider than the published claim's and a pass here is the stronger result",
+        verdictOf({kF16Faithful, kF16FaithfulBatch, kBf16Faithful, kBf16FaithfulBatch}),
+        worstOf({kF16Faithful, kF16FaithfulBatch, kBf16Faithful, kBf16FaithfulBatch}),
+        "every cell of the committed grid",
         "the row fails if the budget is read as claimed over the whole argument range: the "
         "counted-apart cells in LC.half.vacuous_floor are exactly the cells that reading would "
-        "turn into failures");
+        "turn into failures").figureBound = kHalfPublishedBound;
 #else
         Verdict::NotCarried,
         "no lane was called and no cell was measured: the two lanes are declared behind the "
@@ -7945,7 +8593,8 @@ int main(int argc, char** argv) {
         "nothing, and this one neither confirms nor denies it",
         {},
         "the row's subject is the fp16 and bf16 lanes; a build that carries neither has no cell "
-        "of it to judge, which is reported rather than counted as a pass");
+        "of it to judge, which is reported rather than counted as a pass").figureBound =
+        kHalfPublishedBound;
 #endif // BOYS_GATE_FP16
 
     {
@@ -8169,9 +8818,8 @@ int main(int argc, char** argv) {
     }
 
     add("LC.half.budget",
-        "the half lane stays inside 1e-7 plus one half-ULP at every order tested - the bar "
-        "the suite asserts, which is tighter than the 1.5e-7 plus one half-ULP those lanes "
-        "publish",
+        "the half lane stays inside 1e-7 plus one half-ULP at every order tested - the "
+        "published figure, which is also the bar the suite asserts; the two are one figure",
         "docs/lane-contract.md, half; CONTRIBUTING.md, the ground rules",
 #ifdef BOYS_GATE_FP16
         verdictOf({kF16Single, kF16Orders, kBf16Single, kBf16Orders}) == Verdict::Verified
@@ -8179,8 +8827,8 @@ int main(int argc, char** argv) {
             : verdictOf({kF16Single, kF16Orders, kBf16Single, kBf16Orders}),
         worstOf({kF16Single, kF16Orders, kBf16Single, kBf16Orders}),
         "the arguments where |F_n(x)| > 1e-7 + one half-ULP of the returned value, and no "
-        "others - the base the half lanes' fits are cut for, tighter than the 1.5e-7 the "
-        "library publishes for them",
+        "others - the published base, and also the figure the half lanes' fits are placed "
+        "against",
         "the row fails if a cell inside that domain delivers more than the bound, or if the "
         "domain's edge moves down to arguments where the return is the format's floor: the "
         "counts are in LC.half.vacuous_floor").figureBound = kBoundHalfBase;
@@ -8314,14 +8962,13 @@ int main(int argc, char** argv) {
         add("LC.half.worst_cell",
             "both formats' worst cells were measured against a 45-digit reference over every "
             "argument either format can represent and every order - a 16-bit input is a finite "
-            "set, so that sweep is exhaustive rather than dense: 0.9993 of the gate's internal "
-            "1e-7 plus half-ULP test slot for the 16-bit format, a margin of 0.07 per cent, and "
+            "set, so that sweep is exhaustive rather than dense: 0.9993 of the published "
+            "1e-7 plus half-ULP bound for the 16-bit format, a margin of 0.07 per cent, and "
             "0.99992 for the 16-bit brain-float format, a margin of 0.008 per cent; a sparser "
             "grid understates them, the committed reference grid reading 0.999 and 0.9994 of "
-            "the same slot, and the fractions are not fractions of the published 1.5e-7 plus "
-            "half-ULP contract. The deposit is the v5.1.1 record of the scalar store-half "
-            "entries; the default fp16 entry has changed since, and no exhaustive rerun at "
-            "this release is deposited",
+            "the same bound, which is also the bar the suite asserts. The deposit is the "
+            "v5.1.1 record of the scalar store-half entries; the default fp16 entry has changed "
+            "since, and no exhaustive rerun at this release is deposited",
             "docs/lane-contract.md, half; the deposited sweep tests/data/half-sweep/ "
             "(results.json, README.md, NOTE.md; the harness and oracle stay with the deposit)",
             sparserBelow ? Verdict::Verified : Verdict::Exceeded,
@@ -8332,7 +8979,8 @@ int main(int argc, char** argv) {
             "(0.99990, 0.99993) for bfloat16, or if this gate's sparser grid stops rounding to "
             "the 0.999 and 0.9994 the sentence writes at its single entries or stops reading "
             "below them - the direction the document states for a sparser grid; a missing "
-            "record fails the row with the path it looked for");
+            "record fails the row with the path it looked for").figureBound =
+            kHalfPublishedBound;
     }
 #else
     // The published cell, the sweep's worst cell and their margin are all readings
@@ -8342,14 +8990,13 @@ int main(int argc, char** argv) {
     add("LC.half.worst_cell",
         "both formats' worst cells were measured against a 45-digit reference over every "
         "argument either format can represent and every order - a 16-bit input is a finite "
-        "set, so that sweep is exhaustive rather than dense: 0.9993 of the gate's internal "
-        "1e-7 plus half-ULP test slot for the 16-bit format, a margin of 0.07 per cent, and "
+        "set, so that sweep is exhaustive rather than dense: 0.9993 of the published "
+        "1e-7 plus half-ULP bound for the 16-bit format, a margin of 0.07 per cent, and "
         "0.99992 for the 16-bit brain-float format, a margin of 0.008 per cent; a sparser "
         "grid understates them, the committed reference grid reading 0.999 and 0.9994 of the "
-        "same slot, and the fractions are not fractions of the published 1.5e-7 plus half-ULP "
-        "contract. The deposit is the v5.1.1 record of the scalar store-half entries; the "
-        "default fp16 entry has changed since, and no exhaustive rerun at this release is "
-        "deposited",
+        "same bound, which is also the bar the suite asserts. The deposit is the v5.1.1 "
+        "record of the scalar store-half entries; the default fp16 entry has changed since, "
+        "and no exhaustive rerun at this release is deposited",
         "docs/lane-contract.md, half; the deposited sweep tests/data/half-sweep/",
         Verdict::NotCarried,
         "not measured: neither the published cell nor either format's sweep exists in this "
@@ -8357,7 +9004,7 @@ int main(int argc, char** argv) {
         "row's claim is about a lane, and this build carries no lane to measure it on",
         {},
         "the row's subject is the fp16 and bf16 lanes; a build that carries neither reports the "
-        "claim as one it does not carry rather than passing it");
+        "claim as one it does not carry rather than passing it").figureBound = kHalfPublishedBound;
 #endif // BOYS_GATE_FP16
 
     // The document's share is the one at the worst cell, and the worst cell is the one the sweep
@@ -8449,8 +9096,7 @@ int main(int argc, char** argv) {
             bf16Single.vacuousZero,
             bf16Single.vacuous - bf16Single.vacuousZero),
         "the arguments where |F_n(x)| > 1e-7 + one half-ULP of the returned value - the "
-        "domain a base the half lanes' fits are cut for carves, tighter than the 1.5e-7 the "
-        "library publishes and so wider than the published claim, and no others",
+        "domain the published base carves, and no others",
         "the row fails if the document ever reads as claiming accuracy past that ceiling - a "
         "claim over the whole argument range would make every point past the ceiling a "
         "failure, and the counters above are the number of them; it also fails if a point "
@@ -8749,7 +9395,7 @@ int main(int argc, char** argv) {
 
     add("code.half_simd_cells",
         "the 8-wide half-I/O region kernels hold the published half-lane budget "
-        "(1.5e-7 plus one half-ULP) on the region each documents as its precondition",
+        "(1e-7 plus one half-ULP) on the region each documents as its precondition",
         "src/boys_simd.cpp, region-partitioned kernels",
 #ifdef BOYS_GATE_FP16
         (kSimdTierTarget && boys::BoysAvx2Available())
@@ -9420,7 +10066,21 @@ int main(int argc, char** argv) {
         const double d13Value = at < count ? ref.v[ref.Index(nmax, at)] : 0.0;
         const double d13F0 = at < count ? ref.v[ref.Index(0, at)] : 0.0;
         const double d13X = at < count ? ref.x[at] : 0.0;
-        const double d13Got = at < count ? boys::BoysSingle(nmax, d13X) : 0.0;
+        // The sentence's delivered-error figure is the bare arm's, and the default entries run
+        // that arm above the grid's hi-bound, so the default entry's value at this cell carries
+        // the figure the sentence states.
+        double d13Ladder[boys::kMaxBoysOrder + 1] = {};
+        double d13Got = 0.0;
+        double d13Default = 0.0;
+
+        if (at < count)
+        {
+            boys::BoysAllOrdersWithFarRepresentation<
+                boys::FarRepresentation::kAsymptoticRecurrence>(nmax, d13X, d13Ladder);
+            d13Got = d13Ladder[nmax];
+            d13Default = boys::BoysSingle(nmax, d13X);
+        }
+
         const double d13Bound = kBoundSingleA * d13F0;
         const double d13Err = at < count ? std::abs(d13Got - d13Value) : 0.0;
         const double boundOverValue = d13Value > 0.0 ? d13Bound / d13Value : 0.0;
@@ -9437,21 +10097,26 @@ int main(int argc, char** argv) {
             && std::abs(errOverValue - 1.40) <= 0.01 && std::abs(errOverBound - 0.288) <= 0.001;
 
         add("LC.double.worst_cell",
-            "in between the bound 1e-13 x F_0(x) permits 4.85 times the value at the worst cell, "
-            "n = 32, x = 31 - 1e-13 x 0.15917105461020217 = 1.5917105461020217e-14 against the "
-            "value 3.2822575294956117e-15 - and the delivered error there measured 1.40 times the "
-            "value, 4.582e-15, 0.288 of the bound",
+            "The bound 1e-13 x F_0(x) permits 4.85 times the value at the worst cell, n = 32, "
+            "x = 31: 1e-13 x 0.15917105461020217 = 1.5917105461020217e-14 against the value "
+            "3.2822575294956117e-15. The delivered error reaches 3.496e-14 of F_n(x) at the worst "
+            "cell of the committed grid, n = 32 and x = 0.0583. The default far arm, the bare "
+            "asymptotic ladder, delivers the bound's worst cell at 0.288 of it: 4.582e-15 against "
+            "3.282e-15, 1.40 times the value, so the bound's relative arm is the one it does not "
+            "hold there. The corrected seed, named kCorrectedSeed, holds a 2^-45 relative figure "
+            "and delivers that cell to about 1e-15 relative",
             "docs/mainpage.md, the accuracy contract - the bound's shadow at the worst cell",
             reproduced ? Verdict::Verified : Verdict::Exceeded,
             Fmt("the documented cell is the grid argument x = %.17g, which prints as 31 at the "
                 "six significant digits the documents use; it is the argument whose F_0 = %.17g "
                 "and F_32 = %.17g are the two numbers the sentence writes. The bound "
-                "1e-13 F_0 = %.17g permits %.6f times the value (document 4.85). BoysSingle(32, "
-                "x) delivers %.17g, an error of %.6g: %.6f times the value (document 1.40) and "
-                "%.6f of the bound (document 0.288). The grid also carries the exact 31.0, a "
-                "different argument one representable step away, where the same call lands "
-                "%.3g of that cell's value from it - the asymptotic form reads differently at "
-                "the two, and the sentence's own pair of figures names the cell above",
+                "1e-13 F_0 = %.17g permits %.6f times the value (document 4.85). The bare arm's "
+                "entry delivers %.17g, an error of %.6g: %.6f times the value (document 1.40) and "
+                "%.6f of the bound (document 0.288); the default entry delivers %.17g there, "
+                "%.3g of the value in relative terms. The grid also carries the exact 31.0, a "
+                "different argument one representable step away, where the default call lands "
+                "%.3g of that cell's value from it - the fitted table answers there, and the "
+                "sentence's own pair of figures names the cell above",
                 d13X,
                 d13F0,
                 d13Value,
@@ -9461,6 +10126,8 @@ int main(int argc, char** argv) {
                 d13Err,
                 errOverValue,
                 errOverBound,
+                d13Default,
+                d13Value > 0.0 ? std::abs(d13Default - d13Value) / d13Value : 0.0,
                 exactRel),
             "the named cell, n = 32 and x = 31, on the committed reference grid, located by the "
             "sentence's F_0 and F_32; the lane's whole-domain reading is the README.double.single "
@@ -9517,9 +10184,8 @@ int main(int argc, char** argv) {
             .figureBound = kFitBar;
     }
 
-    // H07 - the half budget's ceiling, read on the returned value and at the published 1.5e-7
-    // base, which is what the sentence states; the 1e-7 base elsewhere in this book is the
-    // suite's tighter bar, a different object.
+    // H07 - the half budget's ceiling, read on the returned value and at the published 1e-7
+    // base, which is what the sentence states and also the bar the suite asserts.
     struct ReturnedFloorReading {
         std::size_t cells = 0;
         std::size_t above = 0;
@@ -9642,7 +10308,7 @@ int main(int argc, char** argv) {
 
         add("LC.half.returned_value_floor",
             "below a certain size the lane returns nothing usable: the bound holds only where the "
-            "result is larger than 1.5e-7 plus half a representable digit, and the bound is "
+            "result is larger than 1e-7 plus half a representable digit, and the bound is "
             "claimed over those larger arguments and over no others - for the 16-bit format the "
             "return below that size is a subnormal 16-bit number and then exactly zero, while the "
             "brain-float format, whose exponent range is a 32-bit float's, keeps normal returns "
@@ -9656,7 +10322,7 @@ int main(int argc, char** argv) {
                               "closed - so the returned value the sentence is about was never "
                               "produced here. The claim is neither confirmed nor denied")
                 : Fmt("read on the returned value, which is the sentence's object, and at the "
-                      "published 1.5e-7 base, which is not this book's 1e-7 suite bar: fp16 "
+                      "published 1e-7 base, which is also the bar the suite asserts: fp16 "
                       "%zu cells, %zu returns above the threshold (the bound's domain; %zu of "
                       "them subnormal yet inside it), %zu of those outside the bound, worst "
                       "%.6g of the bound at (n=%d, x=%.6g); %zu returns at or below it, all "
@@ -9664,7 +10330,7 @@ int main(int argc, char** argv) {
                       "descent holds there. bf16 %zu cells, %zu above (worst %.6g at n=%d, "
                       "x=%.6g), %zu outside, and %zu below of which %zu are the format's zero "
                       "and %zu are normal - the brain-float format's exponent range is a "
-                      "32-bit float's, so a bf16 return under 1.5e-7 is not subnormal, which "
+                      "32-bit float's, so a bf16 return under 1e-7 is not subnormal, which "
                       "is the document's own qualification in the paragraph below. Cells whose "
                       "true value exceeds the threshold while the return falls below it, and "
                       "so outside the claimed domain: fp16 %zu (largest such value %.4g at "
@@ -9945,16 +10611,16 @@ int main(int argc, char** argv) {
         {"D01", "README.double.batch", "README.md", "lines 291-293, the bound's first paragraph",
          "For every `n <= 32` and every `x >= 0` the error of a returned value is at or below **`1e-13 · F_0(x)`** — the ladder's first rung scaled by `1e-13`, not the value the caller asked for.",
          "1e-13"},
-        {"F01", "README.float", "README.md", "lines 317-320, the float lane's figure",
+        {"F01", "README.float", "README.md", "lines 319-322, the float lane's figure",
          "The float lane's figure carries a floor of its own for the same reason: binary32 arithmetic on values of order one leaves about `1e-7` behind whatever the value is, so that lane states the larger of `2^-22 · F_n(x)` and the `1.5e-7` it already published, plus `1e-7` in the plain-reciprocal form.",
-         "2^-22"}, // the base bound the row is judged at; 1.5e-7 is the value floor and 1e-7 the plain-reciprocal term beside it
-        {"H01", "README.half", "docs/mainpage.md", "lines 219-219, the lanes table",
-         "| fp16 / bf16 | ≤ 1.5e-7 + ½ ULP, or ≤ 2.5e-7 + ½ ULP in the plain-reciprocal form — this lane's figure is the fp32 engine's arithmetic stated absolutely, and it is left as it was: it is already a term of the value's own digit beside a floor, and it is looser than the floor the float lane's figure keeps |",
-         nullptr}, // the sentence publishes 1.5e-7, but the suite asserts the tighter 1e-7 bar, so the row is not judged at the quoted figure
-        {"D13", "LC.double.worst_cell", "docs/mainpage.md", "lines 199-202, the accuracy contract",
-         "in between the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15, and the delivered error there measured 1.40 times the value, 4.582e-15, 0.288 of the bound.",
+         "1.5e-7"}, // the max form's binding figure at the gate's worst float cell, which is the row's base; 2^-22 is the relative arm of the same sentence
+        {"H01", "README.half", "docs/mainpage.md", "lines 221-221, the lanes table",
+         "| fp16 / bf16 | ≤ 1e-7 + ½ ULP, or ≤ 2e-7 + ½ ULP in the plain-reciprocal form — the lane's base is above the fp32 engine's measured delivered worst of 6.36e-8, and the half digit is the term the store adds; the suite asserts this bar |",
+         "1e-7"}, // the published base the faithful row is judged at
+        {"D13", "LC.double.worst_cell", "docs/mainpage.md", "lines 197-204, the accuracy contract",
+         "the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15. The delivered error reaches 3.496e-14 of `F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. The default far arm, the bare asymptotic ladder, delivers the bound's worst cell at 0.288 of it: 4.582e-15 against 3.282e-15, 1.40 times the value, so the bound's relative arm is the one it does not hold there. The corrected seed, named `kCorrectedSeed`, holds a 2^-45 relative figure and delivers that cell to about `1e-15` relative.",
          "1e-13"}, // the bound the sentence's cell is a fraction of; 4.85, 1.40 and 0.288 are readings against it
-        {"P02", "native.half.suite_worst", "docs/mainpage.md", "lines 311-312, the native half lane",
+        {"P02", "native.half.suite_worst", "docs/mainpage.md", "lines 313-314, the native half lane",
          "The native half lane is the one lane whose figure is not a fraction of the value: it is stated in ULP of the returned value, ≤ 8 ULP, measured at a worst of 4.3.",
          "8"}, // the ≤ 8 ULP bound; 4.3 is the measured worst stated beside it
         {"D07", "LC.double.ceiling", "docs/lane-contract.md", "lines 140-142, the double lane",
@@ -9985,36 +10651,36 @@ int main(int argc, char** argv) {
          "The other two deliver 1.92e-07 and 1.95e-07, which is their 32-bit accumulator's own floor.",
          nullptr}, // the same delivered pair; the lane's bound figure is X05's row
         {"H02b", "LC.half.budget", "CONTRIBUTING.md", "lines 22-23, the ground rules",
-         "1e-7 plus one half-ULP for fp16 and bf16. This is the bar the suite asserts, and it is tighter than the 1.5e-7 plus one half-ULP those lanes publish;",
-         "1e-7"}, // the bar the suite asserts; 1.5e-7 is the lanes' published figure the sentence contrasts it with
+         "1e-7 plus one half-ULP for fp16 and bf16. This is the published figure and the bar the suite asserts; the two are one figure;",
+         "1e-7"}, // the published base, which is the bar the suite asserts
         {"H04", "LC.half.worst_cell", "docs/lane-contract.md", "lines 647-667, the half lane",
-         "Both figures below were measured against a 45-digit reference, over every argument either format can represent and every order: a 16-bit input is a finite set, so that sweep is exhaustive rather than dense, and it is the instrument the two figures rest on. The fractions are of the accuracy gate's internal test slot, `1e-7` plus half an ULP of the returned value, and **not** of the published `1.5e-7` plus half-ULP contract this lane states above: the slot is the tighter bar the suite asserts, and a fraction of it is not a fraction of the published figure. A sparser grid understates them — the committed reference grid reads 0.999 of the slot for the 16-bit format and 0.9994 for the brain-float one, and both figures here are worse. For the 16-bit format the worst case is **0.9993 of the slot**, a margin of 0.07 per cent. For the 16-bit brain-float format the worst case is **0.99992 of the slot**, a margin of 0.008 per cent, against the 16-bit format's 0.07. At that distance the representation term is very nearly the whole slot, and the arithmetic term has almost nothing left to spend. One extra step of error anywhere in the lane therefore pushes a result over its bound. Treat this lane as inside its bound with nothing to spare. **The sweep is the v5.1.1 record, and it is not a measurement of this release's default entry.** The record is deposited under `tests/data/half-sweep`; it measured the scalar store-half entries, `BoysSingleF16` and `BoysSingleBf16`, at tag `v5.1.1`. The default fp16 entry has changed since that record, and no exhaustive rerun at this release is deposited: the ratios above are the record's measurements of the entries it names, and the accuracy gate's committed grid is what this release re-measures.",
-         nullptr}, // the sentence states fractions of the gate's internal slot (0.9993, 0.99992), not the bound itself
+         "The fractions are of the published `1e-7` plus half-ULP bound this lane states above, which is also the bar the suite asserts.",
+         "1e-7"}, // the published base the fractions (0.9993, 0.99992) are taken against; the half-ULP term is the other part of the bound
         {"H06", "LC.half.representation_share", "docs/lane-contract.md", "lines 657-659, the half lane",
-         "At that distance the representation term is very nearly the whole slot, and the arithmetic term has almost nothing left to spend.",
+         "At that distance the representation term is very nearly the whole bound, and the arithmetic term has almost nothing left to spend.",
          nullptr}, // no numeric figure: the sentence states a relation, not a bound
         {"H07", "LC.half.returned_value_floor", "docs/lane-contract.md", "lines 673-676, the half lane",
-         "**Below a certain size the lane returns nothing usable.** The bound holds only where the result is larger than `1.5e-7` plus half a representable digit. Smaller than that, the returned value becomes a subnormal 16-bit number, and then exactly zero. **The bound is claimed over those larger arguments and over no others.**",
-         "1.5e-7"}, // the value floor, the constant the row's threshold is built from; "half a representable digit" is the other term
+         "**Below a certain size the lane returns nothing usable.** The bound holds only where the result is larger than `1e-7` plus half a representable digit. Smaller than that, the returned value becomes a subnormal 16-bit number, and then exactly zero. **The bound is claimed over those larger arguments and over no others.**",
+         "1e-7"}, // the published value floor, the constant the row's threshold is built from; "half a representable digit" is the other term
         {"H08", "LC.half.range_from_order3", "docs/lane-contract.md", "lines 678-681, the half lane",
          "For 16-bit floats the point where the bound stops being useful is at arguments well inside the usable range, and it moves with the order. Orders 3, 4 and 5 still return usable values across the whole of the large-argument range; **the claim that every argument is past the threshold holds from order 6 upward**.",
          nullptr}, // the figures are an order threshold (3, 4, 5 and 6), not a bound
         {"P06", "LC.packed.rescale_exact", "docs/lane-contract.md", "lines 726-727, packed half",
          "Rescaling each order buys range and no accuracy. The rescaling is exact, so a rescaled lane returns bit-identical results to an unscaled one.",
          nullptr}, // no numeric figure: the sentence states bit-identity, not a bound
-        {"P09", "code.half_simd_cells", "src/boys_simd.cpp", "lines 373-375, the comment on the individual bound",
-         "// The 8-wide half-I/O region kernels hold the published half-lane budget // (1.5e-7 plus one half-ULP) on the region each documents as its precondition, // on the x86_64 targets that carry those kernels.",
+        {"P09", "code.half_simd_cells", "src/boys_simd.cpp", "lines 449-451, the comment on the individual bound",
+         "// The 8-wide half-I/O region kernels hold the published half-lane budget // (1e-7 plus one half-ULP) on the region each documents as its precondition, // on the x86_64 targets that carry those kernels.",
          nullptr}, // no numeric figure: the sentence states the bound's form without a number the row is judged at
-        {"P12", "code.half_simd_budget", "src/boys_simd.cpp", "lines 381-383, the comment on the shared half-I/O kernels",
-         "The 8-wide half-I/O region kernels never drift from the certified scalar half // lane by a value the internal 1e-7 fit budgets cannot absorb, on the x86_64 // targets that carry those kernels.",
+        {"P12", "code.half_simd_budget", "src/boys_simd.cpp", "lines 457-459, the comment on the shared half-I/O kernels",
+         "The 8-wide half-I/O region kernels never drift from the certified scalar half // lane by a value the 1e-7 fit budgets cannot absorb, on the x86_64 // targets that carry those kernels.",
          nullptr}, // no numeric figure: the sentence states a pair-sum relation
-        {"P10", "code.no_vector_fallback", "src/boys_simd.cpp", "lines 643-646, the no-vector fallback comment",
+        {"P10", "code.no_vector_fallback", "src/boys_simd.cpp", "lines 719-722, the no-vector fallback comment",
          "// A target with no vector engine compiled in: the same entry points, defined against the // certified scalar lanes. Each returns the certified scalar lane's value bit for bit at the same // argument, over the region the entry documents as its precondition and every supported order; // the region contract stays a sufficient precondition, just not a required one.",
          nullptr}, // no numeric figure: the sentence states bit-identity with the certified scalar lane
         {"P01", "native.half.bound", "docs/lane-contract.md", "lines 687-688, packed half",
          "**Within 8 of the last representable digits of the returned value**, worst measured 4.243, for arguments at or above x = 28.984375.",
          "8"}, // the 8 ULP bound; 4.243 is the measured worst stated beside it
-        {"P11", "code.half_domain_stop", "include/boys/boys_decl.hpp", "lines 1992-1996, the half lanes' comment",
+        {"P11", "code.half_domain_stop", "include/boys/boys_decl.hpp", "lines 1995-1999, the half lanes' comment",
          "The bound is /// claimed only over the arguments where |F_n(x16)| exceeds it, and no accuracy /// is claimed past that ceiling: in f16 the return there is a subnormal number, /// then exactly zero, with the bound met by the format's floor rather than by the /// lane - see the contract table in the file preamble.",
          nullptr}, // no numeric figure: the sentence scopes the bound's domain
         {"P07", "native.half.ceiling", "docs/lane-contract.md", "lines 727-728, packed half, the exponent range",
@@ -10053,7 +10719,7 @@ int main(int argc, char** argv) {
         {"P04", "LC.packed.representation_cost", "docs/lane-contract.md", "lines 694-696, packed half",
          "the worst cell this lane's own suite finds is 4.243 of those digits against the half-ULP the other lane budgets, which is **8.5 times** its representation allowance.",
          nullptr}, // the figures (4.243, 8.5 times) are readings against the bound, not the bound itself
-        {"A03", "LC.regionC.asym_relative", "docs/lane-contract.md", "lines 1435-1438, region C, the boundary",
+        {"A03", "LC.regionC.asym_relative", "docs/lane-contract.md", "lines 1440-1443, region C, the boundary",
          "Below about x = 16 the asymptotic form is outside the range where it is valid, and the error grows smoothly there, with no sudden jump. But the size of the error is real, and below that boundary it is stated **relative to the function's own value**: the largest such error is **5.6e4**, at order 32 and x = 14.0468, and at x = 15.936 the same quantity is **5.6e3**.",
          nullptr}, // the figures are the measured relative errors the row reports, not a bound it is judged at
     };
@@ -16940,8 +17606,9 @@ int main(int argc, char** argv) {
              boys::detail::kScaledFarX1},
             {"scaled table",
              "C, at and above the table's right edge, the named entry",
-             "the recurrence's figure: outside its span the table is the default entry outright, "
-             "so the join at kScaledFarX1 is measured rather than assumed",
+             "the contract's bar: outside its span the table answers as the default entry does, "
+             "which is now the corrected seed, so the join at kScaledFarX1 is measured against "
+             "the F_0-scaled bar rather than assumed",
              kBoundSingleC,
              kFarFigureOfRung,
              boys::FarRepresentation::kScaledTable,

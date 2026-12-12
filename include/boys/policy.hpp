@@ -380,10 +380,9 @@ concept EvalPolicyLike = requires {
 ///    caller builds against, and its budget cell is inert;
 ///  - the **float** lane reads the budget, and its own is \c BoysBudget::kFloat;
 ///  - the **half** lanes (fp16 and bf16) are one engine under the tighter
-///    \c BoysBudget::kFp16 budget, which cuts their fits for a 1e-7 region target
-///    rather than the float lane's. That is not an accuracy they can publish: they
-///    run the float lane's arithmetic and store what it returns, so their published
-///    figure is the fp32 engine's arithmetic stated absolutely, 1.5e-7, plus the half-ULP term the store adds - 2^-11 for
+///    \c BoysBudget::kFp16 budget, which cuts their fits for a 1e-7 target
+///    rather than the float lane's. Their published figure is that 1e-7 base -
+///    above the fp32 engine's measured delivered worst of 6.36e-8 - plus the half-ULP term the store adds - 2^-11 for
 ///    the binary16 store, 2^-8 for the bfloat16 one;
 ///  - \c DefaultPolicyFp16 and \c DefaultPolicyBf16 denote one and the same policy
 ///    type - one engine, one budget, and no cell of a policy is a format - and

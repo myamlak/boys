@@ -4,6 +4,37 @@ What changed between released versions of this library, newest first. The versio
 lives in one place, `CMakeLists.txt`'s `project(boys VERSION ...)`; `boys::VersionString()` answers it
 at run time.
 
+## 5.4.0
+
+**The four ordinary host lanes' published sentences are bound by faithful rows.** The gate now
+evaluates each sentence at every cell of the committed grid: the double lane's `1e-13 F_0(x)`, the
+single lane's larger of `2^-22 F_n(x)` and `1.5e-7`, and the half lanes' `1e-7` plus half a ULP of
+the returned value. The cells are judged against the reference value (and the returned value's own
+last digit), not a proxy constant. The older region-budget rows stay: they are the placement
+budgets the fits were cut against, which is a different statement from the published sentence.
+
+**The half lanes' published figure is tightened to the bar the suite asserts.** The fp16 and bf16
+bound moves from `1.5e-7` to `1e-7` plus one half-ULP of the returned value: the base is above the
+fp32 engine's measured delivered worst of `6.36e-8`, and the half digit is the term the store
+adds. The exhaustive sweep's margins are now margins against the published bound itself, `0.9993`
+of it for fp16 and `0.99992` for bf16. The old figure would have passed a return of zero at the
+cell whose honest error is `1.539e-7`; the tightened bound, `1.298e-7` there, rejects it.
+
+**The far region's default stays the bare asymptotic ladder.** `kDefaultFarRepresentation` is
+`kAsymptoticRecurrence`: one table read and two multiplies an order, the arm whose tail the
+published F_0-scaled bound covers over the default entries' span, where its worst measured cell
+is n = 32, x = `kFlatHi`, at 0.288 of the bound. The corrected seed remains served by name
+(`kCorrectedSeed`), holding a 2^-45 relative figure over `[kX1, inf)` at the price of a correction
+read, an accurate exponential and a division-form step an order, which the default does not pay.
+`BoysFarRepresentations` carries each arm's figure and the form it is stated in: `1e-13` of
+`F_0(x)` for the asymptotic recurrence, `1.776e-15` relative for the scaled table's span, and
+`2.842e-14` relative for the corrected seed. Every plain host entry's far ladder (arguments above
+the grid's hi-bound; the fit answers at the bound itself), the arguments lane and the region-C
+measurement lane run the default arm at the policy's division form.
+
+**The accuracy gate's recorded run is regenerated** at this default, with the faithful rows
+printed beside the region rows.
+
 ## 5.3.7
 
 **Two delivered figures corrected, and the transform row now measures its worst point.**

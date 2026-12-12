@@ -545,11 +545,12 @@ enum class BoysBudget : std::uint8_t {
     /// published bound, which is stated as a fraction of the value.
     kFloat = 0,
 
-    /// The fp16/bf16 engine's 1e-7 region target. The half lanes run the float
-    /// lane's engine with the fits cut for the tighter target, and what they
-    /// publish is the fp32 engine's own arithmetic stated absolutely, 1.5e-7,
-    /// plus the half-ULP term their store adds: a budget is what the cuts are
-    /// placed against, not a bound a caller is given.
+    /// The fp16/bf16 engine's 1e-7 fit target. The half lanes run the float
+    /// lane's engine with the fits cut for this target, and what they publish is
+    /// 1e-7 - the target their arithmetic is measured to meet, above the fp32
+    /// engine's delivered worst of 6.36e-8 - plus the half-ULP term their store
+    /// adds: a budget is what the cuts are placed against, and the published
+    /// bound is that base plus the store's term.
     kFp16 = 1,
 };
 
@@ -661,15 +662,15 @@ inline const char* MulAddRouteName(MulAddRoute route) noexcept;
 /// are ranked by measurement rather than by construction.
 ///
 /// **A named representation serves the arguments it covers and changes nothing
-/// else.** \c kAsymptoticRecurrence is the bare ladder above the fitted grid's
-/// hi-bound, \c [kFlatHi, inf), at the default entry's values: the same seed the
-/// other two arms read with the series' own terms, and neither of the two repairs,
-/// so it is the one arm whose error is the region's own rather than a fit's or a
-/// table's, and the fitted regions below its span answer as they do under every name
-/// on this axis. \c kScaledTable serves the arguments in \c [kScaledFarX0,
-/// kScaledFarX1) from the stored scaled table and is the default entry's elsewhere,
-/// so every argument a caller may pass is answered under either name and the values
-/// outside the table's span are the same under both.
+/// else.** \c kAsymptoticRecurrence is the bare ladder over \c [kFlatHi, inf):
+/// the closed form's seed with the series' own terms and neither of the two
+/// repairs, so it is the one arm whose error is the region's own rather than a
+/// fit's or a table's, and the default entry answers below its span as it does
+/// under every name on this axis. \c kScaledTable serves the arguments in
+/// \c [kScaledFarX0, kScaledFarX1) from the stored scaled table and leaves the
+/// default entry answering elsewhere, so every argument a caller may pass is
+/// answered under either name and the values outside the table's span are the
+/// default entry's under both.
 ///
 /// \ingroup boys
 enum class FarRepresentation : std::uint8_t {
@@ -719,22 +720,20 @@ const char* FarRepresentationName(FarRepresentation representation) noexcept;
 /// build does not serve. Those are one statement here and not two: every member of the axis is
 /// served, so what the fallback answers is a value that is no member of the enum at all.
 ///
-/// **The bare ladder, chosen for what it costs and priced where it is written.** The
-/// asymptotic series' terms are the region's cheapest arithmetic - one table read and
-/// two multiplies an order, no exponential and no chain - and what they deliver is the
-/// series' own tail. Under the published bound, the larger of `1e-13 F_n(x)` and
-/// `1e-13 F_0(x)`, the tail holds it wherever the arm is asked for: over
-/// `[kFlatHi, inf)` its worst measured cell is n = 32, x = `kFlatHi`, at 0.288 of the
-/// bound and a 3.47x margin. The one place the bare ladder fell outside the bound
-/// under the old 29.0 hi-bound was the sliver `(29.0, 29.9290065]`, and the fitted
-/// grid serves that sliver once the hi-bound is `kFlatHi`. What the tail does not
-/// hold is the bound's relative arm, and that is the price this choice pays: near the
-/// series' knee the tail is the term (0.78 of the value at n = 28, x = 29) and at
-/// n = 32 its error is 1.4e13 times `1e-13 F_n(x)`, so a caller reading relative to
-/// F_n(x) needs `kCorrectedSeed` - the same arithmetic with the seed's error carried
-/// and the term restored, reading 0.0197 of `1e-13 F_n(x)` over the span where it
-/// serves. The scaled table is ranked against both by the option probe, which has not
-/// run.
-inline constexpr FarRepresentation kDefaultFarRepresentation = FarRepresentation::kAsymptoticRecurrence;
+/// **The bare ladder, because the default entries enter the region where its tail holds.** The
+/// bare asymptotic recurrence is the closed form's seed with the series' own terms: one table
+/// read and two multiplies an order, and the cheapest of the three arms. Its guarantee is the
+/// published absolute bound, not its relative arm. Over the arm's own span, `[kFlatHi, inf)`,
+/// its worst measured cell is n = 32, x = `kFlatHi`, at 0.288 of the bound and a 3.47x margin;
+/// the default entries enter the span above `kFlatHi`, because the fitted grid's last argument
+/// is `kFlatHi` itself. The relative arm is the one it does not hold near the series' knee: at
+/// n = 32 just above x = 31 its error is 1.396 relative. The corrected seed
+/// repairs both defects and holds a 2^-45 relative figure over `[kX1, inf)`, at the price of
+/// one correction read and one exponential per call and a division-form step an order. It is
+/// served by name for a caller who wants that reading, and the default does not pay for it.
+/// The scaled table is the third arm. All three are measured by the gate's far-field book and
+/// named by `BoysFarRepresentations`, which carries each arm's figure and its form.
+inline constexpr FarRepresentation kDefaultFarRepresentation =
+    FarRepresentation::kAsymptoticRecurrence;
 
 } // namespace boys

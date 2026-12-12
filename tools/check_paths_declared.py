@@ -1021,7 +1021,7 @@ REPAIRED = "include/boys/boys_impl.hpp::CorrectedSeedLadder"
 # would report the row rather than the omission. That is the check working, and the control must not paper
 # over it by naming a site the tree does not have.
 CONTROL_BAR = "tests/boys_accuracy_gate.cpp :: kBoundSingleC"
-CONTROL_SITE = "tests/boys_test.cpp :: BoysTest.CorrectedSeedIsSelectableAndNotSelected"
+CONTROL_SITE = "tests/boys_test.cpp :: BoysTest.BareLadderIsTheFarDefaultAndCorrectedSeedIsSelectable"
 
 
 def control(root: pathlib.Path) -> int:

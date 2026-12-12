@@ -22,14 +22,15 @@ judged every cell against that one figure. At `n = 32, x = 29`, F is 1.93e-14 an
 that form passed the cell. Read relative to F, the same cell is **2.55 times the true value**. The
 ladder-scaled bound holds there (the uniform grid, `FitGranularity::kUniform`, serves that argument:
 its hi-bound is `kFlatHi`, 31.0). That is what the ladder-scaled form binds and the absolute form did
-not: a budget spent where the value is tiny is spent where nothing needs it. What the same form does
-not give is a figure the returned value holds to in its own right: on the committed grid the double
-entries' delivered error is 3.496e-14 of `F_n(x)` at the worst cell below the region-C boundary,
-`x = 28.98933773882074`, and at `n = 32` it is under `1e-13` of the value again above `x ≈ 93`;
-between those, the bound `1e-13 · F_0(x)` permits 4.85 times the value at the worst cell,
-`n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the value
-3.2822575294956117e-15, and the delivered error there measured 1.40 times the value, 4.582e-15,
-0.288 of the bound.
+not: a budget spent where the value is tiny is spent where nothing needs it. The bound
+`1e-13 · F_0(x)` permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 ·
+0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15. On the
+committed grid the double entries' delivered error reaches 3.496e-14 of `F_n(x)` at the worst
+cell, `n = 32` and `x = 0.0583`. The bound is a budget, not a reading of what the lane delivers:
+the default far arm is the bare asymptotic ladder, which delivers that cell at 0.288 of the bound,
+4.582e-15 against 3.282e-15, and is 1.40 times the value there. The corrected seed, named
+`kCorrectedSeed`, is the arm whose worst measured relative error over the far region is 2.884e-15
+and which delivers that cell to about `1e-15` relative.
 
 B binds above the lane format's smallest normal — 2^-1022 for the double lanes, 2^-126 for the
 float ones. Below it the returned value is subnormal or zero, the format's own floor is what
@@ -48,7 +49,7 @@ tighter regions sit inside its published figure rather than beside it. Every fig
 | double single | ≤ the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` — the lane's delivered error is far below the figure over the whole fitted range, and [lane-contract.md](lane-contract.md) states the per-region budgets its fits were cut against |
 | double batch, whether the top order is the batch's or each argument's | ≤ the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` |
 | float single / batch | ≤ 2^-22 · F_n(x) + 1e-7 in the plain-reciprocal form, or ≤ 1.5e-7 + 1e-7 in that form, whichever is the larger — the lane's arithmetic is binary32 and has an absolute floor, so its figure keeps the absolute figure it published before the relative one |
-| fp16 / bf16 | ≤ 1.5e-7 + ½ ULP, or ≤ 2.5e-7 + ½ ULP in the plain-reciprocal form — this lane's figure is the fp32 engine's arithmetic stated absolutely, and it is left as it was: it is already a term of the value's own digit beside a floor, and it is the looser of the two figures wherever the float lane's relative figure falls below it |
+| fp16 / bf16 | ≤ 1e-7 + ½ ULP, or ≤ 2e-7 + ½ ULP in the plain-reciprocal form — the lane's base is above the fp32 engine's measured delivered worst of 6.36e-8, and the half digit is the term the store adds; the suite asserts this bar |
 | native half, x ≥ 28.984375 | ≤ 8 ULP of the returned value — a bound on the returned value's own last digit, which is what a relative bound is; no table, no constant, and no move |
 | CUDA fp64 | ≤ the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` — the same contract as the CPU double lanes |
 | CUDA fp32, `RegionBExp::kAccurate` (the default) | the same contract as the CPU float lanes, at the lane's own default division form |
@@ -73,10 +74,10 @@ of its far-representation bars.
 
 **Two combinations of the double lane hold the bound's ladder-scaled arm and not a figure read
 against `F_n(x)`.** The bound above is the one the lanes' own entries hold, with margin: the gate's
-recorded run puts the double lane's worst delivered error at `0.288` of it, at `n = 32, x = 31`. The
-same cell is the worst the tree's own reference grid holds read against the value — a delivered
-error of 1.396 · F_32(31) — and the grid's worst below the region-C boundary,
-`x = 28.98933773882074`, is 3.496e-14 of `F_n(x)`. Two families of cells are held by the
+recorded run puts the double lane's worst delivered error at `0.249` of it, at `n = 32, x = 10.7836`.
+The worst the tree's own reference grid holds read against the value is 3.496e-14 of `F_n(x)`, at
+`n = 32` and `x = 0.0583`, and at `n = 32` at the first double above 31 the bare asymptotic arm's
+delivered error is 1.396 · F_32(31). Two families of cells are held by the
 ladder-scaled arm and not by a figure read against `F_n(x)`:
 
 | Family | What it holds | The cell it is worst at |
@@ -126,7 +127,7 @@ is what this lane's binary32 arithmetic costs.
 
 The fp16
 and bf16 lanes run that arithmetic and round at the boundary, so the same term stands beside their
-base — which is the fp32 engine's arithmetic stated absolutely, 1.5e-7, rather than the relative
+base — 1e-7, above the fp32 engine's measured delivered worst of 6.36e-8, rather than the relative
 base the float lane now states — before the half digit above is added.
 
 `BoysAccuracyGuaranteed` takes the form as an argument and answers the figure for the form you name.
@@ -156,20 +157,22 @@ where the file's own criterion chose a cell. A run's name is `<machine>-<date>`,
 transcript is the file it wrote under `tests/data/`. The option report there is the release's
 full-protocol measurement; the default rows' own records name the runs their figures came from.
 It ranks the whole space — its tables carry every member of the scheme and partition axes, and on
-it the uniform partition leads the fp64 single class, 127.76 against 338.34 ns per argument for
+it the uniform partition leads the fp64 single class, 108.20 against 291.58 ns per argument for
 the fastest narrow row, which is on the committed Chebyshev route; the fastest rational-route
-narrow row is 471.19 (`single-batch-narrow-rational-minimax-plain-reciprocal-fp64`). The route and the packing axis
+narrow row is 427.12 (`single-batch-narrow-rational-minimax-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. The option probe below is what ranks any of them, on the machine it is run on.
 **A default's move is normally a choice between two ways of computing one answer and not between
 two accuracies**, so a version that moves one costs no accuracy at any call site that names
 nothing. The exception is the float and fp16 lanes' division forms, and they move the figure the
-better way: the plain reciprocal publishes its own 1e-7 term beside the lane's 1.5e-7 base, so the
+better way: the plain reciprocal publishes its own 1e-7 term beside the lane's base (1.5e-7 for the
+float lane, 1e-7 for the fp16 one), so the
 committed rows name the refined reciprocal, which is bit-identical to exact division and publishes
-the base alone — the tighter figure the certified-bound model's 1e-7 fit placement assumes. The
-bf16 rows carry the plain reciprocal, whose 1e-7 term sits below that format's 2^-8 half digit, so
-the figure those rows publish does not move.
+the base alone — the tighter of the two figures, and on the float lane the one the certified-bound
+model's 1e-7 fit placement assumes. The bf16 rows carry the plain reciprocal, so the division axis
+moves no bf16 figure; its 1e-7 term sits below that format's 2^-8 half digit, and those rows
+publish 2e-7 plus that digit.
 
 The rows above are bounds, and a bound is not the figure a lane delivers. Two rows are delivered at a
 different figure depending on which multiply-add the lane evaluates — one rounding or two — and the
@@ -209,10 +212,10 @@ may fuse at one call site and not at another, so the entry's report prints how m
 comparisons were bit-for-bit equal, and [lane-contract.md](lane-contract.md) carries the
 counts.
 
-The fp16 and bf16 rows are fp16 *I/O* around the fp32 engine, so their error is the engine's. Their
-figures stay as they were, and the move to a relative contract is what leaves them alone: a bound
-carried as a figure of the value's own last digit beside a term of the arithmetic is already the
-shape the move is for, and both of their terms are looser than the float lane's base.
+The fp16 and bf16 rows are fp16 *I/O* around the fp32 engine, so their error is the engine's plus
+the store's half digit. Their base is 1e-7, above the fp32 engine's measured delivered worst of
+6.36e-8, and the half-ULP term is what their store adds; the suite asserts this published figure
+itself.
 
 The native half lane (`BoysAllOrdersHalf2`, `BoysAllNF16Native`) is a different thing. It evaluates
 region C's ladder in packed binary16, one correctly rounded operation per step. That buys two
@@ -389,10 +392,11 @@ Run on the tree the run's file names, it printed this (an excerpt; the full run 
 lane and region). **Both columns are that run's own output, the `Bound claimed` one included**: the
 figures in it are the bounds the gate was judged against at the version and content the run names,
 which is older than the contract above — read the column as that run's record and not as this page's
-contract, and read the delivered column beside it the same way. **The `C` row's two figures are in
-units of the cell's own `F_n(x)`**: that row's worst cell is `n = 32, x = 31`, so it reads delivered
-`1.4 × F_32(31)` against a claimed `4.85 × F_32(31)` — the 140 % error above, beside the bound that
-carried it:
+contract, and read the delivered column beside it the same way. **Every judged row is on the
+ladder-scaled basis**: the delivered figure is the error scaled by `F_0(x)`, so it compares
+directly with the claimed coefficient. The `C` row is kept for the record and not judged, so both
+its cells are printed in the relative form at its worst cell, `n = 32, x = 31`: the relative error
+`1.4` against the relative bound `4.85` (a ratio of `0.288`).
 
 | Lane | Region | Worst delivered | Bound claimed |
 |---|---|---|---|
@@ -412,7 +416,7 @@ x = 1.0855252345349333, `band` is the rest of the range below x = 11.89984815210
 `C` are the two regions beyond that. The `Bound claimed` column carries the figure the gate judged
 each row against at that revision: the double lane's published figure, the larger of `1e-13 · F_n(x)`
 and `1e-13 · F_0(x)`, the float lane's `2^-22 · F_n(x)` floored at `1.5e-7`, and the half lanes'
-`1.5e-7` plus one half-ULP. The per-region budgets the lane's fits were placed against
+`1e-7` plus one half-ULP. The per-region budgets the lane's fits were placed against
 (`≤ 1e-15` on the per-order fits' own arguments, `≤ 3e-14` on `band`, `≤ 5.5e-14` on `C`) are
 measurements kept in [lane-contract.md](lane-contract.md), and the budgets are absolute figures in
 their own right. Region `B` is the exception: its seed was placed against
@@ -683,7 +687,8 @@ published moves.
 
 `BoysFitGranularities()` states the interval
 each partition's figures hold on, read off its own pieces and the fitted routes' domains: above that
-interval the entry runs region C's asymptotic form, which no partition replaces, so a caller reading
+interval the entry runs the default far representation, the bare asymptotic ladder, which no
+partition replaces, so a caller reading
 one of these figures against a wider range would be matching the fitted tables' promise to an error
 that is not theirs.
 

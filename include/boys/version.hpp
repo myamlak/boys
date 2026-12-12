@@ -20,13 +20,13 @@ namespace boys {
 inline constexpr int kVersionMajor = 5;
 
 /// Minor version: a compatible change, which may change bitwise outputs.
-inline constexpr int kVersionMinor = 3;
+inline constexpr int kVersionMinor = 4;
 
 /// Patch version: a compatible change that does not.
-inline constexpr int kVersionPatch = 7;
+inline constexpr int kVersionPatch = 0;
 
 /// The version as a string, "MAJOR.MINOR.PATCH".
-inline constexpr const char* kVersionString = "5.3.7";
+inline constexpr const char* kVersionString = "5.4.0";
 
 /// The library's version, as a caller queries it.
 ///

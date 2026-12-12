@@ -194,12 +194,14 @@ ladder's first rung scaled by `1e-13`. F is decreasing in the order, so the `1e-
 never the wider one.
 
 **The figure is a fraction of the ladder's first rung, so read against the value it is not uniform.**
-The bound binds by that arm wherever the order's own value is tiny, and the returned `F_n` is held to
-`1e-13` of its own value only below the region-C boundary, `x = 28.98933773882074`, and again above
-`x ≈ 93` at `n = 32`; in between the bound `1e-13 · F_0(x)` permits 4.85 times the value at the
-worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 = 1.5917105461020217e-14 against the
-value 3.2822575294956117e-15, and the delivered error there measured 1.40 times the value,
-4.582e-15, 0.288 of the bound. The contract is the ladder-scaled floor, not a constant `5.5e-14`, which the
+The bound binds by that arm wherever the order's own value is tiny: the bound `1e-13 · F_0(x)`
+permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 =
+1.5917105461020217e-14 against the value 3.2822575294956117e-15. The delivered error reaches
+3.496e-14 of `F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. The
+default far arm, the bare asymptotic ladder, delivers the bound's worst cell at 0.288 of it:
+4.582e-15 against 3.282e-15, 1.40 times the value, so the bound's relative arm is the one it does
+not hold there. The corrected seed, named `kCorrectedSeed`, holds a 2^-45 relative figure and
+delivers that cell to about `1e-15` relative. The contract is the ladder-scaled floor, not a constant `5.5e-14`, which the
 ladder-scaled figure replaces. The bound holds above the lane format's smallest normal — 2^-1022 for
 the double lanes, 2^-126 for the float ones — below which the return is subnormal or zero, the
 format's own floor is what answers there, and no accuracy is claimed. Every figure below holds for
@@ -216,7 +218,7 @@ budgets each lane's fits were cut against.
 | double single | ≤ the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` — the lane's delivered error is far below the figure over the whole fitted range, and [lane-contract.md](lane-contract.md) states the per-region budgets its fits were cut against |
 | double batch, whether the top order is the batch's or each argument's | ≤ the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` |
 | float single / batch | ≤ 2^-22 · F_n(x) + 1e-7 in the plain-reciprocal form, or ≤ 1.5e-7 + 1e-7 in that form, whichever is the larger — the lane's arithmetic is binary32, and the absolute figure it published before the relative one is the floor under it |
-| fp16 / bf16 | ≤ 1.5e-7 + ½ ULP, or ≤ 2.5e-7 + ½ ULP in the plain-reciprocal form — this lane's figure is the fp32 engine's arithmetic stated absolutely, and it is left as it was: it is already a term of the value's own digit beside a floor, and it is looser than the floor the float lane's figure keeps |
+| fp16 / bf16 | ≤ 1e-7 + ½ ULP, or ≤ 2e-7 + ½ ULP in the plain-reciprocal form — the lane's base is above the fp32 engine's measured delivered worst of 6.36e-8, and the half digit is the term the store adds; the suite asserts this bar |
 | native half, x ≥ 28.984375 | ≤ 8 ULP of the returned value — a bound on the returned value's own last digit, which is what a relative bound is; no table, no constant, and no move |
 | CUDA fp64 | ≤ the larger of `1e-13 · F_n(x)` and `1e-13 · F_0(x)` — the same contract as the CPU double lanes |
 | CUDA fp16 | ≤ 1e-7 + ½ ULP, or ≤ 2e-7 + ½ ULP in the plain-reciprocal form — the CUDA surface's own half entries, and not the host half lane's figure |

@@ -70,11 +70,11 @@ inline namespace BOYS_DETAIL_ISA_NAMESPACE {
 namespace kernel {
 
 template void CorrectedSeedLadder<DivisionForm::kExactDivision, LadderLeg::kAskingLeg>(
-    int, double, double*) noexcept;
+    int, double, double*, std::size_t) noexcept;
 template void CorrectedSeedLadder<DivisionForm::kPlainReciprocal, LadderLeg::kAskingLeg>(
-    int, double, double*) noexcept;
+    int, double, double*, std::size_t) noexcept;
 template void CorrectedSeedLadder<DivisionForm::kRefinedReciprocal, LadderLeg::kAskingLeg>(
-    int, double, double*) noexcept;
+    int, double, double*, std::size_t) noexcept;
 
 template void ScaledFarLadder<DivisionForm::kExactDivision, LadderLeg::kAskingLeg>(
     int, double, double*) noexcept;
@@ -392,9 +392,12 @@ std::span<const FarRepresentationInfo> BoysFarRepresentations() noexcept {
     // arithmetic rather than choosing an entry.
     static const std::array<FarRepresentationInfo, 3> rows = {{
         {FarRepresentation::kAsymptoticRecurrence,
-         FarRepresentationName(FarRepresentation::kAsymptoticRecurrence)},
-        {FarRepresentation::kScaledTable, FarRepresentationName(FarRepresentation::kScaledTable)},
-        {FarRepresentation::kCorrectedSeed, FarRepresentationName(FarRepresentation::kCorrectedSeed)},
+         FarRepresentationName(FarRepresentation::kAsymptoticRecurrence), 1e-13, "of F_0(x)"},
+        {FarRepresentation::kScaledTable, FarRepresentationName(FarRepresentation::kScaledTable),
+         1.7763568394002505e-15, "relative, over the table's span"},
+        {FarRepresentation::kCorrectedSeed,
+         FarRepresentationName(FarRepresentation::kCorrectedSeed), 2.842170943040401e-14,
+         "relative"},
     }};
 
     return rows;
@@ -657,16 +660,14 @@ std::span<const LaneContractInfo> BoysLaneContracts() noexcept {
          "every region, at exact division and the refined reciprocal",
          "every region under the plain reciprocal, whose extra rounding adds that form's own term "
          "beside the base"},
-        {Precision::kFp16, "fp16", 1.5e-7, 0.0, 1e-7, RegionBExp::kFast,
-         "the single-precision lane's own figure, plus half of the last representable digit of the "
-         "returned value and claimed only where the value exceeds the sum. The half lane computes "
-         "in that arithmetic and stores what it returns, so it cannot be more accurate than the "
-         "lane whose arithmetic it runs: a bar below that figure is one no conforming host can "
-         "keep, and a host whose rounding differs delivers the fit's own error through it. Beside "
-         "the base, and under the same division form: the fp16 and bf16 entries run the "
-         "single-precision engine's own bodies and round at the boundary (BoysAllOrdersF16, "
-         "boys_impl.hpp), so the plain reciprocal's larger figure on that lane - 1.75140e-07 at "
-         "n = 0, x = 9.74054909, 6.67e-8 above that lane's own worst of 1.08354e-07 - is this "
+        {Precision::kFp16, "fp16", 1e-7, 0.0, 1e-7, RegionBExp::kFast,
+         "the lane's own base, plus half of the last representable digit of the returned value and "
+         "claimed only where the value exceeds the sum. The lane runs the single-precision "
+         "engine's bodies and rounds at the boundary (BoysAllOrdersF16, boys_impl.hpp); that "
+         "engine's measured delivered worst is 6.36e-8, so 1e-7 is above the arithmetic the lane "
+         "runs, and the half digit is the term the store adds. Beside the base, and under the same "
+         "division form: the plain reciprocal's larger figure on the engine - 1.75140e-07 at "
+         "n = 0, x = 9.74054909, 6.67e-8 above the engine's own worst of 1.08354e-07 - is this "
          "lane's too, before the format's own half digit is added to it"},
         {Precision::kFp32Device, "fp32-device", 1.5e-7, 8e-8, 0.0, RegionBExp::kFast,
          "plus 8e-8 under the fast region-B exponential, which is the corrected seed's own "
@@ -733,21 +734,21 @@ std::span<const LaneContractInfo> BoysLaneContracts() noexcept {
         // This lane runs the fp16 lane's bodies at that lane's budget and differs in the format it
         // stores, so the base and the plain term are that lane's and the digit is this format's. The row
         // stands apart because the seam keys a class by the format a return carries.
-        {Precision::kBf16, "bf16", 1.5e-7, 0.0, 1e-7, RegionBExp::kFast,
-         "the single-precision lane's own figure, plus half of the last representable digit of "
+        {Precision::kBf16, "bf16", 1e-7, 0.0, 1e-7, RegionBExp::kFast,
+         "the lane's own base, plus half of the last representable digit of "
          "the returned value, which in this format is 2^-8 = 3.90625e-03, and claimed only where "
-         "the value exceeds the sum. The half lane computes in that arithmetic and stores what it "
-         "returns, so it cannot be more accurate than the lane whose arithmetic it runs: a bar "
-         "below that figure is one no conforming host can keep, and a host whose rounding differs "
-         "delivers the fit's own error through it. It is the fp16 lane's figure on this format's "
+         "the value exceeds the sum. The lane runs the single-precision engine's own bodies and "
+         "rounds at the boundary (BoysAllOrdersBf16, boys_impl.hpp); that engine's measured "
+         "delivered worst is 6.36e-8, so 1e-7 is above the arithmetic the lane runs, and the half "
+         "digit is the term the store adds. It is the fp16 lane's base on this format's "
          "store and not the fp16 class's row: the two are two classes of one lane, each stating "
          "its own format's half digit, and this format's is the coarser of the two - 2^-8 against "
          "2^-11. The fp16 row beside this one states that term in words; this row names its "
          "number. "
          "Beside the base, and under the same division form: the fp16 and bf16 entries run the "
          "single-precision engine's own bodies and round at the boundary (BoysAllOrdersBf16, "
-         "boys_impl.hpp), so the plain reciprocal's larger figure on that lane - 1.75140e-07 at "
-         "n = 0, x = 9.74054909, 6.67e-8 above that lane's own worst of 1.08354e-07 - is this "
+         "boys_impl.hpp), so the plain reciprocal's larger figure on the engine - 1.75140e-07 at "
+         "n = 0, x = 9.74054909, 6.67e-8 above the engine's own worst of 1.08354e-07 - is this "
          "lane's too, before the format's own half digit is added to it"},
         // This lane runs the device fp16 lane's bodies at that lane's budget and differs in the format
         // it stores, so the base and the plain term are that lane's. It is a device row and stands apart

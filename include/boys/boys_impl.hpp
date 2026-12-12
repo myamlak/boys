@@ -447,11 +447,12 @@ inline double FarSeedAt(double x) noexcept {
 /// The leg is what the body's `std::fma` - the refined form's exact product, and
 /// the seed correction's ClenshawSplit - is compiled as: see LadderLeg.
 ///
-/// \param nmax highest order, 0..kMaxBoysOrder
-/// \param x    argument, kX1 <= x
-/// \param out  receives nmax + 1 values, out[k] = F_k(x)
+/// \param nmax   highest order, 0..kMaxBoysOrder
+/// \param x      argument, kX1 <= x
+/// \param out    receives nmax + 1 values, out[k * stride] = F_k(x)
+/// \param stride distance between two orders in \c out
 template <DivisionForm kForm, LadderLeg kLeg>
-void CorrectedSeedLadder(int nmax, double x, double* out) noexcept {
+void CorrectedSeedLadder(int nmax, double x, double* out, std::size_t stride) noexcept {
     double f = FarSeedAt(x);
 
     const double invx = StepReciprocal<kForm>(x);
@@ -461,7 +462,7 @@ void CorrectedSeedLadder(int nmax, double x, double* out) noexcept {
     for (int l = 1; l <= nmax; ++l)
     {
         f = UpwardStep<kForm>(l, f, x, invx, expx);
-        out[l] = f;
+        out[static_cast<std::size_t>(l) * stride] = f;
     }
 }
 
@@ -475,14 +476,16 @@ void CorrectedSeedLadder(int nmax, double x, double* out) noexcept {
 /// licence - and a unit without it takes the asking leg, which is the certified
 /// lane and is present on every target.
 ///
-/// \param nmax highest order, 0..kMaxBoysOrder
-/// \param x    argument, kX1 <= x
-/// \param out  receives nmax + 1 values, out[k] = F_k(x)
-template <DivisionForm kForm> void CorrectedSeedAllOrders(int nmax, double x, double* out) noexcept {
+/// \param nmax   highest order, 0..kMaxBoysOrder
+/// \param x      argument, kX1 <= x
+/// \param out    receives nmax + 1 values, out[k * stride] = F_k(x)
+/// \param stride distance between two orders in \c out
+template <DivisionForm kForm>
+void CorrectedSeedAllOrders(int nmax, double x, double* out, std::size_t stride = 1) noexcept {
 #if BOYS_ISA_AVX2_FMA
-    CorrectedSeedLadder<kForm, LadderLeg::kFusedLeg>(nmax, x, out);
+    CorrectedSeedLadder<kForm, LadderLeg::kFusedLeg>(nmax, x, out, stride);
 #else
-    CorrectedSeedLadder<kForm, LadderLeg::kAskingLeg>(nmax, x, out);
+    CorrectedSeedLadder<kForm, LadderLeg::kAskingLeg>(nmax, x, out, stride);
 #endif
 }
 
@@ -740,6 +743,42 @@ template <DivisionForm kForm>
 void AsymptoticRecurrenceAllOrders(int nmax, double x, double* out) noexcept {
     static_cast<void>(kForm);
     FarLadderRun(nmax, x, 1, out);
+}
+
+/// The far region's ladder the default entries run, at the arm \c kDefaultFarRepresentation
+/// names, over the span the entries reach it at: \c [kFlatHi, inf), the fitted grid's own top.
+///
+/// The arm is the same arithmetic the far-representation entry serves under that name, read here
+/// at the policy's division form rather than at the entry's default form: a plain entry names a
+/// policy and no far representation, so the far arm follows the policy's form as every other step
+/// of the ladder does.
+///
+/// The scaled table is not one of the arms the default entries run. Its coefficients live in a
+/// header the entries do not include, so a build that made it the default would demand that
+/// header of every translation unit that calls an entry; it is served by
+/// \c BoysAllOrdersWithFarRepresentation's name instead, and naming it as the default is refused
+/// where the default is read.
+///
+/// \param nmax   highest order, 0..kMaxBoysOrder
+/// \param x      argument, kFlatHi <= x
+/// \param out    receives nmax + 1 values, out[k * stride] = F_k(x)
+/// \param stride distance between two orders in \c out
+template <DivisionForm kForm>
+inline void DefaultFarLadder(int nmax, double x, double* out, std::size_t stride) noexcept {
+    static_assert(kDefaultFarRepresentation == FarRepresentation::kCorrectedSeed ||
+                      kDefaultFarRepresentation == FarRepresentation::kAsymptoticRecurrence,
+                  "the default entries' far ladder serves the two recurrence arms: the corrected "
+                  "seed and the bare asymptotic ladder. The scaled table is served by the "
+                  "far-representation entry's name, because its coefficients are a header the "
+                  "entries do not demand of every translation unit that calls one");
+
+    if constexpr (kDefaultFarRepresentation == FarRepresentation::kAsymptoticRecurrence)
+    {
+        FarLadderRun(nmax, x, stride, out);
+    } else
+    {
+        CorrectedSeedAllOrders<kForm>(nmax, x, out, stride);
+    }
 }
 
 
@@ -1077,7 +1116,7 @@ void AllOrdersBody(int nmax, double x, double* out) noexcept {
         return;
     }
 
-    FarLadderRun(nmax, x, 1, out);
+    DefaultFarLadder<Policy::kDivision>(nmax, x, out, 1);
 }
 
 // One order at one argument, in the policy's family and scheme. The fit is
@@ -1157,7 +1196,7 @@ double SingleOrder(int n, double x) noexcept {
     // the reader's guarantee: the run defines every entry it is asked for.
     double ladder[kMaxBoysOrder + 1];
     ladder[n] = 0.0;
-    FarLadderRun(n, x, 1, ladder);
+    DefaultFarLadder<Policy::kDivision>(n, x, ladder, 1);
 
     return ladder[n];
 }
@@ -1259,13 +1298,13 @@ void BoysAllOrdersImpl(int nmax, double x, double* out) noexcept {
         // because the orders it does not pack go to the scalar single lane, whose steps divide.
         if constexpr (Policy::kGranularity == FitGranularity::kUniform)
         {
-            // Above kFlatHi the uniform partition has one answer whatever the scheme, route and
-            // form: the packed arm's own predicate sends x > kFlatHi through the certified scalar
-            // orders lane into this same ladder, so the ladder is read here and the packed body's
-            // prologue and its classification are not paid on the far body's low orders.
+            // Above kFlatHi the uniform partition reads this ladder: the packed predicate
+            // sends x > kFlatHi through the scalar orders lane into it, so no packed prologue
+            // is paid. kFlatHi belongs to the fitted grid; the far-representation entry,
+            // reached by naming the ladder, starts there, as the arm's own span.
             if (x > kFlatHi)
             {
-                FarLadderRun(nmax, x, 1, out);
+                DefaultFarLadder<Policy::kDivision>(nmax, x, out, 1);
                 return;
             }
         }
@@ -1395,7 +1434,7 @@ void BoysFixedNImpl(
                 continue;
             }
 
-            FarLadderRun(n, xi, 1, ladder);
+            DefaultFarLadder<Policy::kDivision>(n, xi, ladder, 1);
             out[i * stride] = ladder[n];
         }
     }
@@ -1897,14 +1936,13 @@ inline void BoysAllNBodyRegionB(int nmax, double x, std::size_t stride, double* 
     }
 }
 
-// Region C: the far ladder's terms, written where the caller's planes are (m-invariant). The
-// division form does not reach this arithmetic - the ladder has one division, the seed's closed
-// form, and it is not a step of a chain - so the axis is inert here and the parameter is kept
-// because the entry's callers name it.
+// Region C: the default far arm's terms, written where the caller's planes are. The division
+// form is the policy's and reaches the corrected seed's steps; on the bare ladder it is inert
+// (the ladder's one division is the seed's closed form), and the parameter is the same either
+// way because the arm is the build's default and not this body's choice.
 template <DivisionForm kForm = kDefaultDivisionForm>
 inline void BoysAllNBodyRegionC(int nmax, double x, std::size_t stride, double* plane) noexcept {
-    static_cast<void>(kForm);
-    FarLadderRun(nmax, x, stride, plane);
+    DefaultFarLadder<kForm>(nmax, x, plane, stride);
 }
 
 /// The tile every kernel of the partitioned entry writes through.

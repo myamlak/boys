@@ -784,16 +784,18 @@ def control() -> int:
               f"fixtures this control plants cannot be built from a real row")
         return 1
 
-    row_for: dict[str, str] = {}
+    # The rows are selected by their label cell, compared whole: a run's class labels can be
+    # substrings of one another (the single row's `single-batch-fast-fp64` holds the all-orders
+    # `batch-fast-fp64`), and a substring search would plant the fixture in the wrong row.
+    def row_for_label(label: str) -> str:
+        for row in ROW.finditer(document):
+            if row.group("label").strip().strip("`") == label:
+                return row.group(0)
 
-    for row in ROW.finditer(document):
-        named = ENTRY.findall(row.group("question"))
+        return ""
 
-        if named:
-            row_for.setdefault(named[-1], row.group(0))
-
-    single_row = next((line for line in row_for.values() if single["label"] in line), "")
-    orders_row = next((line for line in row_for.values() if orders["label"] in line), "")
+    single_row = row_for_label(single["label"])
+    orders_row = row_for_label(orders["label"])
 
     if not single_row or not orders_row:
         print(f"control: the document carries no row naming `{single['label']}` or "
