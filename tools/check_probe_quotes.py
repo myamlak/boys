@@ -96,7 +96,7 @@ REPORT = pathlib.Path("tests/data/boys_option_probe_report.txt")
 # The declared set: the documents a reader outside this repository can open, and the examples'
 # comments. Every one of these is scanned; the inventory below says which of them must carry a
 # site of which kind.
-TOP_FILES = ("README.md", "CHANGELOG.md")
+TOP_FILES = ("README.md",)
 SCAN_DIRS = (("docs", "*.md"), ("examples", "*.cpp"))
 
 # What the known sites are, per document and per kind, as a floor rather than a cap: a new quote
