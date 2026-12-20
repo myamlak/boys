@@ -715,9 +715,9 @@ cannot answer. The gate crosses the entries in a book of its own, and that book 
 4 not applicable to the entry's shape and none refused, rather than letting the arithmetic above read
 as a claim about the entries too.
 
-A member that a *future* revision had not derived would still be refused where it is named, with the
-reason, rather than answered from another partition's fits — which is what the refusals this library
-carries used to say before each of them was served.
+A member that a *future* revision has not derived is refused where it is named, with the reason,
+rather than answered from another partition's fits; the refusals this library carries state that
+reason.
 
 The partitions are different fits of the same function over the same interval, so a substitution
 would return one partition's values under another's name — which is why the library refuses rather

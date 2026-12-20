@@ -35,7 +35,7 @@ probe, so `boys::boys` carries the two tiers and nothing else at the vector flag
 `boys::isa_baseline` or `boys::isa_avx2`; the tier-independent tables stay in `boys::detail`, and the
 tier guard's registry is one inline object outside the token. The checks that hold the split are
 `boys-tier-symbols` (`tools/check_tier_symbols.py`: every function a tier object defines carries
-that tier's token, and the shared data symbols are reported, `docs/records/tier-symbols-5.3.6.md`), the `BoysDispatch` tests (both tiers carried, the processor's
+that tier's token, and the shared data symbols are reported), the `BoysDispatch` tests (both tiers carried, the processor's
 selection, and one digest over every default entry at each forced tier, `tests/entry_digest.hpp`),
 and the flag-independence row, which in this mode keeps only the `-O2` and `-O3` caller readings.
 The mode refuses `BUILD_CUDA` and a non-x86-64 target in CMake, with the reason in the message.

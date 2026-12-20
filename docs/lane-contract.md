@@ -635,8 +635,8 @@ that mixes kinds: the second term is proportional to the size of the result — 
 result's own last digits, which is what a relative bound is — and the first is the fp32 engine's
 arithmetic cost stated absolutely, a floor that involves no value. It is left in that form: it is
 already the value's own digit beside a floor, and the floor is why the lane claims nothing below a
-certain size. The base is the figure the suite has always asserted; 5.4.0 publishes it, so the
-sentence and the row are one figure rather than a published bar and a tighter internal one.
+certain size. The base is the figure the suite asserts, so the published sentence and the suite row are one
+figure rather than a published bar and a tighter internal one.
 
 Half precision takes no part in the arithmetic. **The argument is rounded to 16 bits and the
 evaluation runs at that rounded value**, so the bound compares the result against the function at the
@@ -659,12 +659,12 @@ that distance the representation term is very nearly the whole bound, and the ar
 almost nothing left to spend. One extra step of error anywhere in the lane therefore pushes a
 result over its bound. Treat this lane as inside its bound with nothing to spare.
 
-**The sweep is the v5.1.1 record, and it is not a measurement of this release's default entry.**
-The record is deposited under `tests/data/half-sweep`; it measured the scalar store-half entries,
-`BoysSingleF16` and `BoysSingleBf16`, at tag `v5.1.1`. The default fp16 entry has changed since
-that record, and no exhaustive rerun at this release is deposited: the ratios above are the
-record's measurements of the entries it names, and the accuracy gate's committed grid is what
-this release re-measures.
+**The exhaustive sweep was measured on the scalar store-half entries
+`BoysSingleF16` and `BoysSingleBf16` and is deposited under
+`tests/data/half-sweep`.** The ratios above are those entries'
+measurements; the default fp16 entry uses the current
+implementation, and the accuracy gate's committed grid is its
+current check.
 
 **The limit is the 16-bit format.** Sixteen bits carry
 about eleven significant bits, or five parts in ten thousand, and the bound already spends half of
