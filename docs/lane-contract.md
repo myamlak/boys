@@ -659,10 +659,12 @@ that distance the representation term is very nearly the whole bound, and the ar
 almost nothing left to spend. One extra step of error anywhere in the lane therefore pushes a
 result over its bound. Treat this lane as inside its bound with nothing to spare.
 
-**The exhaustive sweep was measured on the scalar store-half entries `BoysSingleF16` and
-`BoysSingleBf16` and is deposited under `tests/data/half-sweep`.** The ratios above are those
-entries' measurements; the default fp16 entry uses the current implementation, and the accuracy
-gate's committed grid is its current check.
+**The exhaustive sweep was measured on the scalar store-half entries
+`BoysSingleF16` and `BoysSingleBf16` and is deposited under
+`tests/data/half-sweep`.** The ratios above are those entries'
+measurements; the default fp16 entry uses the current
+implementation, and the accuracy gate's committed grid is its
+current check.
 
 **The limit is the 16-bit format.** Sixteen bits carry
 about eleven significant bits, or five parts in ten thousand, and the bound already spends half of
