@@ -25,7 +25,6 @@ linux-x86 clang-tidy
 linux-sanitizers asan+ubsan
 linux-arm64 gcc Release
 windows-arm64 msvc Release
-macos arm64
 macos x64
 
 # Every name above is a leg that has reported green at least once, which is

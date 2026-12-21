@@ -24,7 +24,7 @@ concurrency:
 # gets the fullest coverage standard runners allow.
 #
 # STANDARD HOSTED LABELS ONLY (windows-latest, windows-11-arm, ubuntu-latest,
-# ubuntu-24.04-arm, macos-latest, macos-15-intel). Larger runners are billed
+# ubuntu-24.04-arm, macos-15-intel). Larger runners are billed
 # and would break the free assumption — never add one here.
 #
 # boys is a numeric kernel library with an AVX2/FMA gate and an fp16 seam, so
@@ -36,8 +36,7 @@ concurrency:
 #   ubuntu-latest     Clang  Debug + Release   (the -ffp-contract class)
 #   ubuntu-latest     ASan+UBSan               (highest value per minute here)
 #   ubuntu-24.04-arm  GCC    Release           (arm64 — see the note below)
-#   macos-latest      AppleClang Release       (arm64 — see the note below)
-#   macos-15-intel    AppleClang Release       (x64: macos-latest is Apple Silicon)
+#   macos-15-intel    AppleClang Release       (x64)
 #
 # FULL SUITE ON EVERY LEG, Debug and Release alike. No fast-subset rule
 # applies here: such a rule exists for MSVC-side cost (MSVC Debug is 10-50x
@@ -102,10 +101,10 @@ concurrency:
 #
 # The two NEW arm64 legs (linux-arm64, windows-arm64) carry build + ctest + the
 # dispatch assertion: every arm64 fact this tree has to state is a build or a
-# runtime fact, and the generator and Doxygen gates are already carried by five
-# legs including macos arm64 (whose job does run them — Doxygen publishes
-# mac-arm assets but no Linux arm64 tarball for the pinned release). Extending
-# the generator gate to linux-arm64 is a possible follow-up, not a claim made
+# runtime fact, and the generator and Doxygen gates are already carried by
+# dedicated legs. The Apple Silicon macOS lane was removed because GitHub-hosted
+# macOS arm64 runners are unavailable. Extending the generator gate to
+# linux-arm64 is a possible follow-up, not a claim made
 # here. Both arm64 legs DO carry the build-facts step below: the arm64 facts are
 # the ones docs/build-facts.md exists for.
 #
@@ -1446,9 +1445,9 @@ jobs:
         run: ctest --test-dir build -V -R 'boys-accuracy-gate|boys-consumer-'
 
   # -------------------------------------------------------------------------
-  # macOS, AppleClang: macos-latest is Apple Silicon (arm64 — the AVX2 tier is
-  # absent there, asserted as such) and macos-15-intel is the x64 runner that
-  # actually has AVX2.
+  # macOS, AppleClang: macos-15-intel is the x64 runner that has AVX2. The
+  # Apple Silicon (macos-latest) lane was removed because GitHub-hosted macOS
+  # arm64 runners are unavailable.
   # -------------------------------------------------------------------------
   macos:
     name: macos ${{ matrix.label }}
@@ -1458,10 +1457,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
-            label: arm64
-            doxygen_asset: doxygen-1.18.0-mac-arm.zip
-            expect_avx2: 0
           - runner: macos-15-intel
             label: x64
             doxygen_asset: doxygen-1.18.0-mac-intel.zip
@@ -1478,9 +1473,9 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_BENCHMARKS=OFF -DBUILD_CUDA=OFF -DBOYS_EXPECT_AVX2=${{ matrix.expect_avx2 }}
       - name: Build
         run: cmake --build build -j 3
-      # Both macOS rows: the arm64 one states the arm64 facts and the x64 one
-      # whether std::fma survives as a call on a target that has the
-      # instruction. See the note in the windows-msvc job.
+      # This row states the x64 facts, including whether std::fma survives as
+      # a call on a target that has the instruction. See the note in the
+      # windows-msvc job.
       - name: Build facts (probe vs docs/build-facts.md)
         run: |
           set -o pipefail
