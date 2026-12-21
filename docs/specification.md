@@ -1128,7 +1128,6 @@ mistyped name cannot block every pull request.
 | `linux-sanitizers asan+ubsan` | `ubuntu-latest` | n/a | yes |
 | `linux-arm64 gcc Release` | `ubuntu-24.04-arm` | n/a | yes |
 | `windows-arm64 msvc Release` | `windows-11-arm` | n/a | yes |
-| `macos arm64` | `macos-latest` | absent | yes |
 | `macos x64` | `macos-15-intel` | present | yes |
 | `linux-x86 clang-tidy` | `ubuntu-latest` | n/a | yes |
 | `linux-cuda compile-only` | `ubuntu-latest` | n/a | no |
