@@ -650,8 +650,9 @@ void BoysFarLadderOrdersLane(int nmax, double x, std::size_t stride, double* out
 /// of 1.65e-14 there, three times it, while at the cut itself, x = 31.0, it reads
 /// 0.288 of the bar, 3.47x to spare. That is why this body is entered only at or
 /// above \c detail::kFlatHi, the grid's own hi and so the arm's own left edge. It
-/// is also why \c FarRepresentation::kCorrectedSeed pays for the reading that holds
-/// the figure across the region, keeping the recurrence above.
+/// is also why the default entries run \c FarRepresentation::kCorrectedSeed, which
+/// pays for the reading that holds the figure across the region, keeping the
+/// recurrence above.
 ///
 /// The orders above \c kFarRecurOrders are this walk's and the ones up to it the
 /// recurrence's (\c BoysFarRecurLowOrders), whose own doc states the crossing - in every

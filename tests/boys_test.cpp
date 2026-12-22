@@ -712,11 +712,11 @@ TEST(BoysTest, ScaledFarRepresentationIsSelectableAndNotSelected) {
         << "worst " << worst << " at n=" << worst_n << " x=" << worst_x;
 }
 
-TEST(BoysTest, BareLadderIsTheFarDefaultAndCorrectedSeedIsSelectable) {
-    // The far default is the bare asymptotic recurrence: above the grid's top the plain entries
-    // return that arm's values bit for bit, and below kFlatHi the fitted regions answer. The
-    // corrected seed is served by name and is held to its contract: the same function reached
-    // more accurately, not a second definition.
+TEST(BoysTest, CorrectedSeedIsTheFarDefaultAndBareLadderIsSelectable) {
+    // The far default above the fitted grid's top is the corrected seed: the plain entries
+    // return that arm's values bit for bit, and the fitted path answers below kFlatHi. The bare
+    // ladder is served by name and is held to its own contract: the same function reached more
+    // cheaply, not a second definition.
     using boys::FarRepresentation;
     constexpr int kMax = boys::kMaxBoysOrder;
     std::vector<double> named(kMax + 1);
@@ -736,23 +736,56 @@ TEST(BoysTest, BareLadderIsTheFarDefaultAndCorrectedSeedIsSelectable) {
         }
     }
 
-    // Above the grid's top the plain entries are the bare arm bit for bit: the default reads
-    // the arm whose tail the published absolute bound covers. kFlatHi belongs to the fitted
-    // grid - the locator clamps the last interval to it - so the first ladder argument above
-    // it is the first double above kFlatHi; the far-representation entry starts at kFlatHi.
-    const double kFirstAbove =
-        std::nextafter(boys::detail::kFlatHi, 1.0e300);
+    // Above the grid's top the plain entries are the corrected seed bit for bit. kFlatHi
+    // belongs to the fitted grid - the locator clamps the last interval to it - so the first
+    // ladder argument above it is the first double above kFlatHi.
+    const double kFirstAbove = std::nextafter(boys::detail::kFlatHi, 1.0e300);
+    for (double x : {kFirstAbove, 32.0, 61.5, 641.0})
+    {
+        boys::BoysAllOrders(kMax, x, shipped.data());
+        // The batch and scalar class rows divide in their own forms, so each is held to the
+        // same corrected-seed body under its own policy's division form.
+        using AllOrdersPolicy =
+            boys::DefaultPolicy<boys::Precision::kFp64, boys::Shape::kAllOrders>;
+        using SinglePolicy =
+            boys::DefaultPolicy<boys::Precision::kFp64, boys::Shape::kSingle>;
+        double batchArm[kMax + 1] = {};
+        boys::detail::CorrectedSeedAllOrders<AllOrdersPolicy::kDivision>(kMax, x, batchArm);
+
+        for (int n = 0; n <= kMax; ++n)
+        {
+            EXPECT_EQ(batchArm[n], shipped[n]) << "batch n=" << n << " x=" << x;
+            double scalarArm[kMax + 1] = {};
+            boys::detail::CorrectedSeedAllOrders<SinglePolicy::kDivision>(n, x, scalarArm);
+            EXPECT_EQ(scalarArm[n], boys::BoysSingle(n, x)) << "scalar n=" << n << " x=" << x;
+        }
+    }
+
+    // The bare ladder remains selectable by name above its span's left edge and differs from the
+    // default there; the corrected-seed name still evaluates its own arm under the default
+    // division form.
+    bool differs = false;
+    std::vector<double> correctedNamed(kMax + 1);
+    double correctedDefault[kMax + 1] = {};
+
     for (double x : {kFirstAbove, 32.0, 61.5, 641.0})
     {
         boys::BoysAllOrders(kMax, x, shipped.data());
         boys::BoysAllOrdersWithFarRepresentation<FarRepresentation::kAsymptoticRecurrence>(
             kMax, x, named.data());
+        boys::BoysAllOrdersWithFarRepresentation<FarRepresentation::kCorrectedSeed>(
+            kMax, x, correctedNamed.data());
+        boys::detail::CorrectedSeedAllOrders<boys::kDefaultDivisionForm>(
+            kMax, x, correctedDefault);
 
         for (int n = 0; n <= kMax; ++n)
         {
-            EXPECT_EQ(named[n], shipped[n]) << "n=" << n << " x=" << x;
+            differs = differs || (named[n] != shipped[n]);
+            EXPECT_EQ(correctedDefault[n], correctedNamed[n]) << "named corrected n=" << n;
         }
     }
+
+    EXPECT_TRUE(differs) << "the named bare ladder matches the corrected-seed default everywhere";
 
     // Region C against the committed reference grid, the shipped arm measured over the same
     // cells so the repair's worth is in the failure text; above the grid's top it reaches nothing.

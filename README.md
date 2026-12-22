@@ -295,11 +295,15 @@ pair is never the wider one, and where the order's own value is tiny the figure 
 in is a large part of it. Read against `F_n(x)`'s own value the bound is therefore not uniform: the
 bound `1e-13 · F_0(x)` permits an error 4.85 times the value at `n = 32` at the first double
 above 31, `x = 31.000000000000004`: 1.592e-14 against 3.282e-15. The delivered error reaches 3.496e-14 of
-`F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. The default far arm is
-the bare asymptotic ladder. Its returned value at that cell is wrong by 140 % of its own value.
-Its error is 0.288 of the bound. The corrected seed, named
-`kCorrectedSeed`, delivers that cell to about `1e-15` relative and holds a 2^-45 relative figure
-over the far region. The bound holds above the lane format's smallest normal, 2^-1022 in
+`F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. Above `kFlatHi` (31.0
+in this build), the default far arm is the corrected seed, `kCorrectedSeed`: the upward recurrence
+seeded and stepped with the seed's `erfc(sqrt(x))` correction and keeping the `exp(-x)/2` term the
+bare asymptotic step drops. It holds a 2^-45 relative figure over the far region, and its worst
+measured relative error over the gate's region-C cells is 2.884e-15. The bare asymptotic ladder,
+`kAsymptoticRecurrence`, remains selectable by name. At the bound's worst cell, `n = 32` and the
+first double above 31, its returned value is wrong by 140 % of its own value (`1.396` relative).
+Its error is 0.288 of the bound. It is safe for sums of total order L only when
+`x >= 38 + 2.8 L`. The bound holds above the lane format's smallest normal, 2^-1022 in
 double and 2^-126 in float; below that the return is subnormal or zero and no accuracy is
 claimed. The guarantee is the ladder-scaled floor, not a constant one: where F is small the
 two forms disagree. At `n = 32, x = 29`, F is 1.93e-14; the lane's measured error there
@@ -311,8 +315,10 @@ for a call that names no policy. That argument is served by the uniform grid —
 the ladder-scaled figure holds at every cell of it, at `0.0311` of the bound at worst.
 
 **Two combinations the option space offers do not hold the bound read against `F_n(x)` alone.** The
-double entries hold the ladder-scaled bound everywhere: the bare ladder's own worst cell is the low
-end of the span it serves, `n = 32, x = 31`, at `0.288` of the bound — a `3.47x` margin. The two are
+double entries hold the ladder-scaled bound everywhere. The default corrected seed holds its
+2^-45 relative figure; the bare ladder, served by name as `kAsymptoticRecurrence`, has its own
+worst cell at the low end of the span it serves, `n = 32, x = 31`, at `0.288` of the bound — a
+`3.47x` margin. The two are
 a lean partition's extended-band ladder (`FitGranularity::kCoarsest`, `kNarrow`, and `SeamPolicy<>`
 as it resolves) and the rational-minimax route's high-order intervals; each holds the ladder-scaled
 bound, at a worst measured `0.12` and `0.48` of it.

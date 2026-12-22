@@ -104,7 +104,8 @@
 /// **The host rows are measurements taken on one machine.** Their route, scheme, packing axis,
 /// partition and exponential cells are the option probe's winners for this host - 12 logical
 /// processors, the AVX2+FMA tier present, seed 47, 5 passes of 5 rounds over 16384 arguments to
-/// order 32 - run 2026-11-05 and re-run 2026-12-06; a row's record names its run, and the figure
+/// order 32 - run 2026-11-05, re-run 2026-12-06, with the all-orders row re-measured
+/// 2026-12-22; a row's record names its run, and the figure
 /// beside each was that class's time per argument in that run. The float lane's five rows and
 /// four of the half lane's five carry a stated division form in place of the run's; the criterion
 /// above the row list is that cell's source, and it is the one cell of those rows the run did
@@ -143,7 +144,7 @@
 /// re-record, and a row that carried one would describe the tree reading it rather
 /// than the run that produced it. A row's name states the run it came from, and the
 /// probe's committed transcripts are kept under `tests/data/`. The option report
-/// there is a 2026-12-06 run; the rows that keep the earlier run's cells name it.
+/// there is a 2026-12-22 run; the rows that keep an earlier run's cells name it.
 ///
 /// The marker above a row is prose and carries the rest: on a measurement, the
 /// figure the class's winner took and how it was reached; on a choice, why the run
@@ -180,10 +181,10 @@
 /// reason, so a row that leaves either out does not compile either - a row whose
 /// provenance nothing states is the defect this format exists to remove.
 #define BOYS_BUILD_DEFAULT_ROWS(X)\
-    /* measured: 35.53 ns per argument on this host, reached by vote */\
+    /* measured: 35.93 ns per argument on this host, reached by refined */\
     X(kHost, kFp64, kAllOrders, FitRoute::kChebyshev, EvalScheme::kHorner, BoysBudget::kFloat,\
-      PackAxis::kOrders, FitGranularity::kUniform, DivisionForm::kRefinedReciprocal,\
-      RegionBExp::kFast, RowBasis::kMeasured, "host-2026-12-06")\
+      PackAxis::kOrders, FitGranularity::kUniform, DivisionForm::kPlainReciprocal,\
+      RegionBExp::kAccurate, RowBasis::kMeasured, "host-2026-12-22")\
     /* chosen: the form cell is the 1e-7 criterion's - refined reciprocal, bit-identical to exact
        division, publishing the lane's 1.5e-7 base; the other cells are the 2026-11-05 run's */\
     X(kHost, kFp32, kAllOrders, FitRoute::kChebyshev, EvalScheme::kHorner, BoysBudget::kFloat,\

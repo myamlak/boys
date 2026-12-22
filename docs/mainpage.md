@@ -197,11 +197,14 @@ never the wider one.
 The bound binds by that arm wherever the order's own value is tiny: the bound `1e-13 · F_0(x)`
 permits 4.85 times the value at the worst cell, `n = 32, x = 31`: 1e-13 · 0.15917105461020217 =
 1.5917105461020217e-14 against the value 3.2822575294956117e-15. The delivered error reaches
-3.496e-14 of `F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. The
-default far arm, the bare asymptotic ladder, delivers the bound's worst cell at 0.288 of it:
-4.582e-15 against 3.282e-15, 1.40 times the value, so the bound's relative arm is the one it does
-not hold there. The corrected seed, named `kCorrectedSeed`, holds a 2^-45 relative figure and
-delivers that cell to about `1e-15` relative. The contract is the ladder-scaled floor, not a constant `5.5e-14`, which the
+3.496e-14 of `F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. Above
+`kFlatHi`, the default far arm is the corrected seed, `kCorrectedSeed`, which carries the
+seed's `erfc(sqrt(x))` correction and keeps the `exp(-x)/2` term the bare asymptotic step drops. It
+holds a 2^-45 relative figure over the far region, with worst measured relative error 2.884e-15
+over the gate's region-C cells. The bare asymptotic ladder, named `kAsymptoticRecurrence`, delivers
+the bound's worst cell, `n = 32` and the first double above 31, at 0.288 of the bound, 4.582e-15
+against 3.282e-15, 1.40 times the value (relative error 1.396), so the bound's relative arm is the
+one it does not hold there; it is safe for sums of total order L only when `x >= 38 + 2.8 L`. The contract is the ladder-scaled floor, not a constant `5.5e-14`, which the
 ladder-scaled figure replaces. The bound holds above the lane format's smallest normal — 2^-1022 for
 the double lanes, 2^-126 for the float ones — below which the return is subnormal or zero, the
 format's own floor is what answers there, and no accuracy is claimed. Every figure below holds for

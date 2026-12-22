@@ -27,10 +27,13 @@ not: a budget spent where the value is tiny is spent where nothing needs it. The
 0.15917105461020217 = 1.5917105461020217e-14 against the value 3.2822575294956117e-15. On the
 committed grid the double entries' delivered error reaches 3.496e-14 of `F_n(x)` at the worst
 cell, `n = 32` and `x = 0.0583`. The bound is a budget, not a reading of what the lane delivers:
-the default far arm is the bare asymptotic ladder, which delivers that cell at 0.288 of the bound,
-4.582e-15 against 3.282e-15, and is 1.40 times the value there. The corrected seed, named
-`kCorrectedSeed`, is the arm whose worst measured relative error over the far region is 2.884e-15
-and which delivers that cell to about `1e-15` relative.
+above `kFlatHi` the default far arm is the corrected seed, `kCorrectedSeed`, which carries the
+seed's `erfc(sqrt(x))` correction and keeps the `exp(-x)/2` term the bare asymptotic step drops.
+Its published relative figure is 2^-45 (2.842e-14), and its worst measured relative error over the
+gate's region-C cells is 2.884e-15. The bare asymptotic ladder, named `kAsymptoticRecurrence`,
+delivers the bound's worst cell at 0.288 of the bound, 4.582e-15 against 3.282e-15, 1.40 times
+the value there (relative error 1.396); it is safe for sums of total order L only when
+`x >= 38 + 2.8 L`.
 
 B binds above the lane format's smallest normal — 2^-1022 for the double lanes, 2^-126 for the
 float ones. Below it the returned value is subnormal or zero, the format's own floor is what
@@ -76,8 +79,9 @@ of its far-representation bars.
 against `F_n(x)`.** The bound above is the one the lanes' own entries hold, with margin: the gate's
 recorded run puts the double lane's worst delivered error at `0.249` of it, at `n = 32, x = 10.7836`.
 The worst the tree's own reference grid holds read against the value is 3.496e-14 of `F_n(x)`, at
-`n = 32` and `x = 0.0583`, and at `n = 32` at the first double above 31 the bare asymptotic arm's
-delivered error is 1.396 · F_32(31). Two families of cells are held by the
+`n = 32` and `x = 0.0583`, and at `n = 32` at the first double above 31 the bare asymptotic ladder,
+named `kAsymptoticRecurrence`, has relative error 1.396, while the default corrected seed holds its
+2^-45 relative figure there. Two families of cells are held by the
 ladder-scaled arm and not by a figure read against `F_n(x)`:
 
 | Family | What it holds | The cell it is worst at |
@@ -157,9 +161,9 @@ where the file's own criterion chose a cell. A run's name is `<machine>-<date>`,
 transcript is the file it wrote under `tests/data/`. The option report there is the release's
 full-protocol measurement; the default rows' own records name the runs their figures came from.
 It ranks the whole space — its tables carry every member of the scheme and partition axes, and on
-it the uniform partition leads the fp64 single class, 108.20 against 291.58 ns per argument for
+it the uniform partition leads the fp64 single class, 111.40 against 275.42 ns per argument for
 the fastest narrow row, which is on the committed Chebyshev route; the fastest rational-route
-narrow row is 427.12 (`single-batch-narrow-rational-minimax-fp64`). The route and the packing axis
+narrow row is 389.07 (`single-batch-narrow-rational-minimax-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. The option probe below is what ranks any of them, on the machine it is run on.
@@ -394,16 +398,15 @@ figures in it are the bounds the gate was judged against at the version and cont
 which is older than the contract above — read the column as that run's record and not as this page's
 contract, and read the delivered column beside it the same way. **Every judged row is on the
 ladder-scaled basis**: the delivered figure is the error scaled by `F_0(x)`, so it compares
-directly with the claimed coefficient. The `C` row is kept for the record and not judged, so both
-its cells are printed in the relative form at its worst cell, `n = 32, x = 31`: the relative error
-`1.4` against the relative bound `4.85` (a ratio of `0.288`).
+directly with the claimed coefficient, and the `C` row is judged on that same basis like every
+other row.
 
 | Lane | Region | Worst delivered | Bound claimed |
 |---|---|---|---|
 | double single | A | 3.11e-15 | 1e-13 |
 | double single | band | 1.68e-15 | 1e-13 |
 | double single | B | 2.21e-16 | 1e-13 |
-| double single | C | 1.4 | 4.85 |
+| double single | C | 2.22e-16 | 1e-13 |
 | float single | all | 8.3e-08 | 2.38e-07 |
 | fp16 store-half | single | 0.000122 | 0.000122 |
 | bf16 store-half | single | 0.000976 | 0.000977 |
@@ -687,7 +690,7 @@ published moves.
 
 `BoysFitGranularities()` states the interval
 each partition's figures hold on, read off its own pieces and the fitted routes' domains: above that
-interval the entry runs the default far representation, the bare asymptotic ladder, which no
+interval the entry runs the default far representation, the corrected seed, which no
 partition replaces, so a caller reading
 one of these figures against a wider range would be matching the fitted tables' promise to an error
 that is not theirs.
@@ -730,6 +733,19 @@ truncation. Its computation reproduces, to five significant figures, the two fig
 own constant table carries (6.4676e-16 and 3.14e-18), and `lane-contract.md` states the
 derivation and the full trade curve, including why a degree-6 piece of the width a sevenfold split
 gives misses a 1e-14 target: at that width the target needs degree 10, not degree 6.
+
+## Using the orders in an integral
+
+An error bound for single orders does not bound the error of a sum over orders. A molecular
+integral sums many orders with coefficients of alternating sign, and the bound for each order
+does not control the sum.
+
+Use one all-orders call per argument. Do not build integrals of high angular momentum from
+`BoysRegionAProduct`: its orders are fitted separately, and at L = 12 the sum is about 40 times
+less accurate than with `BoysAllOrders` (1.2e-11 against 3.0e-13, measured on v5.3.2).
+
+The bare ladder is safe for a sum of total order L only when `x >= 38 + 2.8 L`. There its
+relative error in the sum is below 1e-15 (checked for every L from 1 to 32).
 
 ## Version
 

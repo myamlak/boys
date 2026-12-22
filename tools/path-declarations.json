@@ -21,7 +21,7 @@
         "include/boys/boys_decl.hpp :: BoysAllOrdersWithFarRepresentation"
       ],
       "verified_by": [
-        "tests/boys_test.cpp :: BoysTest.BareLadderIsTheFarDefaultAndCorrectedSeedIsSelectable"
+        "tests/boys_test.cpp :: BoysTest.CorrectedSeedIsTheFarDefaultAndBareLadderIsSelectable"
       ]
     },
     {
