@@ -720,20 +720,24 @@ const char* FarRepresentationName(FarRepresentation representation) noexcept;
 /// build does not serve. Those are one statement here and not two: every member of the axis is
 /// served, so what the fallback answers is a value that is no member of the enum at all.
 ///
-/// **The bare ladder, because the default entries enter the region where its tail holds.** The
+/// **The corrected seed, because a sum over orders needs it.** The default entries enter the
+/// far region above `kFlatHi`; they run the corrected seed: the upward recurrence seeded with
+/// the closed form's `erfc(sqrt(x))` error carried and the `exp(-x)/2` term the asymptotic step
+/// drops restored. Over the far region its measured worst relative error is 2.884e-15 on 75,438
+/// cells, and its published figure is 2^-45 relative. A single-order bound does not control a
+/// sum over orders: the bare ladder's dropped term loses the high total orders when the orders
+/// are summed with alternating coefficients.
+///
+/// **The bare ladder is the cheap arm, served by name, and its guarantee is not relative.** The
 /// bare asymptotic recurrence is the closed form's seed with the series' own terms: one table
-/// read and two multiplies an order, and the cheapest of the three arms. Its guarantee is the
-/// published absolute bound, not its relative arm. Over the arm's own span, `[kFlatHi, inf)`,
-/// its worst measured cell is n = 32, x = `kFlatHi`, at 0.288 of the bound and a 3.47x margin;
-/// the default entries enter the span above `kFlatHi`, because the fitted grid's last argument
-/// is `kFlatHi` itself. The relative arm is the one it does not hold near the series' knee: at
-/// n = 32 just above x = 31 its error is 1.396 relative. The corrected seed
-/// repairs both defects and holds a 2^-45 relative figure over `[kX1, inf)`, at the price of
-/// one correction read and one exponential per call and a division-form step an order. It is
-/// served by name for a caller who wants that reading, and the default does not pay for it.
-/// The scaled table is the third arm. All three are measured by the gate's far-field book and
-/// named by `BoysFarRepresentations`, which carries each arm's figure and its form.
+/// read and two multiplies an order. Its guarantee is the published absolute bound. Over
+/// `[kFlatHi, inf)` its worst measured cell is n = 32, x = `kFlatHi`, at 0.288 of the bound and
+/// a 3.47x margin, while the relative arm is the one it does not hold near the series' knee:
+/// at n = 32 just above x = 31 its error is 1.396 relative. It is served by name, and a sum of
+/// total order L is safe in it only when `x >= 38 + 2.8 L`. The scaled table is the third arm.
+/// All three are measured by the gate's far-field book and named by `BoysFarRepresentations`,
+/// which carries each arm's figure and its form.
 inline constexpr FarRepresentation kDefaultFarRepresentation =
-    FarRepresentation::kAsymptoticRecurrence;
+    FarRepresentation::kCorrectedSeed;
 
 } // namespace boys

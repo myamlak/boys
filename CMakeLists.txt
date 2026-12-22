@@ -20,7 +20,7 @@ cmake_minimum_required(VERSION 3.25)
 # gtest/benchmark tree is a warning — not a FATAL — when the feature
 # that needs it is OFF. See README.md, "Consuming as a submodule".
 
-project(boys VERSION 5.4.0 LANGUAGES CXX)
+project(boys VERSION 5.5.0 LANGUAGES CXX)
 
 if (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(BOYS_TOP_LEVEL ON)
@@ -885,6 +885,7 @@ if (BOYS_BUILD_TESTS)
         # recurrence and log-convexity, over the reference grid, every piece and route
         # boundary, every precision lane and both packing axes.
         tests/boys_structural_invariants_test.cpp
+        tests/boys_integral_error_test.cpp
         tests/boys_orders_f32_test.cpp
         tests/boys_c_test.cpp
         tests/f16_test.cpp

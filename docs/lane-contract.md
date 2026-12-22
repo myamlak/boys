@@ -1326,14 +1326,15 @@ command. The entry's own row is `--variant=orders-f32-orders-axis`, which calls 
 
 Regions A and B are reached through the entries a caller names. Region C — `kX1` and every argument
 above it — is decided by three arithmetics, and a call reaches one through the lane's default entry
-or by naming the arm. The default is the bare asymptotic seed and its upward recurrence: the
-cheapest arm, whose guarantee is the F_0-scaled 1e-13 of the ladder's first rung, which is not a
-relative bound. Its worst measured cell in the default entries' span is n = 32, x = `kFlatHi`, at
-0.288 of the bound; at n = 32 just above x = 31 its relative error is 1.396. The corrected seed is
-the upward recurrence seeded and stepped correctly, carrying the seed's own `erfc(sqrt(x))` error
-and restoring the `exp(-x)/2` term the asymptotic step drops. Its published figure is 2^-45
-relative (2.842e-14); its measured worst relative error is 2.884e-15 over the gate's 75,438
-region-C cells. The third is a stored scaled table, read rather than recursed, with
+or by naming the arm. Above the fitted grid's hi-bound `kFlatHi`, the default is the corrected
+seed: the upward recurrence seeded and stepped correctly, carrying the seed's own
+`erfc(sqrt(x))` error and keeping the `exp(-x)/2` term the asymptotic step drops. Its published relative figure is 2^-45 (2.842e-14); its measured worst
+relative error is 2.884e-15 over the gate's 75,438 region-C cells. The bare asymptotic seed and its
+upward recurrence are the cheapest arm, whose guarantee is the F_0-scaled 1e-13 of the ladder's
+first rung, which is not a relative bound. Its worst measured cell in the span it serves is
+n = 32, x = `kFlatHi`, at 0.288 of the bound; at n = 32 just above x = 31 its relative error is
+1.396, so the bare ladder is safe for sums of total order L only when `x >= 38 + 2.8 L`. The third
+is a stored scaled table, read rather than recursed, with
 a published relative figure of 2^-49 (1.776e-15) over its span. `BoysFarRepresentations` carries
 each arm's figure and the form it is stated in, so a consumer can see what a name buys before
 choosing it.
@@ -1342,8 +1343,8 @@ choosing it.
 table's partition is a placeholder — equal width at one degree, over 22 intervals from `kX1` to the
 right edge at 117.0, marked a placeholder in `include/boys/boys_coefficients_d_far.hpp` — and its
 figure is a swept maximum over that placeholder, so the row says what the shipped placeholder
-delivers. The default's bound is the bare ladder's F_0-scaled 1e-13 of the ladder's first rung;
-the corrected seed's is the 2^-45 relative figure, served by name.
+delivers. The default's bound is the corrected seed's 2^-45 relative figure; the bare ladder's,
+served by name, is the F_0-scaled 1e-13 of the ladder's first rung.
 
 **The across-arguments lane belongs to this region.** Above the fits the recurrence is a ladder, so
 the orders axis has no lane to trade away there, and the far region is where an argument-packing
@@ -1722,9 +1723,9 @@ of an axis**: their scheme and partition members are fixed in the header (`kHorn
 a class's row may differ from them. The committed transcript of the full protocol is
 `tests/data/boys_option_probe_report.txt`: it ranks the whole space, while the default rows' own
 records name the runs their figures came from. Its tables carry every member of the six axes it
-crosses, and on it the uniform partition leads the fp64 single class — 108.20 against 291.58 ns
+crosses, and on it the uniform partition leads the fp64 single class — 111.40 against 275.42 ns
 per argument for the fastest narrow row, which is on the committed Chebyshev route; the fastest
-rational-route narrow row is 427.12 (`single-batch-narrow-rational-minimax-fp64`). The route and the packing axis
+rational-route narrow row is 389.07 (`single-batch-narrow-rational-minimax-fp64`). The route and the packing axis
 are ranked by it too: the run's winners name the Chebyshev route in every host class and the
 arguments packing axis in seventeen of the twenty, and no host row moves its route cell while one
 moves its packing cell. Which member is faster is a property of the host, its flags and its card, and the
