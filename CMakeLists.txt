@@ -1678,6 +1678,12 @@ int main() {
             target_link_libraries(boys-fast-math-flags PRIVATE boys)
             boys_strict_warnings(boys-fast-math-flags)
             target_compile_options(boys-fast-math-flags PRIVATE -O2 -ffast-math)
+            if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+                # The library's public -ffp-contract=off follows this target's -ffast-math on the
+                # command line, and Clang warns that the later flag overrides the earlier. The
+                # reassociation and signed-zero parts of -ffast-math remain active.
+                target_compile_options(boys-fast-math-flags PRIVATE -Wno-overriding-option)
+            endif()
             add_test(NAME boys-fast-math-flags COMMAND boys-fast-math-flags)
 
             # The seam's half, at build time because it is a LINK: a translation unit that reads a
