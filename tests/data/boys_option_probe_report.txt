@@ -1,4 +1,4 @@
-boys option probe | started 2026-12-22T19:13:10Z | finished 2026-12-22T19:21:31Z | seed 47 | version 5.5.0 | inputs src=b08ac615a9a6675e,include=9d845a83f4644132,driver=7c21432eb4bc8106,cmake=28ad032f9d4d515a | verdict RECOMMEND
+boys option probe | started 2026-12-22T19:13:10Z | finished 2026-12-22T19:21:31Z | seed 47 | version 5.5.0 | inputs src=b08ac615a9a6675e,include=d93eb7ebb0ad63d7,driver=7c21432eb4bc8106,cmake=0a68c15f4d2c1872 | verdict RECOMMEND
 default batch-fast-fp64 | reached by refined
 boys option probe — this result is about this machine, this build and this process.
   machine: 12 logical processors | AVX2+FMA tier: present

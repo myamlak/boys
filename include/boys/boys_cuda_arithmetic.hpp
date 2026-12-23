@@ -546,18 +546,22 @@ __device__ __forceinline__ T DeviceRegionBExp(T xx) {
 
             const double biased =
                 DeviceMulAdd<kRoute>(xx, kDeviceRegionBExpLog2e, kDeviceRegionBExpRoundMagic);
-            const double kd = biased - kDeviceRegionBExpRoundMagic;
+            // Read k from the low bits rather than subtracting the constant again, the
+            // same precaution as RegionBHalfExp: a fast-math host pass may reassociate
+            // the add and subtract.
+            const int k =
+                static_cast<int>(static_cast<unsigned int>(__double_as_longlong(biased)));
+            const double kd = static_cast<double>(k);
             const double hi = DeviceMulAdd<kRoute>(-kd, kDeviceRegionBExpLn2Head, xx);
             const double r = DeviceMulAdd<kRoute>(-kd, kDeviceRegionBExpLn2Tail, hi);
 
             double p = kDeviceRegionBExpReduced[10];
 
-            for (int k = 9; k >= 0; --k)
+            for (int i = 9; i >= 0; --i)
             {
-                p = DeviceMulAdd<kRoute>(p, r, kDeviceRegionBExpReduced[k]);
+                p = DeviceMulAdd<kRoute>(p, r, kDeviceRegionBExpReduced[i]);
             }
 
-            const int k = static_cast<int>(kd);
             return 0.5 * __longlong_as_double(static_cast<long long>(1023 - k) << 52) * p;
         } else
         {

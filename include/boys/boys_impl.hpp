@@ -189,18 +189,21 @@ inline double RegionBHalfExp(double x) noexcept {
             return 0.5 * std::exp(-x);
         }
 
+        // k is read from the low bits of the biased sum and not by subtracting the constant
+        // again: under -ffast-math (reassociation, no signed zeros, no traps) a compiler
+        // cancels that pair, and the reduction is lost.
         const double biased = x * kRegionBExpLog2e + kRegionBExpRoundMagic;
-        const double kd = biased - kRegionBExpRoundMagic;
+        const int k = static_cast<int>(static_cast<std::uint32_t>(BitCast<std::uint64_t>(biased)));
+        const double kd = static_cast<double>(k);
         const double r = (x - kd * kRegionBExpLn2Head) - kd * kRegionBExpLn2Tail;
 
         double p = kRegionBExpReduced[10];
 
-        for (int k = 9; k >= 0; --k)
+        for (int i = 9; i >= 0; --i)
         {
-            p = p * r + kRegionBExpReduced[k];
+            p = p * r + kRegionBExpReduced[i];
         }
 
-        const int k = static_cast<int>(kd);
         return 0.5 * BitCast<double>(static_cast<std::uint64_t>(1023 - k) << 52) * p;
     }
 }

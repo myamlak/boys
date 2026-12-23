@@ -1672,6 +1672,14 @@ int main() {
                     "not find")
             endif()
 
+            # A caller's own -ffast-math reaches the entries it compiles. The unit names the fast
+            # region-B exponential and is held to the accurate one under that flag.
+            add_executable(boys-fast-math-flags tests/boys_fast_math_flags.cpp)
+            target_link_libraries(boys-fast-math-flags PRIVATE boys)
+            boys_strict_warnings(boys-fast-math-flags)
+            target_compile_options(boys-fast-math-flags PRIVATE -O2 -ffast-math)
+            add_test(NAME boys-fast-math-flags COMMAND boys-fast-math-flags)
+
             # The seam's half, at build time because it is a LINK: a translation unit that reads a
             # seam compiles that seam's rows and says so. The tool compiles and links one probe
             # twice with NO archive on the link line - the headers alone, which is the contract now
