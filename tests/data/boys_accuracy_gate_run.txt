@@ -110,8 +110,8 @@ the certified fit routes, measured:
   shipped partition's route does not answer with (the carriage that makes naming it an
   option rather than a spelling), worst piece value 2.21663e-14 away from the reference.
 
-accuracy gate, version 5.5.0
-accuracy gate, inputs src=b08ac615a9a6675e,include=9d845a83f4644132,gate=d9a56b9d1a48a563,grid=970db44ddb6a7da5,cmake=28ad032f9d4d515a
+accuracy gate, version 5.5.1
+accuracy gate, inputs src=b08ac615a9a6675e,include=bbaaf3d5c65fc194,gate=d9a56b9d1a48a563,grid=970db44ddb6a7da5,cmake=e20d62fbeddb39fc
   reference: tests/data/boys_accuracy_gate_reference.csv (1797 arguments per order, 33 orders, independent of the code under test)
 per-lane, per-region: delivered error / documented bound
   lane                     region      points     real  delivered / claimed      max ratio (n, x)          vacuous no value
