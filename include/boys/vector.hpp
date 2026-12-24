@@ -69,6 +69,17 @@ BOYS_FORCE_INLINE Two MulAdd2(Two a, Two b, Two c) noexcept {
     return Add2(Mul2(a, b), c);
 }
 #endif
+// 1/sqrt(a), computed in single precision.
+BOYS_FORCE_INLINE Two InverseRoot2(Two a) noexcept {
+    const __m128 single = _mm_cvtpd_ps(a.v);
+    const __m128 root = _mm_sqrt_ps(_mm_movelh_ps(single, single));
+    return {_mm_cvtps_pd(_mm_div_ps(_mm_set1_ps(1.0f), root))};
+}
+
+BOYS_FORCE_INLINE Two Pair2(double a, double b) noexcept {
+    return {_mm_unpacklo_pd(_mm_set_sd(a), _mm_set_sd(b))};
+}
+
 BOYS_FORCE_INLINE Two First2(Two a, Two b) noexcept {
     return {_mm_unpacklo_pd(a.v, b.v)};
 }
@@ -119,6 +130,14 @@ BOYS_FORCE_INLINE Two Div2(Two a, Two b) noexcept {
 
 BOYS_FORCE_INLINE Two MulAdd2(Two a, Two b, Two c) noexcept {
     return {vfmaq_f64(c.v, a.v, b.v)};
+}
+
+BOYS_FORCE_INLINE Two InverseRoot2(Two a) noexcept {
+    return {vcvt_f64_f32(vdiv_f32(vdup_n_f32(1.0f), vsqrt_f32(vcvt_f32_f64(a.v))))};
+}
+
+BOYS_FORCE_INLINE Two Pair2(double a, double b) noexcept {
+    return {vsetq_lane_f64(b, vdupq_n_f64(a), 1)};
 }
 
 BOYS_FORCE_INLINE Two First2(Two a, Two b) noexcept {
@@ -174,6 +193,15 @@ BOYS_FORCE_INLINE Two MulAdd2(Two a, Two b, Two c) noexcept {
     return {{MulAdd1(a.v[0], b.v[0], c.v[0]), MulAdd1(a.v[1], b.v[1], c.v[1])}};
 }
 
+BOYS_FORCE_INLINE Two InverseRoot2(Two a) noexcept {
+    return {{static_cast<double>(1.0f / std::sqrt(static_cast<float>(a.v[0]))),
+             static_cast<double>(1.0f / std::sqrt(static_cast<float>(a.v[1])))}};
+}
+
+BOYS_FORCE_INLINE Two Pair2(double a, double b) noexcept {
+    return {{a, b}};
+}
+
 BOYS_FORCE_INLINE Two First2(Two a, Two b) noexcept {
     return {{a.v[0], b.v[0]}};
 }
@@ -194,6 +222,10 @@ struct Four {
 
     using Real = double;
     static constexpr int kWidth = 4;
+
+    static BOYS_FORCE_INLINE Value Of(double a, double b, double c, double d) noexcept {
+        return {Pair2(a, b), Pair2(c, d)};
+    }
 
     static BOYS_FORCE_INLINE Value Set(double a) noexcept {
         return {Set2(a), Set2(a)};
@@ -239,10 +271,20 @@ struct Four {
         return {MulAdd2(a.low, b.low, c.low), MulAdd2(a.high, b.high, c.high)};
     }
 
+    static BOYS_FORCE_INLINE Value InverseRoot(Value a) noexcept {
+        return {InverseRoot2(a.low), InverseRoot2(a.high)};
+    }
+
     static BOYS_FORCE_INLINE bool AllBelow(Value a, double end) noexcept {
         double v[4];
         Store(v, a);
         return v[0] < end && v[1] < end && v[2] < end && v[3] < end;
+    }
+
+    static BOYS_FORCE_INLINE bool NoneBelow(Value a, double start) noexcept {
+        double v[4];
+        Store(v, a);
+        return !(v[0] < start || v[1] < start || v[2] < start || v[3] < start);
     }
 
     static BOYS_FORCE_INLINE Index Truncate(Value a) noexcept {
@@ -307,6 +349,15 @@ struct Four {
         c = r2;
         d = r3;
     }
+
+    // Four neighbouring numbers of each of four rows, p + i, turned: out[k] has p[i + k].
+    static BOYS_FORCE_INLINE void LoadColumns(const double* p, Index i, Value* out) noexcept {
+        out[0] = Load(p + i.v[0]);
+        out[1] = Load(p + i.v[1]);
+        out[2] = Load(p + i.v[2]);
+        out[3] = Load(p + i.v[3]);
+        Transpose(out[0], out[1], out[2], out[3]);
+    }
 };
 
 #else
@@ -316,6 +367,10 @@ struct Four {
     using Index = __m128i;
     using Real = double;
     static constexpr int kWidth = 4;
+
+    static BOYS_FORCE_INLINE Value Of(double a, double b, double c, double d) noexcept {
+        return _mm256_setr_pd(a, b, c, d);
+    }
 
     static BOYS_FORCE_INLINE Value Set(double a) noexcept {
         return _mm256_set1_pd(a);
@@ -384,8 +439,17 @@ struct Four {
         return _mm256_fmadd_pd(a, b, c);
     }
 
+    // 1/sqrt(a), computed in single precision.
+    static BOYS_FORCE_INLINE Value InverseRoot(Value a) noexcept {
+        return _mm256_cvtps_pd(_mm_div_ps(_mm_set1_ps(1.0f), _mm_sqrt_ps(_mm256_cvtpd_ps(a))));
+    }
+
     static BOYS_FORCE_INLINE bool AllBelow(Value a, double end) noexcept {
         return _mm256_movemask_pd(_mm256_cmp_pd(a, _mm256_set1_pd(end), _CMP_LT_OQ)) == 15;
+    }
+
+    static BOYS_FORCE_INLINE bool NoneBelow(Value a, double start) noexcept {
+        return _mm256_movemask_pd(_mm256_cmp_pd(a, _mm256_set1_pd(start), _CMP_LT_OQ)) == 0;
     }
 
     static BOYS_FORCE_INLINE Index Truncate(Value a) noexcept {
@@ -431,6 +495,25 @@ struct Four {
         b = _mm256_permute2f128_pd(ab1, cd1, 0x20);
         c = _mm256_permute2f128_pd(ab0, cd0, 0x31);
         d = _mm256_permute2f128_pd(ab1, cd1, 0x31);
+    }
+
+    // Four neighbouring numbers of each of four rows, p + i, turned: out[k] has p[i + k].
+    static BOYS_FORCE_INLINE void LoadColumns(const double* p, Index i, Value* out) noexcept {
+        alignas(16) int at[4];
+        _mm_store_si128(reinterpret_cast<__m128i*>(at), i);
+        const auto two = [&](int first, int second, int from) {
+            return _mm256_insertf128_pd(_mm256_castpd128_pd256(_mm_loadu_pd(p + at[first] + from)),
+                                        _mm_loadu_pd(p + at[second] + from),
+                                        1);
+        };
+        const __m256d ac0 = two(0, 2, 0);
+        const __m256d bd0 = two(1, 3, 0);
+        const __m256d ac2 = two(0, 2, 2);
+        const __m256d bd2 = two(1, 3, 2);
+        out[0] = _mm256_unpacklo_pd(ac0, bd0);
+        out[1] = _mm256_unpackhi_pd(ac0, bd0);
+        out[2] = _mm256_unpacklo_pd(ac2, bd2);
+        out[3] = _mm256_unpackhi_pd(ac2, bd2);
     }
 };
 
@@ -492,8 +575,17 @@ struct Eight {
         return _mm512_fmadd_pd(a, b, c);
     }
 
+    static BOYS_FORCE_INLINE Value InverseRoot(Value a) noexcept {
+        return _mm512_cvtps_pd(
+            _mm256_div_ps(_mm256_set1_ps(1.0f), _mm256_sqrt_ps(_mm512_cvtpd_ps(a))));
+    }
+
     static BOYS_FORCE_INLINE bool AllBelow(Value a, double end) noexcept {
         return _mm512_cmp_pd_mask(a, _mm512_set1_pd(end), _CMP_LT_OQ) == 0xff;
+    }
+
+    static BOYS_FORCE_INLINE bool NoneBelow(Value a, double start) noexcept {
+        return _mm512_cmp_pd_mask(a, _mm512_set1_pd(start), _CMP_LT_OQ) == 0;
     }
 
     static BOYS_FORCE_INLINE Index Truncate(Value a) noexcept {
@@ -529,6 +621,36 @@ struct Eight {
         return _mm512_mask_blend_pd(_mm256_cmpgt_epi32_mask(_mm256_set1_epi32(first), orders),
                                     _mm512_set1_pd(b),
                                     _mm512_set1_pd(a));
+    }
+
+    // Eight neighbouring numbers of each of eight rows, p + i, turned: out[k] has p[i + k].
+    static BOYS_FORCE_INLINE void LoadColumns(const double* p, Index i, Value* out) noexcept {
+        alignas(32) int at[8];
+        _mm256_store_si256(reinterpret_cast<__m256i*>(at), i);
+
+        for (int from = 0; from < 8; from += 4)
+        {
+            const auto two = [&](int first, int second) {
+                return _mm512_insertf64x4(
+                    _mm512_castpd256_pd512(_mm256_loadu_pd(p + at[first] + from)),
+                    _mm256_loadu_pd(p + at[second] + from),
+                    1);
+            };
+            const __m512d ae = two(0, 4);
+            const __m512d bf = two(1, 5);
+            const __m512d cg = two(2, 6);
+            const __m512d dh = two(3, 7);
+            const __m512d ab0 = _mm512_unpacklo_pd(ae, bf);
+            const __m512d ab1 = _mm512_unpackhi_pd(ae, bf);
+            const __m512d cd0 = _mm512_unpacklo_pd(cg, dh);
+            const __m512d cd1 = _mm512_unpackhi_pd(cg, dh);
+            const __m512i low = _mm512_setr_epi64(0, 1, 8, 9, 4, 5, 12, 13);
+            const __m512i high = _mm512_setr_epi64(2, 3, 10, 11, 6, 7, 14, 15);
+            out[from] = _mm512_permutex2var_pd(ab0, low, cd0);
+            out[from + 1] = _mm512_permutex2var_pd(ab1, low, cd1);
+            out[from + 2] = _mm512_permutex2var_pd(ab0, high, cd0);
+            out[from + 3] = _mm512_permutex2var_pd(ab1, high, cd1);
+        }
     }
 };
 

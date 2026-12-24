@@ -165,6 +165,66 @@ template <typename T, typename Option, int kOrder> void OneOrder() {
     }
 }
 
+template <typename T, typename Option, int kOrder> void SeeMany(const std::vector<T>& x) {
+    const std::size_t count = x.size();
+    std::vector<T> one(count + 1, kUntouched<T>);
+    std::vector<T> all(count * (kOrder + 1) + 1, kUntouched<T>);
+    FixedN<kOrder, Option>(x.data(), one.data(), count);
+    AllN<kOrder, Option>(x.data(), all.data(), count, ByOrder{});
+    g_checks.That(one.back() == kUntouched<T> && all.back() == kUntouched<T>,
+                  "a write past the end");
+
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        g_checks.That(Good(one[i], kOrder, x[i]), "FixedN, neighbours of one kind");
+
+        for (std::size_t n = 0; n <= kOrder; ++n)
+        {
+            g_checks.That(Good(all[n * count + i], static_cast<int>(n), x[i]),
+                          "AllN by order, neighbours of one kind");
+        }
+    }
+}
+
+// The calls compute neighbours of one kind together and sort the others. So: arrays of one kind and
+// of every small length, and a long one with neighbours, a mixture, and neighbours again.
+template <typename T, typename Option, int kOrder> void Neighbours() {
+    for (std::size_t count = 1; count < 20; ++count)
+    {
+        std::vector<T> small;
+        std::vector<T> large;
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            small.push_back(T(1.3) * static_cast<T>(i));
+            large.push_back(T(106) + T(17) * static_cast<T>(i));
+        }
+
+        SeeMany<T, Option, kOrder>(small);
+        SeeMany<T, Option, kOrder>(large);
+        small.push_back(T(500));
+        SeeMany<T, Option, kOrder>(small);
+    }
+
+    const std::vector<T> mixed = Arguments<T>(150);
+    std::vector<T> x;
+
+    for (int i = 0; i < 40; ++i)
+    {
+        x.push_back(T(0.7) * static_cast<T>(i));
+    }
+
+    x.insert(x.end(), mixed.begin(), mixed.end());
+
+    for (int i = 0; i < 40; ++i)
+    {
+        x.push_back(T(110) + T(9) * static_cast<T>(i));
+    }
+
+    x.insert(x.end(), mixed.begin(), mixed.begin() + 5);
+    SeeMany<T, Option, kOrder>(x);
+}
+
 template <typename T, typename Option> void OwnOrders() {
     constexpr std::size_t kCount = 37;
     constexpr std::size_t kStride = kMaxOrder + 1;
@@ -309,6 +369,7 @@ template <typename T, typename Option> void Everything() {
     OneOrder<T, Option, 8>();
     OneOrder<T, Option, 19>();
     OneOrder<T, Option, 32>();
+    Neighbours<T, Option, 32>();
     OwnOrders<T, Option>();
     SpecialArguments<T, Option>();
 }
@@ -318,6 +379,7 @@ template <typename T, typename Option> void Shapes() {
     OneOrder<T, Option, 0>();
     OneOrder<T, Option, 5>();
     OneOrder<T, Option, 19>();
+    Neighbours<T, Option, 7>();
     OwnOrders<T, Option>();
     SpecialArguments<T, Option>();
 }

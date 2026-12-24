@@ -54,7 +54,7 @@ class Buffer {
 public:
     Buffer() = default;
 
-    Buffer(const void* from, std::size_t bytes) {
+    Buffer(const void* from, std::size_t bytes) : bytes_(bytes) {
         Require(cudaMalloc(&data_, bytes), "no device memory for the tables");
         const cudaError_t copied = cudaMemcpy(data_, from, bytes, cudaMemcpyHostToDevice);
 
@@ -65,10 +65,12 @@ public:
         }
     }
 
-    Buffer(Buffer&& other) noexcept : data_(std::exchange(other.data_, nullptr)) {}
+    Buffer(Buffer&& other) noexcept :
+        data_(std::exchange(other.data_, nullptr)), bytes_(std::exchange(other.bytes_, 0)) {}
 
     Buffer& operator=(Buffer&& other) noexcept {
         std::swap(data_, other.data_);
+        std::swap(bytes_, other.bytes_);
         return *this;
     }
 
@@ -83,8 +85,13 @@ public:
         return static_cast<const T*>(data_);
     }
 
+    std::size_t Bytes() const noexcept {
+        return bytes_;
+    }
+
 private:
     void* data_ = nullptr;
+    std::size_t bytes_ = 0;
 };
 
 // The part of the function table a device reads: without the constants of the closed form in single
@@ -165,6 +172,11 @@ public:
     /// The number of the device the tables are on.
     int Device() const noexcept {
         return device_;
+    }
+
+    /// The device memory the tables take, in bytes.
+    std::size_t Bytes() const noexcept {
+        return function_.Bytes() + fits_.Bytes() + firstScaled_.Bytes();
     }
 
 private:

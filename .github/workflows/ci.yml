@@ -158,6 +158,11 @@ jobs:
           cmake -S . -B build -DBOYS_BUILD_TESTS=OFF -DBOYS_BUILD_EXAMPLES=OFF \
             -DBOYS_BUILD_PROBE=OFF
           cmake --build build --target boys_docs
+      # The comparison with other libraries compiles. The others stay out, so nothing is downloaded.
+      - name: Comparison without the other libraries
+        run: |
+          python3 tools/compare_libraries.py --into "$RUNNER_TEMP/comparison" --libraries "" \
+            --mine examples/my_method.hpp:MyMethod --orders 4,32 --build-only
       - name: clang-tidy
         run: |
           CC=clang CXX=clang++ cmake -S . -B tidy -DCMAKE_EXPORT_COMPILE_COMMANDS=ON

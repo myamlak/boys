@@ -45,7 +45,7 @@ release** and whenever `boys/device.hpp`, `boys/fits.hpp` or a table changes.
 | `docs/` | short pages that answer one question each; the README leads to them |
 | `src/` | the compiled library and the C interface |
 | `probe/` | the option probe, for the CPU and for CUDA devices |
-| `tools/` | what writes the tables and proves the bounds |
+| `tools/` | what writes the tables and proves the bounds; `compare_libraries.py` and `compare/`, the comparison with other libraries |
 
 ## Checks on GitHub
 

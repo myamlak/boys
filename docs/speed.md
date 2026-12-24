@@ -35,7 +35,8 @@ allocation or a table to set up, and with the headers no function call. An optio
 inside the library, and compare.
 
 **Does the order of x matter?** A little. For x ≥ 106 there is a separate formula. If large and small x follow each
-other at random, the processor guesses wrong now and then. Sorting usually costs more than it gains.
+other at random in calls for one x, the processor guesses wrong now and then. The calls for many x put the small and
+the large ones together themselves, so there is no need to sort.
 
 **Why does compiling take so long?** The tables are large. Include only the header of the option you use.
 `boys/all_options.hpp` is for programs that compare them all.

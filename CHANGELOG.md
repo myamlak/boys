@@ -21,6 +21,9 @@ A new library under the old name. Programs that used version 5 have to be change
   own (`examples/measure_my_loop.cpp`).
 - A method of your own can stand in the place of an option (`boys/own_method.hpp`). The library makes the
   calls from one function, `boys/accuracy.hpp` measures its errors, and the probe its time.
+- `tools/compare_libraries.py` compares the library with FABO, Libint, libcint and two more published methods
+  on your machine. It downloads them into a folder of its own.
+- Calls for many x compute neighbouring arguments together in one register, for every highest order.
 - `boys::compiled` chooses the instructions at run time and carries the C interface, which now has every
   call.
 - `boys/checked.hpp` has every call with its arguments checked.

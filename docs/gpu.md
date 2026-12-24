@@ -76,7 +76,7 @@ takes your build's default for one kind of call.
 ## Several devices
 
 Make one `Memory` for each device, while that device is the current one, and use it only there. `Device()` says
-where it is.
+where it is, and `Bytes()` how much device memory its tables take.
 
 ## Is it correct on my card?
 

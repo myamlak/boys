@@ -103,6 +103,13 @@ struct Tenth {
     }
 };
 
+// A method for every x. It returns -1 to be recognized.
+struct Everywhere {
+    static void AllOrders(int nmax, double, double* out) noexcept {
+        std::fill(out, out + nmax + 1, -1.0);
+    }
+};
+
 // One version for many x and an end: it gets the x beyond the end, too.
 struct WholeArrays {
     static constexpr double kEnd = 1.0;
@@ -162,6 +169,18 @@ int main() {
         },
         few);
     checks.That(none.Worst() == std::numeric_limits<double>::infinity(), "a NaN is found");
+
+    // A method without an end computes every x in every call.
+    const std::vector<double> all = {
+        0.0, 5.0, 31.0, 33.0, 40.0, 105.0, 107.0, 1e4, 1e10, 3.0, 200.0};
+    std::vector<double> minus(all.size() * 3);
+    AllN<2, Everywhere>(all.data(), minus.data(), all.size(), ByOrder{});
+    bool everywhere = std::count(minus.begin(), minus.end(), -1.0) == 33;
+    AllN<2, Everywhere>(all.data(), minus.data(), all.size(), ByArgument{});
+    everywhere = everywhere && std::count(minus.begin(), minus.end(), -1.0) == 33;
+    FixedN<2, Everywhere>(all.data(), minus.data(), all.size());
+    everywhere = everywhere && std::count(minus.begin(), minus.begin() + 11, -1.0) == 11;
+    checks.That(everywhere, "a method without an end");
 
     // The rules of the calls are the same.
     const double x[3] = {0.5, 40.0, 2000.0};

@@ -196,60 +196,198 @@ BOYS_FORCE_INLINE void Scatter(T* out,
     }
 }
 
-// Runs group(places, arguments) for every V::kWidth arguments below end, in the order they come,
-// and one(place, argument) for the others.
-template <typename V, typename T, typename Group, typename One>
-BOYS_FORCE_INLINE void InGroups(
-    const T* x, std::size_t count, double end, const Group& group, const One& one) noexcept {
+// Arguments of one kind and their places in the array.
+template <typename V, typename T> struct Held {
+    static constexpr std::size_t kBlock = 64;
+
+    // One more than ever counted: each argument is written to all kinds and counted in one.
+    T x[kBlock + V::kWidth];
+    std::size_t at[kBlock + V::kWidth];
+    std::size_t count = 0;
+
+    // Runs group(V{}, places, arguments) for all full registers and keeps the rest.
+    template <typename Group> BOYS_FORCE_INLINE void Run(const Group& group) noexcept {
+        std::size_t done = 0;
+
+        for (; done + V::kWidth <= count; done += V::kWidth)
+        {
+            group(V{}, at + done, x + done);
+        }
+
+        for (std::size_t j = done; j < count; ++j)
+        {
+            x[j - done] = x[j];
+            at[j - done] = at[j];
+        }
+
+        count -= done;
+    }
+
+    // Fills up the last register with its first argument if at least half of it is there.
+    BOYS_FORCE_INLINE void FillUp() noexcept {
+        const std::size_t left = count % V::kWidth;
+
+        if (2 * left < V::kWidth)
+        {
+            return;
+        }
+
+        const std::size_t first = count - left;
+
+        for (; count < first + V::kWidth; ++count)
+        {
+            x[count] = x[first];
+            at[count] = at[first];
+        }
+    }
+};
+
+// Computes the next V::kWidth arguments at once if they are all of one kind, and returns whether
+// they were. The last register reaches back over arguments that are done, as long as nothing was
+// put aside. Computing them twice gives the same values.
+template <typename V, typename T, typename Own, typename Far>
+BOYS_FORCE_INLINE bool Neighbours(const T* x,
+                                  std::size_t count,
+                                  double end,
+                                  bool aside,
+                                  std::size_t& i,
+                                  const Own& own,
+                                  const Far& far) noexcept {
     constexpr std::size_t kWidth = V::kWidth;
-    T held[kWidth] = {};
-    std::size_t at[kWidth] = {};
-    std::size_t waiting = 0;
+
+    if (i + kWidth > count && (i == count || aside || count < kWidth))
+    {
+        return false;
+    }
+
+    const std::size_t from = i + kWidth > count ? count - kWidth : i;
+    const typename V::Value next = V::Load(x + from);
+    const bool allOwn = V::AllBelow(next, end);
+
+    if (!allOwn && !(V::NoneBelow(next, kSeriesEnd) && V::AllBelow(next, table::kSeriesScaled)))
+    {
+        return false;
+    }
+
+    std::size_t places[kWidth];
+
+    for (std::size_t j = 0; j < kWidth; ++j)
+    {
+        places[j] = from + j;
+    }
+
+    if (allOwn)
+    {
+        own(V{}, places, x + from);
+    } else
+    {
+        far(V{}, places, x + from);
+    }
+
+    i = from + kWidth;
+    return true;
+}
+
+// Puts arguments of one kind together, V::kWidth at a time: those below end, which the option
+// computes itself; those from there to kSeriesEnd; and those from kSeriesEnd to kSeriesScaled. Runs
+// own, near and far (V{}, places, arguments) for them, and one(place, argument) for the others.
+template <typename V, typename T, typename Own, typename Near, typename Far, typename One>
+BOYS_FORCE_INLINE void InGroups(const T* x,
+                                std::size_t count,
+                                double end,
+                                const Own& own,
+                                const Near& near,
+                                const Far& far,
+                                const One& one) noexcept {
     std::size_t i = 0;
 
-    while (i < count)
+    if (count < V::kWidth)
     {
-        // Neighbours that are all below need no buffer.
-        if (waiting == 0 && i + kWidth <= count)
+        if constexpr (V::kWidth > vec::Four::kWidth)
         {
-            const typename V::Value next = V::Load(x + i);
-
-            if (V::AllBelow(next, end))
+            while (Neighbours<vec::Four>(x, count, end, false, i, own, far))
             {
-                std::size_t places[kWidth];
-
-                for (std::size_t j = 0; j < kWidth; ++j)
-                {
-                    places[j] = i + j;
-                }
-
-                group(places, next);
-                i += kWidth;
-                continue;
             }
         }
 
-        if (static_cast<double>(x[i]) < end)
-        {
-            held[waiting] = x[i];
-            at[waiting] = i;
-
-            if (++waiting == kWidth)
-            {
-                group(at, V::Load(held));
-                waiting = 0;
-            }
-        } else
+        for (; i < count; ++i)
         {
             one(i, x[i]);
         }
 
-        ++i;
+        return;
     }
 
-    for (std::size_t j = 0; j < waiting; ++j)
+    bool aside = false; // whether arguments have been put aside
+    Held<V, T> held[3];
+
+    for (bool last = false; !last;)
     {
-        one(at[j], held[j]);
+        while (Neighbours<V>(x, count, end, aside, i, own, far))
+        {
+        }
+
+        // Not worth sorting.
+        if (!aside && count - i < 2 * V::kWidth)
+        {
+            for (; i < count; ++i)
+            {
+                one(i, x[i]);
+            }
+
+            return;
+        }
+
+        const std::size_t block = Held<V, T>::kBlock;
+        last = count - i <= block;
+        aside = true;
+
+        // Sorted first and computed afterwards, without a branch that the processor could not
+        // foresee.
+        for (const std::size_t stop = last ? count : i + block; i < stop; ++i)
+        {
+            const double argument = static_cast<double>(x[i]);
+
+            if (!(argument < table::kSeriesScaled))
+            {
+                one(i, x[i]);
+                continue;
+            }
+
+            const std::size_t notOwn = argument >= end ? 1 : 0;
+            const std::size_t isFar = argument >= kSeriesEnd ? 1 : 0;
+            const std::size_t kinds[3] = {1 - notOwn, notOwn - isFar, isFar};
+
+            for (std::size_t kind = 0; kind < 3; ++kind)
+            {
+                held[kind].x[held[kind].count] = x[i];
+                held[kind].at[held[kind].count] = i;
+                held[kind].count += kinds[kind];
+            }
+        }
+
+        for (std::size_t kind = 0; last && kind < 3; ++kind)
+        {
+            held[kind].FillUp();
+        }
+
+        held[0].Run(own);
+
+        // The function table has no arguments of the second kind.
+        if (end < kSeriesEnd)
+        {
+            held[1].Run(near);
+        }
+
+        held[2].Run(far);
+    }
+
+    for (const Held<V, T>& left : held)
+    {
+        for (std::size_t j = 0; j < left.count; ++j)
+        {
+            one(left.at[j], left.x[j]);
+        }
     }
 }
 
@@ -272,23 +410,32 @@ BOYS_FORCE_INLINE void FixedNAt(
         }
     } else
     {
-        using V = vec::Wide;
-        InGroups<V>(
+        const auto near = [&](auto registers, const std::size_t* at, const T* arguments) {
+            using V = decltype(registers);
+            Scatter<V>(out, at, stride, table::SingleNear<V>(n, V::Load(arguments)));
+        };
+        InGroups<vec::Wide>(
             x,
             count,
             kNearEnd<Option>,
-            [&](const std::size_t* at, typename V::Value argument) {
+            [&](auto registers, const std::size_t* at, const T* arguments) {
+                using V = decltype(registers);
                 if constexpr (kTableRoute<Option>)
                 {
-                    Scatter<V>(out, at, stride, table::SingleNear<V>(n, argument));
+                    near(registers, at, arguments);
                 } else
                 {
-                    Scatter<V>(
-                        out,
-                        at,
-                        stride,
-                        fits::SinglesNear<Option, fit_tables::For<T, Option>, V>(n, argument));
+                    using Table = fit_tables::For<T, Option>;
+                    Scatter<V>(out,
+                               at,
+                               stride,
+                               fits::SinglesNear<Option, Table, V>(n, V::Load(arguments)));
                 }
+            },
+            near,
+            [&](auto registers, const std::size_t* at, const T* arguments) {
+                using V = decltype(registers);
+                Scatter<V>(out, at, stride, table::SinglesFar<V>(n, V::Load(arguments)));
             },
             [&](std::size_t i, T argument) { out[i * stride] = SingleAt<Option, T>(n, argument); });
     }
@@ -309,6 +456,38 @@ BOYS_FORCE_INLINE void AllNByArgument(
     }
 }
 
+// For an option whose registers hold several orders of one argument: computes V::kWidth arguments
+// one after the other and turns the values.
+template <typename Option, typename V, typename T>
+BOYS_FORCE_INLINE void OrdersToColumns(
+    int nmax, const std::size_t* at, const T* x, T* out, std::size_t count) noexcept {
+    const bool neighbours = at[V::kWidth - 1] - at[0] == V::kWidth - 1;
+
+    for (std::size_t j = 0; j < V::kWidth; j += 4)
+    {
+        double rows[4][kSeriesRow];
+
+        for (std::size_t k = 0; k < 4; ++k)
+        {
+            AllOrdersAt<Option, T, double>(nmax, x[j + k], rows[k]);
+        }
+
+        if (neighbours)
+        {
+            table::StoreColumns(nmax, rows, count, out + at[j]);
+            continue;
+        }
+
+        for (int n = 0; n <= nmax; ++n)
+        {
+            for (std::size_t k = 0; k < 4; ++k)
+            {
+                out[static_cast<std::size_t>(n) * count + at[j + k]] = static_cast<T>(rows[k][n]);
+            }
+        }
+    }
+}
+
 template <typename Option, typename T>
 BOYS_FORCE_INLINE void AllNByOrder(int nmax, const T* x, T* out, std::size_t count) noexcept {
     Check<Option, T>();
@@ -325,40 +504,58 @@ BOYS_FORCE_INLINE void AllNByOrder(int nmax, const T* x, T* out, std::size_t cou
     if constexpr (requires { Option::AllN(nmax, x, out, count, ByOrder{}); })
     {
         Option::AllN(nmax, x, out, count, ByOrder{});
-    } else if constexpr (IsVectorOfArguments<Option>())
+    } else if constexpr (OwnMethod<Option, T>)
     {
-        using V = vec::Wide;
-        InGroups<V>(
-            x,
-            count,
-            fits::kFitEnd,
-            [&](const std::size_t* at, typename V::Value argument) {
-                fits::Arguments<Option, fit_tables::For<T, Option>, V>(
-                    nmax, argument, [&](int n, typename V::Value v) {
-                        Scatter<V>(out + static_cast<std::size_t>(n) * count, at, 1, v);
-                    });
-            },
-            one);
-    } else
-    {
+        // It says itself which arguments it computes.
         std::size_t i = 0;
 
         for (; i + 4 <= count; i += 4)
         {
-            double rows[4][kSeriesRow];
-
-            for (std::size_t j = 0; j < 4; ++j)
-            {
-                AllOrdersAt<Option, T, double>(nmax, x[i + j], rows[j]);
-            }
-
-            table::StoreColumns(nmax, rows, count, out + i);
+            const std::size_t at[4] = {i, i + 1, i + 2, i + 3};
+            OrdersToColumns<Option, vec::Four>(nmax, at, x + i, out, count);
         }
 
         for (; i < count; ++i)
         {
             one(i, x[i]);
         }
+    } else
+    {
+        const auto sink = [&](auto registers, const std::size_t* at) {
+            using V = decltype(registers);
+            return [out, count, at](int n, typename V::Value v) {
+                Scatter<V>(out + static_cast<std::size_t>(n) * count, at, 1, v);
+            };
+        };
+        const auto near = [&](auto registers, const std::size_t* at, const T* arguments) {
+            using V = decltype(registers);
+            table::ArgumentsNear<V>(nmax, V::Load(arguments), sink(registers, at));
+        };
+        InGroups<vec::Wide>(
+            x,
+            count,
+            kNearEnd<Option>,
+            [&](auto registers, const std::size_t* at, const T* arguments) {
+                using V = decltype(registers);
+                if constexpr (kTableRoute<Option>)
+                {
+                    near(registers, at, arguments);
+                } else if constexpr (IsVectorOfArguments<Option>())
+                {
+                    using Table = fit_tables::For<T, Option>;
+                    fits::Arguments<Option, Table, V>(
+                        nmax, V::Load(arguments), sink(registers, at));
+                } else
+                {
+                    OrdersToColumns<Option, V>(nmax, at, arguments, out, count);
+                }
+            },
+            near,
+            [&](auto registers, const std::size_t* at, const T* arguments) {
+                using V = decltype(registers);
+                table::ArgumentsFar<V>(nmax, V::Load(arguments), sink(registers, at));
+            },
+            one);
     }
 }
 

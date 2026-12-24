@@ -24,6 +24,14 @@ F_n(x) = Γ(n + ½) / (2 x^(n+½))
 is right to more digits than a double has. The library computes 1/√x once and multiplies, and it carries along what each rounding
 leaves out. All options do this.
 
+## Many x together
+
+A call for one x puts neighbouring orders into a vector register. The calls `FixedN` and `AllN` with `ByOrder` put
+neighbouring arguments there instead, so that every register is full at any order. Arguments of one kind, for the table
+or for the formula for large x, are computed as they stand. Where the kinds are mixed, the library takes 64 arguments,
+sorts them by kind, and writes each value to its place. With the function table the values are the same as those of the
+calls for one x, to the last bit.
+
 ## The fits
 
 The other options replace the table for x < 32 by polynomials, or quotients of polynomials, that are fitted to F_n in

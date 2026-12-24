@@ -262,7 +262,7 @@ template <typename T> bool Parameters(int devices) {
     const OnDevice<int> n(std::vector<int>{3, 5});
     const std::vector<T> before(2 * kRow, T(-7));
     const OnDevice<T> out(before);
-    bool good = memory.Device() == 0;
+    bool good = memory.Device() == 0 && memory.Bytes() > 0;
 
     good = good && Refuses([&] { cuda::AllN(memory, 33, x.data, out.data, 2, ByOrder{}); });
     good = good && Refuses([&] { cuda::AllN(memory, -1, x.data, out.data, 2, ByArgument{}); });
