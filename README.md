@@ -85,4 +85,7 @@ Compile with `-O3 -march=native`, or with `/O2 /arch:AVX2` in Visual Studio.
 GCC 12, Clang 16 or Visual Studio 2022, or newer. CMake 3.25 if you use CMake. CUDA 12 or newer for the GPU
 part. There are no other dependencies.
 
+The repository contains no code of other projects. Its programs in `tools/` use python-flint to prove the bounds, and
+the [comparison](docs/comparing.md) downloads the other libraries, each under its own licence, to a folder of yours.
+
 To cite the library, use [CITATION.bib](CITATION.bib). The licence is BSD-3-Clause.

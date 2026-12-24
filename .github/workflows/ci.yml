@@ -121,6 +121,8 @@ jobs:
         run: |
           python3 -m venv .venv
           .venv/bin/python -m pip install --quiet -r tools/requirements.txt
+      - name: The values that the tests compare with
+        run: .venv/bin/python tools/reference_values.py --check
       - name: The function table and its bound
         run: .venv/bin/python tools/function_table.py --check
       - name: The coefficients of the fits

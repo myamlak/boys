@@ -37,6 +37,7 @@ ctest --test-dir build -R "calls_avx2_0|accuracy_avx2_0" --output-on-failure
 | `device_<0..2>`, `device_avx512_<0..2>` | the arithmetic for CUDA, compiled for the processor |
 | `cuda_<0..2>` | the same on a CUDA device, with `-DBOYS_BUILD_CUDA=ON` |
 | `own_method`, `own_defaults` | user-defined methods, and a file of defaults |
+| `reference` | the 28 digits that the other tests compare with, against values from Arb |
 | `fast_math`, `windows_macros` | reordered arithmetic, and the macros of `<windows.h>` |
 | `compiled`, `probe_*`, `example_*` | the compiled library, the option probe and the examples |
 

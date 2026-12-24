@@ -57,6 +57,9 @@ foreach(family RANGE 2)
   endif()
 endforeach()
 
+# The values that the other tests compare with.
+boys_test(reference reference.cpp baseline)
+
 # The headers after <windows.h>, which defines macros such as near, far, min and max.
 boys_test(windows_macros windows_macros.cpp baseline)
 
