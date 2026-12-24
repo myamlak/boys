@@ -1,0 +1,586 @@
+#pragma once
+
+/// \file
+/// The calls of the library inside a CUDA kernel:
+/// \code
+/// // on the host, once:
+/// boys::cuda::Memory<double> memory;         // the tables, copied to the current device
+/// const auto tables = memory.Tables();       // pass this to the kernel by value
+///
+/// // in the kernel:
+/// double f[5];
+/// boys::device::AllOrders<4>(tables, x, f);  // f[n] = F_n(x)
+/// \endcode
+/// The type of \c tables carries the precision and the option, so the calls cannot use the wrong
+/// ones. Everything is compiled into the kernel. Single precision uses single-precision arithmetic
+/// only, so it does not depend on how fast a device's double precision is; what its roundings leave
+/// out is carried along where it would add up.
+///
+/// The bounds hold with nvcc's default arithmetic, so not with -use_fast_math, -prec-div=false,
+/// -prec-sqrt=false or -ftz=true. boys/cuda.hpp has \c Memory and calls that start a kernel for an
+/// array.
+
+#include "boys/defaults.hpp"
+#include "boys/fits.hpp"
+#include "boys/function_table.hpp"
+#include "boys/options.hpp"
+#include "boys/platform.hpp"
+
+#include <cmath>
+#include <cstddef>
+#include <type_traits>
+#include <utility>
+
+namespace boys::device {
+
+/// Where one option's tables are on a device. \c boys::cuda::Memory makes it.
+///
+/// \tparam Real_   \c double or \c float
+/// \tparam Option_ the option the calls use with these tables
+template <typename Real_, typename Option_> struct Tables {
+    using Real = Real_; ///< the precision
+    using Option = Option_; ///< the option
+    const Real* function = nullptr; ///< the function table, which every option needs for large x
+    const Real* fits = nullptr; ///< the coefficients of a fitted option
+    const int* firstScaled = nullptr; ///< kFirstScaled of the same coefficients
+};
+
+/// \cond
+namespace detail {
+
+using fits::One;
+
+// A loop over a number of orders known when compiling is written out in full.
+#if defined(__CUDA_ARCH__)
+#define BOYS_UNROLL _Pragma("unroll")
+#else
+#define BOYS_UNROLL
+#endif
+
+// The function table.
+
+// The steps of the sum: t c_1, t c_2, ...
+template <typename Real>
+inline constexpr int kSteps = std::is_same_v<Real, double> ? kSeriesSteps : kSeriesStepsF32;
+
+template <typename Real> struct TablePlace {
+    const Real* row;
+    Real by[kSteps<Real>];
+};
+
+template <typename Real> BOYS_BOTH_SIDES constexpr Real StepOf(int k) noexcept {
+    if constexpr (std::is_same_v<Real, double>)
+    {
+        return kSeriesStep[k];
+    } else
+    {
+        return kSeriesStepF32[k];
+    }
+}
+
+template <typename Real, int... kIndex>
+BOYS_BOTH_SIDES TablePlace<Real> TablePlaceAt(const Real* values,
+                                              Real x,
+                                              std::integer_sequence<int, kIndex...>) noexcept {
+    const Real y = x * Real(16);
+    const int i = static_cast<int>(y);
+    const Real t = (static_cast<Real>(i) + Real(0.5)) - y;
+    return {values + static_cast<std::size_t>(i) * kSeriesRow, {t * StepOf<Real>(kIndex)...}};
+}
+
+// One order's sum; f[0] to f[kSteps] are the table's values of the orders n to n + kSteps.
+template <typename Real> BOYS_BOTH_SIDES Real TableSum(const Real* f, const Real* by) noexcept {
+    Real a = f[kSteps<Real>];
+
+    BOYS_UNROLL
+    for (int k = kSteps<Real> - 1; k >= 0; --k)
+    {
+        a = std::fma(a, by[k], f[k]);
+    }
+
+    return a;
+}
+
+// F_0(x)..F_nmax(x) from the closed form, for x >= kSeriesEnd, each handed to \p sink(n, value).
+template <typename Sink>
+BOYS_BOTH_SIDES void TableFar(const double* values, int nmax, double x, const Sink& sink) {
+    if (x >= table::kSeriesScaled)
+    {
+        for (int n = 0; n <= nmax; ++n)
+        {
+            sink(n, table::SingleFar(values, n, x));
+        }
+
+        return;
+    }
+
+    const table::Powers w = table::PowersAt(x);
+    const table::Fourth by = nmax < 4 ? table::Fourth{} : table::FourthAt(w);
+    table::Factor f[4];
+
+    for (int n = 0; n <= nmax; ++n)
+    {
+        const int j = n % 4;
+
+        if (n < 4)
+        {
+            const double first = j + 0.5;
+            const double beyond = table::Beyond(w.e, first, 0.5 * first * (first + 1.0));
+            const double p = j == 0 ? 1.0 : j == 1 ? w.z : j == 2 ? w.z2 : w.z3;
+            const double rest = j == 2 ? w.rest2 : j == 3 ? w.rest3 : 0.0;
+            f[j] = table::FactorAt(w.y, p, rest, beyond);
+        } else
+        {
+            f[j] = table::Advance(f[j], by);
+        }
+
+        sink(n, table::Product(values, f[j], n));
+    }
+}
+
+// The closed form for fp32, for x >= kSeriesEnd: F_0(x) = sqrt(pi) / (2 sqrt(x)) and
+// F_(n+1)(x) = F_n(x) (n + 1/2) / x. Every factor is kept as a rounded value and what the rounding
+// left out, so the errors of the steps do not add up. The values carry a factor 2^60 until the
+// end, which keeps the second parts normal numbers.
+template <typename Sink>
+BOYS_BOTH_SIDES void TableFar(const float*, int nmax, float x, const Sink& sink) {
+    if (x > 3.4028235e38f)
+    {
+        // An infinite argument: every order is zero.
+        for (int n = 0; n <= nmax; ++n)
+        {
+            sink(n, 0.0f);
+        }
+
+        return;
+    }
+
+    constexpr float kDown = 0x1p-60f;
+    const float xs = x * 0x1p-32f;
+    const float y = 1.0f / std::sqrt(xs);
+    const float square = y * y;
+    const float squareRest = std::fma(y, y, -square);
+    // e = 1 - xs y^2, at most 4e-7 in size, and 1/sqrt(xs) = y + y e / 2 to within its square.
+    const float e = std::fma(-xs, square, 1.0f) - xs * squareRest;
+    const float scaled = y * 0x1p44f;
+    const float yRest = 0.5f * e * scaled;
+
+    // sqrt(pi) / 2 and what its float leaves out.
+    constexpr float kRoot = 0.886226925452758014f;
+    constexpr float kRootRest =
+        static_cast<float>(0.886226925452758014 - static_cast<double>(kRoot));
+    float p = scaled * kRoot;
+    float rest = std::fma(scaled, kRoot, -p) + std::fma(scaled, kRootRest, yRest * kRoot);
+
+    const float inverse = 1.0f / x;
+    const float inverseRest = std::fma(-inverse, x, 1.0f) * inverse;
+
+    sink(0, (p + rest) * kDown);
+
+    for (int n = 1; n <= nmax; ++n)
+    {
+        const float half = static_cast<float>(n) - 0.5f;
+        const float s = half * inverse;
+        const float sRest = std::fma(half, inverse, -s) + half * inverseRest;
+        const float next = p * s;
+        rest = std::fma(p, s, -next) + std::fma(p, sRest, rest * s);
+        p = next;
+        sink(n, (p + rest) * kDown);
+    }
+}
+
+// F_0(x) to F_nmax(x) from the function table, each handed to sink(n, value). kOrder is nmax where
+// it is known when compiling, and -1 elsewhere. Two neighbouring orders share all table values but
+// one, so every value is read once.
+template <int kOrder, typename Real, typename Sink>
+BOYS_BOTH_SIDES void TableOrders(const Real* values, int known, Real x, const Sink& sink) noexcept {
+    const int nmax = kOrder >= 0 ? kOrder : known;
+
+    if (!(x < static_cast<Real>(kSeriesEnd)))
+    {
+        TableFar(values, nmax, x, sink);
+        return;
+    }
+
+    const TablePlace<Real> at =
+        TablePlaceAt(values, x, std::make_integer_sequence<int, kSteps<Real>>{});
+
+    if constexpr (kOrder >= 0)
+    {
+        Real f[kOrder + kSteps<Real> + 1];
+
+        BOYS_UNROLL
+        for (int k = 0; k <= kOrder + kSteps<Real>; ++k)
+        {
+            f[k] = at.row[k];
+        }
+
+        BOYS_UNROLL
+        for (int n = 0; n <= kOrder; ++n)
+        {
+            sink(n, TableSum(f + n, at.by));
+        }
+    } else
+    {
+        Real f[kSteps<Real> + 1];
+
+        BOYS_UNROLL
+        for (int k = 0; k <= kSteps<Real>; ++k)
+        {
+            f[k] = at.row[k];
+        }
+
+        sink(0, TableSum(f, at.by));
+
+        for (int n = 1; n <= nmax; ++n)
+        {
+            BOYS_UNROLL
+            for (int k = 0; k < kSteps<Real>; ++k)
+            {
+                f[k] = f[k + 1];
+            }
+
+            f[kSteps<Real>] = at.row[n + kSteps<Real>];
+            sink(n, TableSum(f, at.by));
+        }
+    }
+}
+
+template <typename Real>
+BOYS_BOTH_SIDES Real TableSingle(const Real* values, int n, Real x) noexcept {
+    if (x < static_cast<Real>(kSeriesEnd))
+    {
+        const TablePlace<Real> at =
+            TablePlaceAt(values, x, std::make_integer_sequence<int, kSteps<Real>>{});
+        return TableSum(at.row + n, at.by);
+    }
+
+    if constexpr (std::is_same_v<Real, double>)
+    {
+        return table::SingleFar(values, n, x);
+    } else
+    {
+        Real value = Real(0);
+        TableFar(values, n, x, [&](int, Real v) { value = v; });
+        return value;
+    }
+}
+
+// The fits. A result is kept as a value and what its last roundings left out, which matters in
+// single precision only; in double precision the second part is not computed.
+template <typename Real> struct Two {
+    Real value;
+    Real rest;
+};
+
+template <typename Real> inline constexpr bool kCarry = std::is_same_v<Real, float>;
+
+// a b + c.
+template <typename Real> BOYS_BOTH_SIDES Two<Real> SumOf(Real a, Real b, Real c) noexcept {
+    if constexpr (kCarry<Real>)
+    {
+        const Real p = a * b;
+        const Real s = p + c;
+        const Real back = s - p;
+        return {s, std::fma(a, b, -p) + ((p - (s - back)) + (c - back))};
+    } else
+    {
+        return {std::fma(a, b, c), Real(0)};
+    }
+}
+
+template <typename Real> BOYS_BOTH_SIDES Two<Real> ProductOf(Two<Real> a, Two<Real> b) noexcept {
+    const Real p = a.value * b.value;
+
+    if constexpr (kCarry<Real>)
+    {
+        return {p, std::fma(a.value, b.value, -p) + std::fma(a.value, b.rest, a.rest * b.value)};
+    } else
+    {
+        return {p, Real(0)};
+    }
+}
+
+template <typename Option, typename Table, typename At, typename Real>
+BOYS_BOTH_SIDES Two<Real> Fit(const At& at, Real t) noexcept {
+    using V = One<Real>;
+
+    if constexpr (Option::kRoute == Route::kRational)
+    {
+        constexpr int kEnd = Table::kTop + Table::kBottom;
+        const Two<Real> top = SumOf(fits::Horner<V, 1, Table::kTop>(at, t), t, at(0));
+        const Two<Real> bottom = SumOf(fits::Horner<V, Table::kTop + 1, kEnd>(at, t), t, Real(1));
+        const Real q = top.value / bottom.value;
+
+        if constexpr (kCarry<Real>)
+        {
+            const Real left = std::fma(-q, bottom.value, top.value);
+            return {q, (left + (top.rest - q * bottom.rest)) / bottom.value};
+        } else
+        {
+            return {q, Real(0)};
+        }
+    } else if constexpr (Option::kScheme == Scheme::kSplitClenshaw)
+    {
+        if constexpr (kCarry<Real>)
+        {
+            // fits::SplitClenshaw with c_0 + c_1 t apart, which is most of the value and kept in
+            // two parts; T_(2k + 1)(t) = t V_k(u) with V_0 = 1 and V_1 = 2 u - 1.
+            const Real u = std::fma(t + t, t, Real(-1));
+            const Real u2 = u + u;
+            const auto odd = fits::Clenshaw<V, 3, Table::kDegree>(at, u2);
+            const auto even = fits::Clenshaw<V, 2, Table::kDegree>(at, u2);
+            const Real others = std::fma(
+                std::fma(u2 - Real(1), odd.now, -odd.next), t, std::fma(even.now, u, -even.next));
+            const Two<Real> left = SumOf(at(1), t, at(0));
+            const Two<Real> all = SumOf(others, Real(1), left.value);
+            return {all.value, all.rest + left.rest};
+        } else
+        {
+            return {fits::SplitClenshaw<V, Table::kDegree>(at, t), Real(0)};
+        }
+    } else
+    {
+        return SumOf(fits::Horner<V, 1, Table::kDegree>(at, t), t, at(0));
+    }
+}
+
+// exp(-x) for x in [0, 32].
+BOYS_BOTH_SIDES Two<double> ExpMinus(double x) noexcept {
+    return {std::exp(-x), 0.0};
+}
+
+BOYS_BOTH_SIDES Two<float> ExpMinus(float x) noexcept {
+    // exp(-x) = 2^-k (1 + r + r^2 (1/2 + ...)) with r = k ln 2 - x.
+    const float k = std::floor(std::fma(x, 1.44269504f, 0.5f));
+    const float r = std::fma(k, -1.90465421e-09f, std::fma(k, 0.693147182f, -x));
+    float p = 0.000198412701f;
+    p = std::fma(p, r, 0.00138888892f);
+    p = std::fma(p, r, 0.00833333377f);
+    p = std::fma(p, r, 0.0416666679f);
+    p = std::fma(p, r, 0.166666672f);
+    p = std::fma(p, r, 0.5f);
+    const float beyond = std::fma(p * r, r, r);
+    const float one = 1.0f + beyond;
+    const float scale = std::ldexp(1.0f, -static_cast<int>(k));
+    return {one * scale, (beyond - (one - 1.0f)) * scale};
+}
+
+// ((x f) + exp(-x) / 2) / (l + 1/2). In single precision what the step leaves out goes into the
+// next one, so that the error does not grow with the number of steps.
+template <Division kDivision, typename Real>
+BOYS_BOTH_SIDES Two<Real> StepDown(Real x, Two<Real> f, Real half, Real halfRest, int l) noexcept {
+    const Two<Real> s = SumOf(x, f.value, half);
+    const Real q = fits::Divide<One<Real>, kDivision>(s.value, l);
+
+    if constexpr (kCarry<Real>)
+    {
+        const Real by = static_cast<Real>(l) + Real(0.5);
+        const Real left = std::fma(-q, by, s.value) + std::fma(x, f.rest, s.rest + halfRest);
+        return {q, left * fits::Reciprocal<Real>(l)};
+    } else
+    {
+        return {q, Real(0)};
+    }
+}
+
+template <typename T, typename Table>
+BOYS_BOTH_SIDES bool Scaled(const T& tables, int interval, int n) noexcept {
+    if constexpr (Table::kSomeScaled)
+    {
+        return n >= tables.firstScaled[interval];
+    } else
+    {
+        return false;
+    }
+}
+
+template <int kOrder, typename T, typename Sink>
+BOYS_BOTH_SIDES void FitOrders(const T& tables,
+                               int known,
+                               typename T::Real x,
+                               const Sink& sink) noexcept {
+    using Real = typename T::Real;
+    using Option = typename T::Option;
+    using Table = fit_tables::For<Real, Option>;
+    const int nmax = kOrder >= 0 ? kOrder : known;
+    const auto place = fits::PlaceOf<Table, Real>(x);
+    const Real* const c =
+        tables.fits + static_cast<std::size_t>(place.interval) * (Table::kTerms * Table::kRow);
+    const auto fit = [&](int n) {
+        return Fit<Option, Table>([&](int k) { return c[k * Table::kRow + n]; }, place.t);
+    };
+
+    if constexpr (fits::kDownwards<Option, Table>)
+    {
+        const Two<Real> e = ExpMinus(x);
+        const Real half = Real(0.5) * e.value;
+        const Real halfRest = Real(0.5) * e.rest;
+        // Single precision carries its roundings along and needs no second start.
+        constexpr int kWay = kCarry<Real> ? kMaxOrder : fits::kLongestWay;
+
+        BOYS_UNROLL
+        for (int start = 0; start <= (kOrder >= 0 ? kOrder : kMaxOrder); start += kWay + 1)
+        {
+            const int top = nmax - start;
+
+            if (top < 0)
+            {
+                break;
+            }
+
+            Two<Real> f = fit(top);
+            f = Scaled<T, Table>(tables, place.interval, top) ? ProductOf(f, e) : f;
+            sink(top, f.value + f.rest);
+
+            if constexpr (kOrder >= 0)
+            {
+                BOYS_UNROLL
+                for (int j = 1; j <= kWay; ++j)
+                {
+                    if (top - j >= 0)
+                    {
+                        f = StepDown<Option::kDivision>(x, f, half, halfRest, top - j);
+                        sink(top - j, f.value + f.rest);
+                    }
+                }
+            } else
+            {
+                for (int l = top - 1; l >= 0 && l >= top - kWay; --l)
+                {
+                    f = StepDown<Option::kDivision>(x, f, half, halfRest, l);
+                    sink(l, f.value + f.rest);
+                }
+            }
+        }
+    } else
+    {
+        Two<Real> e{Real(1), Real(0)};
+
+        if constexpr (Table::kSomeScaled)
+        {
+            if (Scaled<T, Table>(tables, place.interval, nmax))
+            {
+                e = ExpMinus(x);
+            }
+        }
+
+        const auto one = [&](int n) {
+            Two<Real> f = fit(n);
+            f = Scaled<T, Table>(tables, place.interval, n) ? ProductOf(f, e) : f;
+            sink(n, f.value + f.rest);
+        };
+
+        if constexpr (kOrder >= 0)
+        {
+            BOYS_UNROLL
+            for (int n = 0; n <= kOrder; ++n)
+            {
+                one(n);
+            }
+        } else
+        {
+            for (int n = 0; n <= nmax; ++n)
+            {
+                one(n);
+            }
+        }
+    }
+}
+
+template <typename T>
+BOYS_BOTH_SIDES typename T::Real FitSingle(const T& tables, int n, typename T::Real x) noexcept {
+    using Real = typename T::Real;
+    using Option = typename T::Option;
+    using Table = fit_tables::For<Real, Option>;
+    const auto place = fits::PlaceOf<Table, Real>(x);
+    const Real* const c =
+        tables.fits + static_cast<std::size_t>(place.interval) * (Table::kTerms * Table::kRow) + n;
+    Two<Real> f = Fit<Option, Table>([&](int k) { return c[k * Table::kRow]; }, place.t);
+
+    if (Scaled<T, Table>(tables, place.interval, n))
+    {
+        f = ProductOf(f, ExpMinus(x));
+    }
+
+    return f.value + f.rest;
+}
+
+// Hands F_0(x) to F_nmax(x) to sink(n, value), in no particular order.
+template <int kOrder, typename T, typename Sink>
+BOYS_BOTH_SIDES void Orders(const T& tables,
+                            int nmax,
+                            typename T::Real x,
+                            const Sink& sink) noexcept {
+    if constexpr (T::Option::kRoute != Route::kFunctionTable)
+    {
+        if (x < static_cast<typename T::Real>(fits::kFitEnd))
+        {
+            FitOrders<kOrder>(tables, nmax, x, sink);
+            return;
+        }
+    }
+
+    TableOrders<kOrder>(tables.function, nmax, x, sink);
+}
+
+#undef BOYS_UNROLL
+
+} // namespace detail
+
+/// \endcond
+
+/// F_n(x) at an order known only at run time.
+template <typename Real, typename Option>
+BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
+                            int n,
+                            std::type_identity_t<Real> x) noexcept {
+    if constexpr (Option::kRoute != Route::kFunctionTable)
+    {
+        if (x < static_cast<Real>(fits::kFitEnd))
+        {
+            return detail::FitSingle(tables, n, x);
+        }
+    }
+
+    return detail::TableSingle(tables.function, n, x);
+}
+
+/// F_n(x) at an order known when compiling.
+template <int kOrder, typename Real, typename Option>
+BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
+                            std::type_identity_t<Real> x) noexcept {
+    static_assert(kOrder >= 0 && kOrder <= kMaxOrder, "the order is from 0 to kMaxOrder");
+    return Single(tables, kOrder, x);
+}
+
+/// All orders at one argument, `out[n * stride] = F_n(x)` for n from 0 to an order known when
+/// compiling. The loops over the orders are written out in full.
+///
+/// \tparam kOrder the highest order, from 0 to \c kMaxOrder
+/// \param tables the option's tables on the device
+/// \param x      the argument
+/// \param out    receives `kOrder + 1` values
+/// \param stride the distance between two orders in \p out
+template <int kOrder, typename Real, typename Option>
+BOYS_BOTH_SIDES void AllOrders(const Tables<Real, Option>& tables,
+                               std::type_identity_t<Real> x,
+                               Real* out,
+                               std::size_t stride = 1) noexcept {
+    static_assert(kOrder >= 0 && kOrder <= kMaxOrder, "the order is from 0 to kMaxOrder");
+    detail::Orders<kOrder>(
+        tables, kOrder, x, [&](int n, Real v) { out[static_cast<std::size_t>(n) * stride] = v; });
+}
+
+/// The same at an order known only at run time.
+template <typename Real, typename Option>
+BOYS_BOTH_SIDES void AllOrders(const Tables<Real, Option>& tables,
+                               int nmax,
+                               std::type_identity_t<Real> x,
+                               Real* out,
+                               std::size_t stride = 1) noexcept {
+    detail::Orders<-1>(
+        tables, nmax, x, [&](int n, Real v) { out[static_cast<std::size_t>(n) * stride] = v; });
+}
+
+} // namespace boys::device

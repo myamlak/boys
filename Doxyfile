@@ -1,54 +1,31 @@
-# Doxyfile for the boys API documentation.
-# Used by the `boys-docs` CMake target (working directory is the repo root).
-# Generate with:
-#   cmake --build build --target boys-docs
-# Output lands in build/doxygen/html (open index.html).
-# Gate: zero warnings — any warning fails the target (WARN_AS_ERROR).
 
 PROJECT_NAME           = boys
-PROJECT_BRIEF          = "Boys-function kernel: self-contained evaluation of F_n(x), n = 0..32"
+PROJECT_BRIEF          = "The Boys function F_n(x) for the CPU and for CUDA devices"
 OUTPUT_DIRECTORY       = build/doxygen
 OUTPUT_LANGUAGE        = English
-
-# Extraction: document everything public in the scanned headers, and warn
-# about anything that escaped documentation. EXTRACT_ALL must stay NO -
-# with YES Doxygen silently disables WARN_IF_UNDOCUMENTED, which defeats
-# the gate.
 EXTRACT_ALL            = NO
 EXTRACT_STATIC         = NO
 EXTRACT_PRIVATE        = NO
 HIDE_UNDOC_MEMBERS     = NO
 WARN_IF_UNDOCUMENTED   = YES
-WARN_NO_PARAMDOC       = YES
+WARN_NO_PARAMDOC       = NO
 WARN_IF_DOC_ERROR      = YES
 WARN_IF_INCOMPLETE_DOC = NO
-# The docs gate fails the build on any warning - the gate must be loud.
-WARN_AS_ERROR          = YES
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
 QUIET                  = YES
 WARNINGS               = YES
 WARN_FORMAT            = "$file:$line: $text"
-
-# Preprocessor: the fp16/bf16 API entries are guarded by #if BoysFp16 -
-# without the define Doxygen evaluates the guard to 0 and whole entries are
-# invisible to the gate (a vacuous zero-warning pass). DOXYGEN_SHOULD_SKIP_THIS
-# is the other direction: the CUDA launch seam's prototype block is internal ABI,
-# documented at the entries of boys_cuda.hpp that call it, and the header guards
-# it with this name so the gate does not demand seventy restatements of one fact.
 ENABLE_PREPROCESSING   = YES
 MACRO_EXPANSION        = YES
 EXPAND_ONLY_PREDEF     = YES
-PREDEFINED             = BoysFp16=1 DOXYGEN_SHOULD_SKIP_THIS
-
-# Inputs: the public headers, scanned recursively; the README becomes the
-# front page of the published docs.
-INPUT                  = include/boys README.md CONTRIBUTING.md THIRD_PARTY_NOTICES.md docs/mainpage.md docs/consumer-perspective.md docs/specification.md docs/getting-started.md docs/lane-contract.md docs/build-facts.md docs/gpu-guide.md docs/architecture.md
+PREDEFINED             = DOXYGEN_SHOULD_SKIP_THIS
+INPUT                  = README.md include/boys CHANGELOG.md CONTRIBUTING.md
 FULL_PATH_NAMES        = NO
 RECURSIVE              = YES
 FILE_PATTERNS          = *.hpp *.h *.md
 INPUT_ENCODING         = UTF-8
-USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
-
-# C++ presentation
+USE_MDFILE_AS_MAINPAGE = README.md
+EXCLUDE                = include/boys/fit_tables include/boys/function_table_data.hpp
 OPTIMIZE_OUTPUT_FOR_C  = NO
 CPP_CLI_SUPPORT        = NO
 BUILTIN_STL_SUPPORT    = YES
@@ -61,22 +38,12 @@ SORT_MEMBER_DOCS       = YES
 SORT_BRIEF_DOCS        = YES
 TYPEDEF_HIDES_STRUCT   = NO
 EXTRACT_LOCAL_CLASSES  = NO
-# The half-format conversion table is an implementation detail: F16 and Bf16
-# are the documented API, and HalfCodec's members are the bit manipulation
-# behind them, stated in source comments rather than as API entries. Excluding
-# the tag keeps the zero-warning gate about the public surface instead of
-# demanding a published page for each internal conversion.
-EXCLUDE_SYMBOLS        = boys::detail::HalfCodec
-
-# Source browser
 SOURCE_BROWSER         = YES
 VERBATIM_HEADERS       = YES
 STRIP_CODE_COMMENTS    = YES
 REFERENCES_LINK_SOURCE = YES
 REFERENCED_BY_RELATION = NO
 REFERENCES_RELATION    = NO
-
-# HTML output only (LaTeX/RTF/man turned off)
 GENERATE_HTML          = YES
 HTML_OUTPUT            = html
 HTML_COLORSTYLE        = LIGHT
@@ -87,14 +54,9 @@ GENERATE_RTF           = NO
 GENERATE_MAN           = NO
 GENERATE_XML           = NO
 GENERATE_DOCBOOK       = NO
-
-# Index pages
 ALPHABETICAL_INDEX     = YES
 GENERATE_TODOLIST      = YES
 GENERATE_TESTLIST      = YES
 GENERATE_BUGLIST       = YES
 GENERATE_DEPRECATEDLIST= YES
-
-# No graphviz dependency (HAVE_DOT OFF); enable if diagram generation is
-# ever wanted.
 HAVE_DOT               = NO

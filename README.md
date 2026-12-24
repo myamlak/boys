@@ -1,364 +1,109 @@
-# The Boys function kernel
+# boys: the Boys function for quantum chemistry
 
 [![CI](https://github.com/myamlak/boys/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/myamlak/boys/actions/workflows/ci.yml)
-[![docs](https://github.com/myamlak/boys/actions/workflows/docs.yml/badge.svg)](https://github.com/myamlak/boys/actions/workflows/docs.yml)
 [![license](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
-[![version](https://img.shields.io/github/v/tag/myamlak/boys?label=latest%20release%20tag)](https://github.com/myamlak/boys/tags)
+[![version](https://img.shields.io/github/v/tag/myamlak/boys?label=version)](https://github.com/myamlak/boys/tags)
 
-F_n(x) = ∫₀¹ t^(2n) exp(−x t²) dt, for n = 0..32 and x ≥ 0 — the integral an electronic-structure
-program evaluates at every order a shell quartet can ask for. This is a C++ library that evaluates
-it in double and single precision, at 16-bit storage precision (fp16 and bfloat16 around the
-single-precision engine) and in native half arithmetic, on the CPU and optionally on a CUDA GPU. It
-depends on nothing outside the C++ standard library and the optional CUDA toolkit.
+Every integral over Gaussian functions with a Coulomb potential in it needs the Boys function
 
-The version is declared once, in the top-level `CMakeLists.txt`'s `project(boys VERSION ...)` line,
-and `boys/version.hpp` carries it to a program built without CMake: `boys::VersionString()` answers
-it. A release is named by its tag, and the tagged tree's own declaration carries that number.
+F_n(x) = ∫₀¹ t²ⁿ exp(−x t²) dt.
 
-## Build the library
+This C++20 library computes it for the orders n = 0 to 32 and every x ≥ 0, in double and single
+precision, on the CPU and inside CUDA kernels.
 
-CMake 3.25 or newer is required.
+- **Accurate, and proved to be.** Every value is within 10⁻¹⁴ F_n(x) in double and 3·10⁻⁷ F_n(x) in
+  single precision. The error is relative to the value itself, also for high orders and large x where
+  F_n(x) is tiny. A program in `tools/` proves the bound for each option from its tables.
+- **Nothing between your loop and the arithmetic.** The library is a set of headers. A call is compiled
+  into your own loop for the instructions your program is compiled for: AVX-512, AVX2, NEON or none.
+- **Tunable.** There are several ways to compute F_n, and which is fastest depends on the processor and
+  on the program. All of them are options with the same guarantee. Use the default, or measure.
 
-    git clone https://github.com/myamlak/boys.git && cd boys
-    cmake -S . -B build -DBOYS_BUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF
-    cmake --build build --config Release
+## Start in one minute
 
-`--config Release` names the build type for a multi-config generator such as Visual Studio; a
-single-config generator takes it at configure time — `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`
-with the same `-D` options.
+Copy `include/boys` into your project, or let CMake fetch it:
 
-The three `OFF`s are there so this builds the library and nothing else — the option probe and the C
-linkage surface are units of the archive itself and not targets beside it — which needs no compiler
-past C++20: the suite and the benchmark drivers are the targets that want C++23, and each is behind
-one of those flags. Drop them to build all three as well; that is the contributor's build. This
-build carries no test target, so the accuracy gate and the option probe are not in it:
-`cmake -S . -B build -DBOYS_BUILD_TESTS=ON` on the directory you have is what adds them, and *Check
-the figures yourself* in [the specification](docs/specification.md#accuracy-contract) gives the
-command that then runs the gate.
-
-## Your first call
-
-Copy this into `try.cpp`, build it, run it. It prints the nine numbers below. Those numbers were
-produced by a build that does not contract the multiply-add: a product and a sum stay two roundings,
-not one. A build that does contract it evaluates different arithmetic and returns different bits;
-`docs/lane-contract.md` prints the measured figure for each route. `docs/build-facts.md` records, per
-CI leg, which arithmetic that leg compiles, and `docs/specification.md` says which calls a consumer's
-own flags reach.
+```cmake
+include(FetchContent)
+FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_TAG v6.0.0)
+FetchContent_MakeAvailable(boys)
+target_link_libraries(my_program PRIVATE boys::boys)
+```
 
 ```cpp
-#include <boys/boys_span.hpp>
+#include <boys/boys.hpp>
 
-#include <array>
-#include <cstdio>
-
-int main()
-{
-    // One order at one argument.
-    std::printf("F_3(1.25)  = %.17g\n", boys::BoysSingle(3, 1.25));
-
-    // Every order 0..6 at one argument. A shell quartet wants the whole
-    // ladder, and this is the call that hands it over.
-    std::array<double, boys::kMaxBoysOrder + 1> ladder{};
-    boys::BoysAllOrders(6, 3.5, ladder);
-    std::printf("F_0(3.5)   = %.17g\n", ladder[0]);
-    std::printf("F_3(3.5)   = %.17g\n", ladder[3]);
-    std::printf("F_6(3.5)   = %.17g\n", ladder[6]);
-
-    // One order over an array of arguments. out[i] = F_2(x[i]).
-    const std::array<double, 3> x{0.25, 4.0, 30.0};
-    std::array<double, 3> out{};
-    boys::BoysFixedN(2, x, out);
-    std::printf("F_2(0.25)  = %.17g\n", out[0]);
-    std::printf("F_2(4)     = %.17g\n", out[1]);
-    std::printf("F_2(30)    = %.17g\n", out[2]);
-
-    // Every order over an array of arguments - the batch shape an integral
-    // engine actually calls, and the one entry that groups the arguments once
-    // for the whole call rather than a ladder at a time. The result is
-    // order-major: out[k * count + i] is F_k(x[i]), one plane per order.
-    const std::array<double, 4> batch{0.0, 0.25, 4.0, 30.0};
-    constexpr int kBatchTop = 6;
-    std::array<double, batch.size() * (kBatchTop + 1)> grid{};
-    boys::BoysAllN(kBatchTop, batch, grid);
-    std::printf("F_0(30)    = %.17g\n", grid[0 * batch.size() + 3]);
-    std::printf("F_6(30)    = %.17g\n", grid[6 * batch.size() + 3]);
-
-    // F is positive and falls off with x; a batch of zeros or a negative
-    // value would mean the call did not do what it says.
-    const bool sane = out[0] > 0.0 && out[0] > out[1] && out[1] > out[2] && ladder[0] > ladder[6] &&
-                      grid[0 * batch.size() + 3] > grid[6 * batch.size() + 3];
-    if (!sane)
-    {
-        std::printf("FAIL: F is not positive and decreasing in x\n");
-        return 1;
-    }
-    return 0;
-}
+double x = 1.5;
+double f[5];
+boys::AllOrders<4>(x, f);   // f[n] = F_n(x) for n = 0, 1, 2, 3, 4
 ```
 
-`boys/boys_span.hpp` is the one header a C++ caller needs beyond `boys/boys.hpp`: it adds an
-overload taking a `std::span` of each of the double lane's four array entries, so a container goes
-straight in. Each overload compares the extents it was handed against what the call writes and
-refuses a span that is short — a line naming the call and both extents, then an abort — and
-`BoysAllNAtOrders` refuses a top-order span that does not run with the arguments the same way. What
-the span spelling costs is that comparison, and what it buys is that a buffer too small is refused
-rather than written past; a bare pointer carries no size, so the pointer entries cannot check, and a
-call passing a pointer and a count still reaches the pointer entry exactly.
+Compile for the processor you run on: `-O3 -march=native`, or `/O2 /arch:AVX2` with Visual Studio. It
+matters: without such an option the compiler may use only the instructions every 64-bit processor has.
 
-What a translation unit needs, by what it is for:
+## The calls
 
-| A unit that ... | Includes | What that brings |
-|---|---|---|
-| declares a wrapper, names a type, or holds an entry as a value | `boys/boys_decl.hpp` | every declaration - the types, the entries, the accuracy queries, the table a report reads - and no arithmetic |
-| calls an entry the default table answers for | `boys/boys.hpp` | the declarations, plus each default entry's own body inline at the row this build's table carries for its class: nothing else is needed, and no archive on the link line |
-| names a policy, `BoysAllOrders<Policy>` rather than `BoysAllOrders` | `boys/boys.hpp` | the same header; the flags the unit is compiled with choose the ISA tier, and no flags is the scalar tier. One flag set per program is the contract the headers state. [The specification's *Runtime ISA dispatch*](docs/specification.md#runtime-isa-dispatch) states the optional mode in which one library carries both x86-64 tiers and selects one at run time |
-| wants everything this library carries | `boys/boys_all.hpp` | the front door, plus the `std::span` overloads, the region-A transform lane and the option probe |
-| is C | `boys/boys_c.h` | the C linkage surface; its `BOYS_BUILD_C_API` option defaults to `${BOYS_TOP_LEVEL}` — on in a top-level build, off as a submodule — so a consumer that needs it configures `-DBOYS_BUILD_C_API=ON` and links the archive |
-| is CUDA | `boys/boys_cuda.hpp`, `boys/boys_cuda_device.hpp` | device calls that upload their tables on first use, or the same arithmetic written into your own kernel |
+| You need | Call | Result |
+| --- | --- | --- |
+| one order, one x | `boys::Single<n>(x)` | the value |
+| all orders, one x | `boys::AllOrders<nmax>(x, out)` | `out[n]` |
+| one order, many x | `boys::FixedN<n>(x, out, count)` | `out[i]` |
+| all orders, many x | `boys::AllN<nmax>(x, out, count, boys::ByOrder{})` | `out[n * count + i]` |
+| the same, other layout | `boys::AllN<nmax>(x, out, count, boys::ByArgument{})` | `out[i * (nmax + 1) + n]` |
+| an order for each x | `boys::AllNAtOrders(n, x, out, count, boys::ByOrder{})` | `out[k * count + i]`, k ≤ n[i] |
 
-The archive is still needed for two things, and neither is computing F. One is the **reporting
-queries** - the functions that answer what this build carries and what it guarantees: the fit routes,
-the interval granularities, the evaluation schemes and their names, the division forms, the packing
-axes, the far-region representations, the region-B exponentials, the lane contracts, the two accuracy
-figures, and the tolerance query. They are declared in `boys/boys_decl.hpp` and defined in the
-archive, so a translation unit that calls one links it. The other is the C ABI surface,
-`boys/boys_c.h`. Everything else a call site names compiles from the headers.
+Give the order in angle brackets where your program knows it when it is compiled. Where it does not,
+write it as the first argument: `boys::AllOrders(nmax, x, out)`. With `float` arrays the same calls
+compute in single precision.
 
-**The measured figures do not need the archive.** `boys/boys_accuracy_here.hpp` is a header of its
-own — not in `boys/boys.hpp`'s chain — that states each lane's published absolute figure and the
-figure this build's arithmetic was measured to deliver, read at compile time from the macros the
-build pins. It is **not the accuracy contract**: the contract is `BoysAccuracyGuaranteed`'s answer
-at the `(n, x)` a calculation asks about — `max(1e-13·F_n(x), 1e-13·F_0(x))` on the double lane —
-and that accessor is one of the archive's. Read the header as what this build measured, and the
-accessor as what a calculation is promised.
+If you have many x at hand, hand them over together: the calls for many arguments are the fastest.
 
-With the library built, compile the program against it:
+## Another option
 
-    c++ -std=c++20 -DBoysFp16=1 -mavx2 -mfma -mf16c -ffp-contract=off \
-        -I include try.cpp -L build -lboys -o try     # -I and -L as your build laid them out
-    ./try
+```cpp
+#include <boys/boys.hpp>
+#include <boys/fit_tables/fp64_narrow_powers.hpp>   // the coefficients of this option
 
-On Windows with MSVC, from a Developer Command Prompt or a shell that has run `vcvars64.bat`, the
-same line is spelled with its own switches. `/arch:AVX2` is the whole tier there — MSVC takes F16C
-with it — and no contraction pin rides beside it, because MSVC fuses only under `/fp:fast`, which
-this build does not use:
+using Mine = boys::Option<boys::Route::kChebyshev, boys::Partition::kNarrow,
+                          boys::Scheme::kHorner, boys::Pack::kArguments>;
 
-    cl /nologo /std:c++20 /EHsc /MD /DBoysFp16=1 /arch:AVX2 /I include try.cpp
-    .\try.exe
-
-`/MD` is the runtime the CMake build uses, and `cl`'s own default is `/MT`: a program that links
-the archive — `build\Release\boys.lib` on the command line — and pulls an object out of it without
-`/MD` stops at `LNK2038: mismatch detected for 'RuntimeLibrary'`. This first program references
-nothing in the archive and does not need it on the link line at all, so it builds and runs either
-way.
-
-`-DBoysFp16=1` and the tier flags are the ones the recipe above put on the library, and
-`docs/build-facts.md` states the profile they spell. Every entry is compiled where it is called,
-so a unit that leaves either out builds a program the headers refuse at start-up in a program that
-links the archive. The refusal is a disagreement between two announcements and needs both: the
-archive's own units are the second one, and a program built from the headers alone makes the one
-announcement and runs.
-
-```
-F_3(1.25)  = 0.055476132923076911
-F_0(3.5)   = 0.46984703520162335
-F_3(3.5)   = 0.011831383583716588
-F_6(3.5)   = 0.0040954447623731041
-F_2(0.25)  = 0.16753319090734875
-F_2(4)     = 0.017525782161992999
-F_2(30)    = 0.00013483513281472914
-F_0(30)    = 0.16180215937964007
-F_6(30)    = 3.6049669032736188e-08
+double x[100] = {};
+double out[9 * 100];
+boys::AllN<8, Mine>(x, out, 100, boys::ByOrder{});
 ```
 
-On Windows with the Visual Studio generator the library lands in `build/Release/`. This program is
-[`examples/00_first_call.cpp`](examples/00_first_call.cpp); the contributor's build compiles it and
-`ctest` runs it, along with every other program this README and the guide quote, so the transcript
-above cannot rot silently.
+The option is part of the call's type, so choosing one costs nothing at run time.
+`boys/options.hpp` lists the settings.
 
-**[docs/getting-started.md](docs/getting-started.md)** takes these four calls one at a time, then
-the questions that follow them: how to name a specific evaluation, how to ask what the library
-guarantees before you rely on it, and how to find out which of the available options is fastest on
-your machine. Every figure in it is the
-output of a program in [`examples/`](examples/), so you can reproduce any of them.
+## In a CUDA kernel
 
-## Consuming as a submodule
+```cpp
+#include <boys/cuda.hpp>
 
-As a submodule, this tree builds the library and nothing else: the test suite, the examples and the
-benchmark drivers are OFF unless this tree is the top-level project, and so are the archive's two
-optional units - the C linkage surface and the option probe.
+boys::cuda::Memory<double> memory;            // on the host: the tables, once for each device
+kernel<<<blocks, 256>>>(memory.Tables(), x, out);
 
-    git submodule add https://github.com/myamlak/boys external/boys
-
-```cmake
-add_subdirectory(external/boys boys)
-target_link_libraries(app PRIVATE boys::boys)
+// in the kernel, with boys::device::Tables<double, boys::FunctionTable> tables:
+double f[5];
+boys::device::AllOrders<4>(tables, x[i], f);
 ```
 
-`boys::boys` hands your translation units everything the library was built with: the include
-directory, C++20, the tier flags, the contraction answer and the fp16 seam. For the calculations
-alone, with no archive on the link line, link `boys::boys-tier` instead - the same interface, and
-the entries' bodies come inline from the headers.
+`examples/in_a_kernel.cu` is a complete program. For an array of arguments,
+`boys::cuda::AllN<8>(memory, x, out, count, boys::ByOrder{})` starts a kernel of the library.
 
-Installed, from a top-level build:
+## Also there
 
-    cmake --install build --prefix /where/you/want/it     # or set the prefix at configure time
+- `boys/checked.hpp`: the same calls that check their arguments and return a status.
+- `boys/compiled.hpp` and `boys/boys.h`: a compiled library for one program that has to run on any
+  processor, and for C. Link `boys::compiled`; set `BOYS_BUILD_COMPILED=ON` where your project adds
+  this one.
+- `examples/`: small complete programs.
 
-That writes the headers to `<prefix>/include/boys`, the archive to `<prefix>/lib`, and the package
-below to `<prefix>/lib/cmake/boys`, as `boysConfig.cmake` and its version file beside
-`boysTargets.cmake`. It exports `boys::boys` and `boys::boys-tier`, and `boys::boys-cuda` when the
-build carried the device lane. The version file is written with `COMPATIBILITY SameMajorVersion`:
-a request for any `5.x` release is answered by the installed `5.x` package, and a request for
-another major version is refused.
-The install rules are written at the top level only, so a consumer that adds this tree as a
-subdirectory already has the targets and needs no package:
+## Requirements
 
-```cmake
-find_package(boys REQUIRED)
-target_link_libraries(app PRIVATE boys::boys)     # or boys::boys-tier, for the headers alone
-```
+C++20: GCC 12, Clang 16, Visual Studio 2022 or newer. CMake 3.25 if you use CMake. CUDA 12 or newer for
+the GPU part. The library itself has no dependencies.
 
-With the test suite on, the vendored GoogleTest's own install rules run as part of the top-level
-install: its headers and its four libraries land in the same prefix, and an install from a directory
-whose suite targets were never built stops on `gmock.lib`. Build the tree you install, or configure
-with `-DBOYS_BUILD_TESTS=OFF` as the first recipe does.
+## Citing
 
-Each optional, named one at a time:
-
-    cmake -S . -B build -DBOYS_ISA_AVX2=OFF                          # the portable scalar tier
-    cmake -S . -B build -DBOYS_ISA_DISPATCH=ON                       # both x86-64 tiers, chosen at run time
-    cmake -S . -B build -DBOYS_FP16_SEAM=OFF -DBOYS_BUILD_TESTS=OFF  # no half/bfloat entries
-    cmake -S . -B build -DBOYS_MULADD_SEPARATE=ON                    # the two-rounding multiply-add route
-    cmake -S . -B build -DBOYS_BUILD_C_API=ON                        # the C linkage surface, in the archive
-    cmake -S . -B build -DBOYS_BUILD_PROBE=ON                        # the option probe, in the archive
-    cmake -S . -B build -DBOYS_BUILD_DEFAULTS=my_seam.hpp            # your own default choices
-    cmake -S . -B build -DBOYS_WERROR=OFF                            # drop -Werror
-    cmake -S . -B build -DBOYS_BUILD_TESTS=ON -DBOYS_GATE_EXTERNAL_BOOST=ON  # external Boost row
-    cmake -S . -B build -DBUILD_CUDA=ON                              # the device lane
-    cmake -S . -B build -DBOYS_BUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF
-
-The dispatch mode is a developer build on x86-64; [the specification's *Runtime ISA
-dispatch*](docs/specification.md#runtime-isa-dispatch) states the image it carries, how the tier is
-selected and the checks that hold it.
-
-`BOYS_FP16_SEAM=OFF` closes the seam across the whole tree, which is why its line drops the test
-suite too: the suite's accuracy gate names the half entries through a policy on an unguarded path,
-so a configure that asks for both is refused rather than half-built. In a submodule, the same
-option is a cache variable the parent sets before `add_subdirectory`.
-
-    cmake --build build --target boys-option-probe     # needs the test suite (-DBOYS_BUILD_TESTS=ON); see the guide
-
-Outside CMake the flags are yours to spell, and `docs/build-facts.md` states the profile the
-figures belong to. A unit compiled with the other reading of the fp16 seam or of the tier builds a
-program the headers refuse at start-up in a program that links the archive, and one that runs
-against the headers alone.
-
-    c++ -std=c++20 -DBoysFp16=1 -I include try.cpp -o try     # the headers alone, no archive
-
-## Which entry do I call?
-
-By what you want, not by what the library calls things:
-
-| I want | Entry | One clause on when |
-|---|---|---|
-| F_n(x) for one order, one argument | `BoysSingle` | the simplest call; use it when you have one value |
-| F_0..F_nmax at one argument | `BoysAllOrders` | a shell quartet's ladder; this is the common case |
-| F_n at every argument of an array | `BoysFixedN` | when the order is fixed and the arguments vary; takes an output stride |
-| F_0..F_nmax at every argument of an array | `BoysAllN` | the batch shape of an integral engine; the arguments may arrive in any order |
-| ...with each argument's own top order | `BoysAllNAtOrders` | a shell-quartet batch, where no argument is padded to a common order |
-| ...when you know the arguments are already sorted | `BoysAllN` with `BoysSortedArgs{}`, pointer form only | skips the internal sort when your loop already produces a non-decreasing array |
-| ...when the arguments are not known to be in domain | `BoysSingleChecked`, `BoysAllOrdersChecked`, `BoysFixedNChecked`, `BoysAllNChecked`, `BoysAllNAtOrdersChecked` | the checked twin of every double entry above; it refuses with a status rather than answering |
-| any of the above in single precision | `BoysSingleF32`, `BoysAllOrdersF32`, `BoysFixedNF32`, `BoysAllNF32`, `BoysAllNAtOrdersF32` | when the rest of your kernel is `float` |
-| half-precision storage | `BoysSingleF16`, `BoysAllOrdersF16`, `BoysFixedNF16`, `BoysAllNF16`, `BoysAllNAtOrdersF16`, `BoysSingleBf16`, `BoysAllOrdersBf16`, `BoysFixedNBf16`, `BoysAllNBf16`, `BoysAllNAtOrdersBf16` | 16-bit I/O around the single-precision engine |
-| native half arithmetic | `BoysAllOrdersHalf2`, `BoysAllNF16Native` | region C's ladder evaluated in packed binary16, two arguments to a register; the answer is scaled by 2^15 |
-| an answer on a GPU | `boys/boys_cuda.hpp` | device arrays; uploads its tables on first use, so warm the path before measuring |
-| the same arithmetic inside your own CUDA kernel | `boys/boys_cuda_device.hpp` | when a round trip through global memory would cost more than the evaluation |
-
-The complete list, with every overload, is the entry-point table in the
-[API reference](https://myamlak.github.io/boys/).
-
-**Choosing among the evaluation settings?** A `SeamPolicy` carries five option axes — the fit route,
-the evaluation scheme, the packing axis, the interval granularity and the division form — and
-[docs/getting-started.md](docs/getting-started.md#what-does-each-setting-change) tabulates what each
-one changes, what the tree has measured about it, and where its figures are. Which member is fastest
-is a property of your machine and its flags: the option probe ranks them where they will run.
-
-**Calling it on a GPU?** The last two rows are the two routes onto a card, and
-[docs/gpu-guide.md](docs/gpu-guide.md) is written for you: which route answers which problem, what a
-device call looks like, what you must allocate and pass, what the library refuses and why that is a
-feature, and how to read the bound you got.
-
-**What the bound is, and what it is not.** For every `n <= 32` and every `x >= 0` the error of a
-returned value is at or below **`1e-13 · F_0(x)`** — the ladder's first rung scaled by `1e-13`, not
-the value the caller asked for. F is decreasing in the order, so the `1e-13 · F_n(x)` arm of the
-pair is never the wider one, and where the order's own value is tiny the figure the bound is stated
-in is a large part of it. Read against `F_n(x)`'s own value the bound is therefore not uniform: the
-bound `1e-13 · F_0(x)` permits an error 4.85 times the value at `n = 32` at the first double
-above 31, `x = 31.000000000000004`: 1.592e-14 against 3.282e-15. The delivered error reaches 3.496e-14 of
-`F_n(x)` at the worst cell of the committed grid, `n = 32` and `x = 0.0583`. Above `kFlatHi` (31.0
-in this build), the default far arm is the corrected seed, `kCorrectedSeed`: the upward recurrence
-seeded and stepped with the seed's `erfc(sqrt(x))` correction and keeping the `exp(-x)/2` term the
-bare asymptotic step drops. It holds a 2^-45 relative figure over the far region, and its worst
-measured relative error over the gate's region-C cells is 2.884e-15. The bare asymptotic ladder,
-`kAsymptoticRecurrence`, remains selectable by name. At the bound's worst cell, `n = 32` and the
-first double above 31, its returned value is wrong by 140 % of its own value (`1.396` relative).
-Its error is 0.288 of the bound. It is safe for sums of total order L only when
-`x >= 38 + 2.8 L`. The bound holds above the lane format's smallest normal, 2^-1022 in
-double and 2^-126 in float; below that the return is subnormal or zero and no accuracy is
-claimed. The guarantee is the ladder-scaled floor, not a constant one: where F is small the
-two forms disagree. At `n = 32, x = 29`, F is 1.93e-14; the lane's measured error there
-lies inside its measured worst of 5.5e-14. The `6.87e-14` return is from the retired absolute
-contract, not from this lane, and it is not the promise: the guarantee at a cell is
-`BoysAccuracyGuaranteed`'s answer there, or `DefaultGuarantee<Precision, Shape, Device>`
-for a call that names no policy. That argument is served by the uniform grid —
-`FitGranularity::kUniform`, the table whose hi-bound is `kFlatHi`, 31.0 in this build — and
-the ladder-scaled figure holds at every cell of it, at `0.0311` of the bound at worst.
-
-**Two combinations the option space offers do not hold the bound read against `F_n(x)` alone.** The
-double entries hold the ladder-scaled bound everywhere. The default corrected seed holds its
-2^-45 relative figure; the bare ladder, served by name as `kAsymptoticRecurrence`, has its own
-worst cell at the low end of the span it serves, `n = 32, x = 31`, at `0.288` of the bound — a
-`3.47x` margin. The two are
-a lean partition's extended-band ladder (`FitGranularity::kCoarsest`, `kNarrow`, and `SeamPolicy<>`
-as it resolves) and the rational-minimax route's high-order intervals; each holds the ladder-scaled
-bound, at a worst measured `0.12` and `0.48` of it.
-The float lane's figure carries a floor of its own for the same reason: binary32 arithmetic on
-values of order one leaves about `1e-7` behind whatever the value is, so that lane states the
-larger of `2^-22 · F_n(x)` and the `1.5e-7` it already published, plus `1e-7` in the
-plain-reciprocal form. The [accuracy
-contract](docs/specification.md#accuracy-contract) names the two combinations, the figure each holds
-at its worst cell, and the command that measures the bound on your machine.
-**And no entry checks its arguments**: outside `n` in `[0, 32]` and `x >= 0` the behaviour is
-undefined, and a release build does not refuse the arguments — the scalar entries answer them.
-A negative argument or an out-of-range order comes back as some value with no meaning; the exact
-value is the build's own and moves with the compiler and the flags. A `NaN` argument comes back
-`NaN`, and a `NaN` anywhere in a batch is worse: on this project's MSVC x64 Release build,
-`BoysAllN` over `{1.0, NaN, 2.0}` is a segmentation fault. A build with assertions live aborts on
-the argument instead. The five double
-entries each have a `*Checked` twin — `BoysAllOrdersChecked` and its four siblings — that refuses
-with a status rather than answering, and it is the call to make wherever the arguments are not known
-to be in domain. The
-[accuracy contract](docs/specification.md#accuracy-contract) carries the per-lane figures and the
-command that measures the bound on your machine.
-
-**How much accuracy do you need?** [docs/consumer-perspective.md](docs/consumer-perspective.md) —
-what integral calculations actually require, and which of the library's evaluation paths that leaves
-to choose between.
-
-**Something wrong?** Open an issue at <https://github.com/myamlak/boys/issues> — a question, a bug, or
-a proposal to relax the contract. When a returned value is the problem, quote the exact `(n, x)`, the
-lane and the region: *Reporting a suspected violation* in
-[docs/specification.md](docs/specification.md) says how to print the gate's own line for that cell,
-so the issue can quote the line that failed rather than describe it. [CONTRIBUTING.md](CONTRIBUTING.md)
-and its *Getting help* section say what to expect before writing code.
-
----
-
-Everything above this line is what a first call needs. The specification — what each evaluation path
-guarantees, the settings that select one, and the measurements behind the figures — is
-**[docs/specification.md](docs/specification.md)**, and none of it is needed to make your first call.
-The words that page uses — *lane*, *region*, *route*, *scheme*, *axis*, *gate* — are defined on the
-documentation's landing page, together with the full API reference:
-<https://myamlak.github.io/boys/>. **[docs/architecture.md](docs/architecture.md)** is the map for a
-reader working in the tree rather than calling it: which file implements what, and which test holds
-each thing to its contract.
+`CITATION.bib` has the entry for the library. The licence is BSD-3-Clause.

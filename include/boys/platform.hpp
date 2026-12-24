@@ -1,0 +1,79 @@
+#pragma once
+
+/// \file
+/// What the library asks of the compiler. Nothing here is for a user of the library.
+
+/// \cond
+// The instruction sets the compiler may use for the processor. BOYS_NO_AVX512 keeps a program that
+// is compiled for AVX-512 at AVX2 inside this library, which can be faster on some processors.
+// While nvcc compiles for a device none of them applies.
+#if !defined(__CUDA_ARCH__) && defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER))
+#define BOYS_AVX2 1
+#else
+#define BOYS_AVX2 0
+#endif
+
+#if BOYS_AVX2 && defined(__AVX512F__) && defined(__AVX512VL__) && defined(__AVX512DQ__) &&         \
+    !defined(BOYS_NO_AVX512)
+#define BOYS_AVX512 1
+#else
+#define BOYS_AVX512 0
+#endif
+
+#if !BOYS_AVX2 && (defined(__x86_64__) || defined(_M_X64)) && !defined(__CUDA_ARCH__)
+#define BOYS_SSE2 1
+#else
+#define BOYS_SSE2 0
+#endif
+
+#if (defined(__aarch64__) || defined(_M_ARM64)) && !defined(__CUDA_ARCH__)
+#define BOYS_NEON 1
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <arm64_neon.h>
+#else
+#include <arm_neon.h>
+#endif
+#else
+#define BOYS_NEON 0
+#endif
+
+#if BOYS_AVX2 || BOYS_SSE2
+#include <immintrin.h>
+#endif
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#define BOYS_FORCE_INLINE __forceinline
+#define BOYS_NOINLINE __declspec(noinline)
+#else
+#define BOYS_FORCE_INLINE __attribute__((always_inline)) inline
+#define BOYS_NOINLINE __attribute__((noinline))
+#endif
+
+// The arithmetic on one value also runs on a CUDA device.
+#if defined(__CUDACC__)
+#define BOYS_BOTH_SIDES __host__ __device__ BOYS_FORCE_INLINE
+#else
+#define BOYS_BOTH_SIDES BOYS_FORCE_INLINE
+#endif
+
+// 1 where the processor has a multiply-add with one rounding. Elsewhere the product is rounded too;
+// the bounds hold either way.
+#if BOYS_AVX2 || defined(__FMA__) || defined(__CUDA_ARCH__) || defined(__ARM_FEATURE_FMA) ||       \
+    defined(__aarch64__) || defined(_M_ARM64)
+#define BOYS_FUSED 1
+#else
+#define BOYS_FUSED 0
+#endif
+
+// The code for each instruction set has names of its own, so that one program can contain files
+// compiled with and without AVX2.
+#if BOYS_AVX512
+#define BOYS_ISA isa_avx512
+#elif BOYS_AVX2
+#define BOYS_ISA isa_avx2
+#elif BOYS_FUSED
+#define BOYS_ISA isa_fused
+#else
+#define BOYS_ISA isa_baseline
+#endif
+/// \endcond

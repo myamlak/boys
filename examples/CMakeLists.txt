@@ -1,0 +1,23 @@
+foreach(name first_call many_arguments another_option)
+  add_executable(example_${name} ${name}.cpp)
+  target_link_libraries(example_${name} PRIVATE boys)
+  boys_warnings(example_${name})
+  add_test(NAME example_${name} COMMAND example_${name})
+endforeach()
+
+if(BOYS_BUILD_COMPILED)
+  enable_language(C)
+  add_executable(example_from_c from_c.c)
+  target_link_libraries(example_from_c PRIVATE boys_compiled)
+  set_target_properties(example_from_c PROPERTIES LINKER_LANGUAGE CXX)
+  add_test(NAME example_from_c COMMAND example_from_c)
+endif()
+
+if(BOYS_BUILD_CUDA)
+  enable_language(CUDA)
+  add_executable(example_in_a_kernel in_a_kernel.cu)
+  target_link_libraries(example_in_a_kernel PRIVATE boys)
+  set_target_properties(example_in_a_kernel PROPERTIES CUDA_STANDARD 20)
+  target_compile_options(example_in_a_kernel PRIVATE --expt-relaxed-constexpr
+    $<$<CXX_COMPILER_ID:MSVC>:-Xcompiler=/Zc:preprocessor>)
+endif()
