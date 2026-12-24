@@ -1,0 +1,43 @@
+# Performance guide
+
+The following factors determine the speed of an application that uses the library, in the order of their usual effect.
+
+1. **Compiler options.** Without `-march=native` (GCC, Clang) or `/arch:AVX2` (Visual C++) the compiler uses only the
+   baseline of x86-64: two doubles per register and no fused multiply-add. The library consists of small functions and
+   requires an optimizing build (`-O3`, `/O2`).
+
+2. **Calls with many arguments.** `AllN` and `FixedN` fill whole vector registers. The gain over calls for one argument is
+   largest for a single order.
+
+3. **Order known at compile time.** `boys::AllOrders<4>(x, f)` is faster than `boys::AllOrders(4, x, f)`.
+
+4. **Unneeded orders.** One call with the highest order of a mixed batch computes more than necessary. `AllNAtOrders`, or one
+   batch for each order, avoids this.
+
+5. **Layout of the results.** `ByOrder` suits a subsequent loop over the arguments, `ByArgument` one over the orders.
+
+6. **Size of the arrays.** Blocks of 64 arguments stay in the first-level cache, including the results of every call.
+   Large output arrays, for example all 33 orders of 500 arguments, leave it.
+
+7. **Option.** The fastest one depends on the processor and the calls: see [Measuring](measuring.md).
+
+8. **Headers instead of the compiled library.** Functions of [`boys::compiled`](compiled.md) and of the C interface are not
+   inlined. They should be called with many arguments at a time.
+
+## Notes
+
+**Overhead.** A release build performs no checks. No function allocates memory or initializes tables, and the option is
+selected at compile time.
+
+**AVX-512.** It is not faster on every processor. The macro `BOYS_NO_AVX512`, defined for the whole program, restricts the
+library to AVX2.
+
+**Sorting the arguments.** This is not necessary. `FixedN`, and `AllN` with `ByOrder`, group arguments by kind: below
+32 for a fitted option, below 106 for the table, and large arguments. In calls for one argument, a random sequence of
+small and large arguments causes some mispredicted branches.
+
+**Cost of the accuracy.** The default does no more work than the guarantee requires. `boys::MostDigits` computes the
+remaining digits at a higher cost in double precision, and on the CPU in single precision ([Accuracy](accuracy.md)).
+
+**Compile time.** The tables are large. Include only the header of the option in use; `boys/all_options.hpp` is meant for
+programs that compare all options.

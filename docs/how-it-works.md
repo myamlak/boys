@@ -1,0 +1,78 @@
+# Algorithms
+
+## Function table (default)
+
+F_n(x) falls smoothly, and its derivative is the next order with the other sign: F_n′(x) = −F_(n+1)(x). So the Taylor
+series around a point c needs nothing but the values of higher orders there:
+
+F_n(c + t) = F_n(c) − t F_(n+1)(c) + t²/2 · F_(n+2)(c) − …
+
+The library keeps F_0 to F_39 in the middle of each of 1696 intervals of width 1/16, from 0 to 106. The nearest middle
+is never farther away than 1/32, so seven terms are enough: the value itself and six corrections. The factors 1, 1/2,
+1/6, … are changed a little, so that they also carry most of the next two terms. One set of factors serves all orders
+and all intervals.
+
+The sum is well conditioned: the first term is almost the whole value, and what follows is small. No
+order is computed from another one, and there is no exponential. A processor can compute four or eight orders at the
+same time, because they do the same steps with neighbouring numbers of the table.
+
+## Large arguments
+
+From x = 106 on, exp(−x) is so small that
+
+F_n(x) = Γ(n + ½) / (2 x^(n+½))
+
+is right to more digits than a double has. So this is a root, a division and a few multiplications: the library makes
+the powers of 1/x four orders at a time. Their roundings add up to less than 7.5·10⁻¹⁵ at order 32 and 2.1·10⁻¹⁵ at
+order 8. All options do this.
+
+With `Digits::kMost` it carries along what each rounding leaves out. In double precision that keeps every x within
+3.6·10⁻¹⁶ and takes several times as long. In single precision on a CUDA device there is one way, and `Digits` changes
+nothing. On the CPU in single precision `kMost` uses all six corrections for every x.
+
+## Vectorization over arguments
+
+With the function table and the fits that use `Pack::kOrders`, a call for all orders at one x puts neighbouring orders
+into a vector register. The calls `FixedN` and `AllN` with `ByOrder` put neighbouring arguments there instead, so that
+every register is full at any order. The fits with `Pack::kOrders` go through the x one by one in `AllN`. So do `AllN` with `ByArgument` and `AllNAtOrders` with
+every option.
+
+Arguments of one kind, for the table or for the formula for large x, are computed as they stand. Where the kinds are
+mixed, the library takes 64 arguments, sorts them by kind, and writes each value to its place.
+
+## Fitted options
+
+The other options replace the table for x < 32 by polynomials, or quotients of polynomials, that are fitted to F_n in
+intervals. For high orders the fit is made for exp(x) F_n(x), which changes much less within an interval. So the error
+is small relative to F_n(x) even where that value is tiny.
+
+With `Pack::kArguments` and `kNarrow` or `kCoarsest` only the highest order comes from its fit. The others follow from
+
+F_(n−1)(x) = (2x F_n(x) + exp(−x)) / (2n − 1).
+
+Both terms are positive, so errors do not grow. In double precision and on the CPU the library starts again from a fit
+after 16 steps. In single precision on a CUDA device it carries the roundings along to order 32.
+
+The options differ in where the time goes: long polynomials with small tables, or short ones with large tables; a
+recursion with an exponential, or a fit for each order.
+
+## Single precision
+
+On a CPU the calls for `float` compute in `double` and round once at the end. In the default, three corrections are
+enough for the function table instead of six. In a CUDA kernel they compute in single precision only and carry along
+what the last roundings leave out. The table and the fits for single precision are shorter. The function table has
+three corrections there too. The Chebyshev polynomials have 4, 5 or 9 coefficients for intervals of 1/16, 1/2 and 2
+instead of 7, 10 or 14. The quotients have 4, 5 or 8 in single precision and 7, 9 or 12 in double precision.
+
+## Source files
+
+| File in `include/boys` | |
+| --- | --- |
+| `boys.hpp` | the calls |
+| `function_table.hpp`, `function_table_data.hpp` | the function table and the formula for large x |
+| `fits.hpp`, `fit_tables/` | the fits |
+| `vector.hpp` | vector registers of every kind under one set of names |
+| `device.hpp`, `cuda.hpp` | the same for CUDA |
+
+The numbers in the tables come from `tools/function_table.py` and `tools/fits.py`, and the proofs of the error bounds
+from `tools/function_table.py` and `tools/fit_bounds.py`.
