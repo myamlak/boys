@@ -106,7 +106,7 @@ and 64 arguments in one call (65536 on a GPU).
 | the compiler options of the application | `-DBOYS_PROBE_FLAGS="-O3;-march=x86-64-v3"`, and for a GPU `-DCMAKE_CUDA_FLAGS="..."` |
 
 If your project adds the library with `add_subdirectory` or `FetchContent`, set `BOYS_BUILD_PROBE=ON` there. The probe
-then gets your project's compiler options.
+inherits the CMake-wide compiler options of your project. For flags on one target, set `BOYS_PROBE_FLAGS`.
 
 ## On a GPU
 
@@ -126,7 +126,8 @@ The times are those of complete kernels: their start, reading x, the library, an
 - For `fixed-n`, `all-n` and `all-n-at-orders` it is the kernel of the library.
 - For `single` and `all-orders` it is a kernel of the probe, which calls the library as your own kernel does. With
   `all-orders` it adds up the orders and writes one number.
-- `--other-data` works for these two. The time for reading the data is measured alone and subtracted.
+- `--other-data` works for these two. The extra time that reading the data adds is measured with empty kernels and
+  subtracted.
 
 ## A complete loop
 
@@ -193,6 +194,7 @@ Linux or WSL on x86-64. [Comparison with other libraries](comparing.md) has the 
 3. **Measure on the machine you compute on,** with the compiler options of your program. The probe prints the
    processor and the instruction set at the top.
 4. **Every time is the shortest of many runs,** and the options take turns. So a short disturbance does no harm.
-5. **For x ≥ 32 all options do the same.** If most of your x are there, all times are alike, and the default is right.
+5. **For x ≥ 32 the default options do the same.** `MostDigits` is the exception. If most of your x are there, the
+   default times are alike, and the default is right.
 6. **Your program has other data in the caches.** An option with large tables can win in the probe and lose in the
    program. `--other-data`, or [your own loop](#a-complete-loop), shows it.

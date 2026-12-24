@@ -59,8 +59,8 @@ The project finds it with `cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/pref
 
 Without these options the library is slower but equally accurate.
 
-Programs distributed as one binary for different processors can use the [compiled library](compiled.md), which contains
-code for several instruction sets and selects one at run time.
+Programs distributed as one binary for different x86-64 processors can use the [compiled library](compiled.md), which
+contains code for several instruction sets and selects one at run time. On 64-bit ARM it builds one NEON set.
 
 ## A first program
 

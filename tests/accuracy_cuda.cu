@@ -336,7 +336,7 @@ template <typename T> bool Run() {
 
         for (const accuracy::Range& range : accuracy::kRanges)
         {
-            worst.emplace_back(options::Bound<Option, T>(range.from));
+            worst.emplace_back(options::Bound<Option, T, true>(range.from));
         }
 
         Check<T, Memory> calls(expected, x, n, values, worst);

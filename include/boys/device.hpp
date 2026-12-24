@@ -29,6 +29,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <type_traits>
 #include <utility>
 
@@ -159,7 +160,7 @@ BOYS_BOTH_SIDES void TableFar(const double* values, int nmax, double x, const Si
 // 2^60 until the end, which keeps the second parts normal numbers.
 template <Digits, typename Sink>
 BOYS_BOTH_SIDES void TableFar(const float*, int nmax, float x, const Sink& sink) {
-    if (x > 3.4028235e38f)
+    if (x > (std::numeric_limits<float>::max)())
     {
         // An infinite argument: every order is zero.
         for (int n = 0; n <= nmax; ++n)

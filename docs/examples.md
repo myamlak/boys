@@ -1,6 +1,7 @@
 # Examples
 
-Each file in `examples/` is a complete program. CMake builds them with the library, as `example_first_call` and so on.
+Each `.cpp`, `.cu`, `.c` and `.f90` file in `examples/` is a complete program. `my_method.hpp` is its header. CMake
+builds the programs with the library, as `example_first_call` and so on.
 
 | Program | shows |
 | --- | --- |
@@ -16,5 +17,6 @@ Each file in `examples/` is a complete program. CMake builds them with the libra
 | [potential_on_a_device.cu](../examples/potential_on_a_device.cu) | the potential on a grid in a CUDA kernel |
 | [from_c.c](../examples/from_c.c), [from_fortran.f90](../examples/from_fortran.f90), [from_python.py](../examples/from_python.py) | the compiled library from other languages |
 
-The two CUDA programs need `-DBOYS_BUILD_CUDA=ON`, and the one in Fortran `-DBOYS_BUILD_FORTRAN_EXAMPLE=ON`.
+The two CUDA programs need `-DBOYS_BUILD_CUDA=ON`. The one in Fortran needs `-DBOYS_BUILD_FORTRAN_EXAMPLE=ON` and the
+compiled library.
 `from_python.py` gets the path of the shared library as its argument ([Compiled library](compiled.md)).

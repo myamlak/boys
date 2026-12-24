@@ -19,7 +19,7 @@ struct Fp32UniformPowers {
     static constexpr int kRow = 40;
     static constexpr int kDegree = 3;
     static constexpr bool kSomeScaled = false;
-    /// From this order on the interval's fits are those of exp(x) F_n(x).
+    /// Not used while kSomeScaled is false.
     static constexpr int kFirstScaled[kIntervals] = {
         33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,
         33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,

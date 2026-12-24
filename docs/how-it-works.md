@@ -26,14 +26,15 @@ is right to more digits than a double has. So this is a root, a division and a f
 the powers of 1/x four orders at a time. Their roundings add up to less than 7.5·10⁻¹⁵ at order 32 and 2.1·10⁻¹⁵ at
 order 8. All options do this.
 
-With `Digits::kMost` it carries along what each rounding leaves out. That keeps every x within 3.6·10⁻¹⁶ and takes
-several times as long.
+With `Digits::kMost` it carries along what each rounding leaves out. In double precision that keeps every x within
+3.6·10⁻¹⁶ and takes several times as long. In single precision on a CUDA device there is one way, and `Digits` changes
+nothing. On the CPU in single precision `kMost` uses all six corrections for every x.
 
 ## Vectorization over arguments
 
-A call for one x puts neighbouring orders into a vector register. The calls `FixedN` and `AllN` with `ByOrder` put
-neighbouring arguments there instead, so that every register is full at any order. The fits with `Pack::kOrders` are
-the exception: for all orders they go through the x one by one. So do `AllN` with `ByArgument` and `AllNAtOrders` with
+With the function table and the fits that use `Pack::kOrders`, a call for all orders at one x puts neighbouring orders
+into a vector register. The calls `FixedN` and `AllN` with `ByOrder` put neighbouring arguments there instead, so that
+every register is full at any order. The fits with `Pack::kOrders` go through the x one by one in `AllN`. So do `AllN` with `ByArgument` and `AllNAtOrders` with
 every option.
 
 Arguments of one kind, for the table or for the formula for large x, are computed as they stand. Where the kinds are
@@ -45,22 +46,23 @@ The other options replace the table for x < 32 by polynomials, or quotients of p
 intervals. For high orders the fit is made for exp(x) F_n(x), which changes much less within an interval. So the error
 is small relative to F_n(x) even where that value is tiny.
 
-With `Pack::kArguments` only the highest order comes from its fit. The others follow from
+With `Pack::kArguments` and `kNarrow` or `kCoarsest` only the highest order comes from its fit. The others follow from
 
 F_(n−1)(x) = (2x F_n(x) + exp(−x)) / (2n − 1).
 
-Both terms are positive, so errors do not grow. After 16 steps the library starts again from a fit.
+Both terms are positive, so errors do not grow. In double precision and on the CPU the library starts again from a fit
+after 16 steps. In single precision on a CUDA device it carries the roundings along to order 32.
 
 The options differ in where the time goes: long polynomials with small tables, or short ones with large tables; a
 recursion with an exponential, or a fit for each order.
 
 ## Single precision
 
-On a CPU the calls for `float` compute in `double` and round once at the end. Three corrections are enough for the
-function table then, instead of six. In a CUDA kernel they compute in single precision only and carry along what the
-last roundings leave out. The table and the fits for single precision are shorter. The function table has three
-corrections there, too, and the polynomials have 4, 5 or 9 coefficients for the three widths of the intervals instead
-of 7, 10 or 14.
+On a CPU the calls for `float` compute in `double` and round once at the end. In the default, three corrections are
+enough for the function table instead of six. In a CUDA kernel they compute in single precision only and carry along
+what the last roundings leave out. The table and the fits for single precision are shorter. The function table has
+three corrections there too. The Chebyshev polynomials have 4, 5 or 9 coefficients for intervals of 1/16, 1/2 and 2
+instead of 7, 10 or 14. The quotients have 4, 5 or 8 in single precision and 7, 9 or 12 in double precision.
 
 ## Source files
 

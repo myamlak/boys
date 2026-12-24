@@ -26,11 +26,12 @@ file: `-DBOYS_OWN_DEFAULTS=/path/to/boys_own_defaults.hpp`.
 
 **The program stops with "illegal instruction"**
 It was compiled for a processor with more instructions than this one has. Compile with a lower setting, or use the
-[compiled library](compiled.md), which chooses at run time.
+[compiled library](compiled.md), which chooses at run time on x86-64.
 
 **An assertion fails in a debug build**
 An order is not from 0 to 32, or an x is negative or not a number. A small negative x usually comes from rounding in
-R². Set it to 0. `boys/checked.hpp` returns a status in such cases.
+R². Set it to 0. These assertions are in `Single`, `AllOrders` and the per-argument loops. The vectorised calls
+`FixedN` and `AllN` with `ByOrder` do not assert. `boys/checked.hpp` returns a status in every case.
 
 **CUDA: undefined `requires`, `consteval` or `std::same_as`**
 Compile the `.cu` files as C++20: `-std=c++20`, or `CMAKE_CUDA_STANDARD 20`. You need CUDA 12 or newer.
@@ -39,7 +40,7 @@ Compile the `.cu` files as C++20: `-std=c++20`, or `CMAKE_CUDA_STANDARD 20`. You
 Add `-Xcompiler=/Zc:preprocessor`.
 
 **CUDA: "boys: no device memory for the tables"**
-The tables take up to 1.6 MB in double precision: at most 1 MB for the option and half a megabyte for the function table,
+The tables take up to 1.6 MB in double precision: about 1 MB for the option and half a megabyte for the function table,
 which every option needs for large x. The device is full.
 
 **The probe says that the times change while measuring**

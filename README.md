@@ -11,12 +11,13 @@ F_n(x) = ∫₀¹ t²ⁿ exp(−x t²) dt, n = 0, …, 32, x ≥ 0,
 on which the molecular integrals over Gaussian basis functions are built.
 
 - **Guaranteed accuracy.** The relative error of every value is at most 10⁻¹⁴ in double and 3·10⁻⁷ in single precision,
-  for all orders, arguments, algorithms and platforms. The bounds are [proved](docs/accuracy.md) and tested.
+  for all orders and arguments where F_n(x) is a normal number. The bounds are [proved](docs/accuracy.md) and tested.
 - **Performance.** The functions are inlined into the calling loop and vectorized with SSE2, AVX2, AVX-512 or NEON.
-  Algorithm and order are selected at compile time, without overhead at run time.
-- **Selectable algorithms.** Table interpolation, Chebyshev and rational approximations with different table sizes. All
-  satisfy the same error bounds. A [benchmark program](docs/measuring.md) determines the fastest for a given processor or GPU
-  and workload and generates the corresponding configuration.
+  The algorithm is chosen at compile time. An order known when compiling becomes a constant, without run-time overhead.
+- **Selectable algorithms.** A table with a short Taylor sum around the nearest point, Chebyshev and rational
+  approximations with different table sizes. All meet the same guarantee. Their proved bounds differ and are listed
+  below. A [benchmark program](docs/measuring.md) determines the fastest for a given processor or GPU and workload and
+  generates the corresponding configuration.
 - **Extensible.** [User-defined methods and kernels](docs/your-own-method.md) work with the interface, the error analysis and
   the benchmarks of the library.
 
@@ -40,8 +41,11 @@ boys::AllN<4>(x, out, 256, boys::ByOrder{});              // out[n * 256 + i] = 
 | `AllN<n>(x, out, count, layout)` | F_0, …, F_n for an array of arguments |
 | `AllNAtOrders(n, x, out, count, layout)` | F_0, …, F_n[i] for arguments with individual orders |
 
-The precision follows from the type of the output, `double` or `float`. Orders known only at run time are passed as the first
-argument: `boys::Single(n, x)`. The same functions are available [in CUDA kernels and for device arrays](docs/gpu.md).
+The precision is the type of `x` and of the output array, `double` or `float`, which have the same type. `Single` returns
+the type of `x`. `AllOrders` takes its precision from `out`, so a `double` x with a `float` array is rounded to `float`
+first. Orders passed as the first argument, as in `boys::Single(n, x)`, are known only at run time. The same computations
+are available [in CUDA kernels and for device arrays](docs/gpu.md). In kernels there are `Single` and `AllOrders`. The
+arrays on a device have `FixedN`, `AllN` and `AllNAtOrders`.
 
 ## Accuracy
 
@@ -52,7 +56,7 @@ argument: `boys::Single(n, x)`. The same functions are available [in CUDA kernel
 | function table (default), x < 106 | 3.6·10⁻¹⁶ | 6.9·10⁻⁸ | 1.4·10⁻⁷ |
 | every option, x ≥ 106 | 7.5·10⁻¹⁵ | 6.0·10⁻⁸ | 6.0·10⁻⁸ |
 | fits, each order from its own (`Pack::kOrders`), x < 32 | 1.9·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
-| fits, highest order and recursion (`Pack::kArguments`), x < 32 | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
+| fits, `Pack::kArguments` (recursion for `kNarrow` and `kCoarsest`), x < 32 | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
 | `boys::MostDigits`, every x | 3.6·10⁻¹⁶ | 6.0·10⁻⁸ | 1.4·10⁻⁷ |
 
 <!-- end of bounds -->
@@ -88,8 +92,8 @@ The library can also be [installed](docs/getting-started.md#installation) and fo
 the directory `include` to the include path.
 
 Compile with `-O3 -march=native` (GCC, Clang) or `/O2 /arch:AVX2` (Visual C++). For binaries that run on different
-processors, and for C, Fortran and Python, there is an optional [compiled library](docs/compiled.md), `boys::compiled`,
-which selects the instruction set at run time.
+x86-64 processors, and for C, Fortran and Python, there is an optional [compiled library](docs/compiled.md),
+`boys::compiled`, which selects the instruction set at run time.
 
 **Requirements:** GCC 12, Clang 16 or Visual Studio 2022, or later; CMake 3.25 for the CMake build; CUDA 12 or later for GPUs.
 There are no other dependencies.
@@ -128,5 +132,5 @@ The **[API reference](https://myamlak.github.io/boys/namespaceboys.html)** descr
 
 Please cite the library with [CITATION.bib](CITATION.bib). It is distributed under the [BSD 3-Clause License](LICENSE).
 
-The repository contains no third-party code. The programs in `tools/` use python-flint, and the comparison downloads the
-other libraries, each under its own license.
+The repository contains no third-party code. The scripts that generate the tables and prove the bounds use python-flint.
+The comparison downloads the other libraries, each under its own license.

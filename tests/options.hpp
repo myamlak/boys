@@ -39,7 +39,7 @@
 namespace options {
 
 /// The proved bound of a fitted option for x < 32, on the CPU and on a CUDA device.
-template <typename Option, typename T> constexpr double FitBound() {
+template <typename Option, typename T, bool kDevice> constexpr double FitBound() {
     const auto partition = static_cast<std::size_t>(Option::kPartition);
     const std::size_t family = Option::kRoute == boys::Route::kRational          ? 2
                                : Option::kScheme == boys::Scheme::kSplitClenshaw ? 1
@@ -52,16 +52,19 @@ template <typename Option, typename T> constexpr double FitBound() {
                                     : 1 + static_cast<std::size_t>(Option::kDivision);
         return kFitBounds[partition][family]
                          [2 * way + static_cast<std::size_t>(Option::kExponential)];
+    } else if constexpr (kDevice)
+    {
+        return kFitBoundsDevice[partition][family];
     } else
     {
-        return (std::max)(kFitBoundsF32[partition][family], kFitBoundsDevice[partition][family]);
+        return kFitBoundsF32[partition][family];
     }
 }
 
-/// The bound of an option at arguments from \p from on. The function table has one of its own, and
-/// from 32 on every option uses it, or the formula for x >= 106. A method of a test's own is held
-/// to the guarantee of the library.
-template <typename Option, typename T> double Bound(double from) {
+/// The bound of an option at arguments from \p from on, for the arithmetic of the CPU or of a CUDA
+/// device. The function table has one of its own, and from 32 on every option uses it, or the
+/// formula for x >= 106. A method of a test's own is held to the guarantee of the library.
+template <typename Option, typename T, bool kDevice = false> double Bound(double from) {
     if constexpr (boys::OptionLike<Option>)
     {
         const bool table = Option::kRoute == boys::Route::kFunctionTable || from >= 32.0;
@@ -69,15 +72,18 @@ template <typename Option, typename T> double Bound(double from) {
 
         if (!table)
         {
-            return FitBound<Option, T>();
+            return FitBound<Option, T, kDevice>();
         }
 
         if constexpr (sizeof(T) == sizeof(double))
         {
             return from >= 106.0 && !most ? boys::kLargeArgumentBound : boys::kFunctionTableBound;
+        } else if constexpr (kDevice)
+        {
+            return most || from < 106.0 ? boys::kFunctionTableBoundF32 : 6.0e-8;
         } else
         {
-            return boys::kFunctionTableBoundF32;
+            return most || from >= 106.0 ? 6.0e-8 : 6.9e-8;
         }
     } else
     {

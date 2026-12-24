@@ -63,7 +63,7 @@ template <typename T> bool Run() {
         for (std::size_t r = 0; r < ranges.size(); ++r)
         {
             const accuracy::Samples<T>& s = ranges[r];
-            accuracy::Worst<T> worst(options::Bound<Option, T>(accuracy::kRanges[r].from));
+            accuracy::Worst<T> worst(options::Bound<Option, T, true>(accuracy::kRanges[r].from));
 
             for (std::size_t i = 0; i < kPerRange; ++i)
             {

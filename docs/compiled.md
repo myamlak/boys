@@ -13,7 +13,7 @@ allow a separate option for each call.
 
 | | Headers, `boys::boys` | Compiled library, `boys::compiled` |
 | --- | --- | --- |
-| instruction set | chosen by your compiler options | chosen at run time: AVX-512, AVX2 or baseline; NEON on ARM |
+| instruction set | chosen by your compiler options | chosen at run time on x86-64: AVX-512, AVX2 or baseline. On 64-bit ARM one NEON build |
 | calls | compiled into your loop | function calls: pass arrays of arguments |
 | order | a template argument or a number | a number |
 | options | one for each call | the defaults of the build |

@@ -1,4 +1,5 @@
-# CI runs these checks over src/, tests/, probe/ and examples/ and fails on a finding.
+# CI runs these checks over src/, examples/, probe/probe.cpp, probe/cpu.cpp, tests/calls.cpp
+# and tests/device.cpp, and fails on a finding.
 Checks: >
   -*,
   bugprone-*,

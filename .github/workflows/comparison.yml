@@ -8,7 +8,7 @@ on:
     paths:
       - tools/compare_libraries.py
       - tools/compare/**
-      - include/boys/own_method.hpp
+      - include/boys/**
       - .github/workflows/comparison.yml
   workflow_dispatch:
 

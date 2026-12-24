@@ -14,7 +14,8 @@ In the program the two numbers are `boys::kRelativeBound` and `boys::kRelativeBo
 ## Bounds of the individual options
 
 The default option, the function table, is accurate to 3.6·10⁻¹⁶ F_n(x) in double for x below 106. That is at most
-3.2 units in the last place. All options use it from x = 32 on, and one formula from x = 106 on.
+about 3.2 units in the last place. The bounds in the tables are rounded up to two digits. All options use the table from
+x = 32 on, and one formula from x = 106 on.
 
 <!-- bounds: written by tools/published_bounds.py -->
 
@@ -23,7 +24,7 @@ The default option, the function table, is accurate to 3.6·10⁻¹⁶ F_n(x) in
 | function table (default), x < 106 | 3.6·10⁻¹⁶ | 6.9·10⁻⁸ | 1.4·10⁻⁷ |
 | every option, x ≥ 106 | 7.5·10⁻¹⁵ | 6.0·10⁻⁸ | 6.0·10⁻⁸ |
 | fits, each order from its own (`Pack::kOrders`), x < 32 | 1.9·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
-| fits, highest order and recursion (`Pack::kArguments`), x < 32 | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
+| fits, `Pack::kArguments` (recursion for `kNarrow` and `kCoarsest`), x < 32 | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
 | `boys::MostDigits`, every x | 3.6·10⁻¹⁶ | 6.0·10⁻⁸ | 1.4·10⁻⁷ |
 
 <!-- end of bounds -->
@@ -58,7 +59,7 @@ Double precision:
 | `kCoarsest` | `kRational` | `kFast` | 1.5·10⁻¹⁵ | 6.7·10⁻¹⁵ | 7.3·10⁻¹⁵ | 6.7·10⁻¹⁵ |
 | `kCoarsest` | `kRational` | `kLibrary` | 1.2·10⁻¹⁵ | 6.4·10⁻¹⁵ | 7.0·10⁻¹⁵ | 6.4·10⁻¹⁵ |
 
-Single precision. `Pack`, `Division` and `Exponential` do not change these digits.
+Single precision. These are the largest bounds over `Pack`, `Division` and `Exponential`.
 
 | `Partition` | `Route`, `Scheme` | CPU | CUDA |
 | --- | --- | --- | --- |
@@ -76,16 +77,17 @@ Single precision. `Pack`, `Division` and `Exponential` do not change these digit
 
 ## Maximum accuracy
 
-The option `boys::MostDigits` computes almost every digit of the type. It is the function table with all its corrections in
-single precision, too, and with a formula for x ≥ 106 that carries every rounding error along:
+The option `boys::MostDigits` computes almost every digit of the type:
 
 ```cpp
 double f[9];
 boys::AllOrders<8, boys::MostDigits>(250.0, f);
 ```
 
-Its bound is the last line of the first table on this page. It takes several times as long for x ≥ 106, and in single precision about twice as long for smaller x. In double
-precision it is the same as the default below 106.
+In double precision it is the same as the default below 106. From 106 on it carries every rounding error along, and it
+takes several times as long. On the CPU in single precision it uses all six corrections for every x, about twice as
+long as the default. On a CUDA device single precision has one way, and `MostDigits` is the same as the default. Its
+bounds are in the last line of the first table and in the single-precision table above.
 
 ## How the accuracy is determined
 
@@ -93,7 +95,7 @@ Two numbers belong to every option, and they come from independent sources:
 
 | | Proved bound | Largest error found |
 | --- | --- | --- |
-| Source | a calculation from the coefficients in the headers | calls of the compiled library |
+| Source | a calculation from the coefficients in the headers | calls of the library in a program |
 | Covers | every x and every order | the arguments that were tried |
 | Meaning | no error can be larger | shows that the program does what the proof assumes |
 | Depends on the machine | no | slightly |
@@ -108,11 +110,14 @@ number differs. A change that makes an option less accurate is therefore visible
 still satisfies the guarantee.
 
 **Tests.** `tests/accuracy.cpp` calls every option in every kind of call and layout and compares the results with values of
-28 digits. The arguments are the ends of the intervals with their neighbouring numbers and random numbers, 4096 in each of
-six ranges of x. Every option is held to its own proved bound. CI runs the tests on x86-64 and ARM with GCC, Clang and Visual
-C++; `tests/accuracy_cuda.cu` does the same on a CUDA device.
+28 digits. The arguments are the ends of the intervals with their neighbouring numbers below 106, powers of two above
+106, and random numbers. Each build uses 8192 arguments in each of six ranges of x, or 1024 in a debug build. Every
+option is held to its proved bound in double precision, and in single precision to the largest bound with its
+partition, family and target. CI runs the tests on x86-64 with GCC, Clang and Visual C++, and on ARM with GCC and
+Visual C++. `tests/accuracy_cuda.cu` does the same on a CUDA device.
 
-**Largest errors found.** For x < 32 with 20000 arguments, on an Intel Xeon processor with GCC 13 and AVX2:
+**Largest errors found.** For x < 32, from a separate run with 20000 arguments on an Intel Xeon processor with GCC 13
+and AVX2:
 
 | `Partition` | `Route`, `Scheme` | double, `kOrders` | double, `kArguments` | float |
 | --- | --- | --- | --- | --- |
@@ -134,9 +139,9 @@ The same measurement can be made on any machine: [Measuring errors](measuring.md
 
 ## Compiler options
 
-`-ffast-math` and `/fp:fast` are tested, too, and the errors stay below 10⁻¹⁴. The proof does not cover
-them, because the compiler may then change the arithmetic. In CUDA kernels do not use `-use_fast_math`,
-`-ftz=true`, `-prec-div=false` or `-prec-sqrt=false`.
+`-ffast-math` and `/fp:fast` are tested, too, and the errors stay below 10⁻¹⁴ in double and 3·10⁻⁷ in single
+precision. The proof does not cover them, because the compiler may then change the arithmetic. In CUDA kernels do not
+use `-use_fast_math`, `-ftz=true`, `-prec-div=false` or `-prec-sqrt=false`.
 
 ## Reproducibility
 
@@ -146,5 +151,5 @@ x add up in another sequence than calls for one x. The bound always holds.
 ## Accuracy of integrals
 
 The error of an integral also depends on the steps that follow. In recursions such as the one of McMurchie and Davidson the
-errors of neighbouring orders can partly cancel or add up. If your integrals need many digits at high angular
-momenta, take `boys::MostDigits`, whose errors are the smallest.
+errors of neighbouring orders can partly cancel or add up. If your integrals need many digits at high angular momenta,
+take `boys::MostDigits` in double precision, or on the CPU in single precision.

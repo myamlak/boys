@@ -313,7 +313,9 @@ def order_list(text):
 
 # What only the CPU's part of the comparison uses, with the defaults.
 CPU_ONLY = {"count": 1000, "calls_file": None, "cc": "gcc", "cxx": "g++", "flags": "-O3 -march=native",
-            "link": "", "jobs": None}
+            "link": "", "jobs": None, "cpu": None}
+# What only the CUDA part of the comparison uses, with the defaults.
+CUDA_ONLY = {"nvcc": "nvcc", "cuda_flags": "-arch=native"}
 
 
 def main():
@@ -336,25 +338,31 @@ def main():
     add("--flags", help="CPU: compiler options for all libraries (default -O3 -march=native)")
     add("--link", help="CPU: additional options for the linker, for --mine")
     add("--cuda", action="store_true", help="compare on a CUDA device")
-    add("--nvcc", default="nvcc")
-    add("--cuda-flags", default="-arch=native", help="for nvcc (default %(default)s)")
+    add("--nvcc", help="CUDA: the nvcc compiler (default nvcc)")
+    add("--cuda-flags", help="CUDA: options for nvcc (default -arch=native)")
     add("--jobs", type=whole(1), help="CPU: files compiled at the same time (default: one for each core that has "
         "2.5 GB of free memory)")
     add("--build-only", action="store_true", help="compile and do not run")
     arguments = parser.parse_args()
+    if platform.system() != "Linux" or platform.machine() != "x86_64":
+        parser.error("this needs Linux on x86-64; on Windows use WSL")
     for name, default in CPU_ONLY.items():
         if getattr(arguments, name) is None:
             setattr(arguments, name, default)
         elif arguments.cuda:
             parser.error(f"--{name.replace('_', '-')} is for the CPU and does nothing with --cuda")
-    arguments.jobs = arguments.jobs or files_at_once()
+    for name, default in CUDA_ONLY.items():
+        if getattr(arguments, name) is None:
+            setattr(arguments, name, default)
+        elif not arguments.cuda:
+            parser.error(f"--{name.replace('_', '-')} is for --cuda and does nothing on the CPU")
+    if not arguments.cuda:
+        arguments.jobs = arguments.jobs or files_at_once()
     if arguments.calls_file and not arguments.calls_file.is_file():
         parser.error(f"there is no file {arguments.calls_file}")
     into = arguments.into.resolve()
     if into == REPO or REPO in into.parents:
         parser.error("--into has to be outside this repository")
-    if platform.system() != "Linux" or platform.machine() != "x86_64":
-        parser.error("this needs Linux on x86-64; on Windows use WSL")
     known = CUDA_LIBRARIES if arguments.cuda else LIBRARIES
     names = list(known) if arguments.libraries is None else [name for name in arguments.libraries.split(",") if name]
     if any(name not in known for name in names):

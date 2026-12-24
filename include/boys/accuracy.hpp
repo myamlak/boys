@@ -210,7 +210,7 @@ template <typename T> void Require(const Settings& settings) {
         throw std::invalid_argument(
             "boys::accuracy: the order is from 0 to 32, the count at least "
             "1, there is at least one range, and a range goes from a number "
-            ">= 0 to one not below it");
+            ">= 0 to another not below it and not above the largest value of the type");
     }
 }
 

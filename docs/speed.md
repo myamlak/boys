@@ -16,7 +16,8 @@ The following factors determine the speed of an application that uses the librar
 
 5. **Layout of the results.** `ByOrder` suits a subsequent loop over the arguments, `ByArgument` one over the orders.
 
-6. **Size of the arrays.** Calls with about 50 to 500 arguments stay in the first-level cache.
+6. **Size of the arrays.** Blocks of 64 arguments stay in the first-level cache, including the results of every call.
+   Large output arrays, for example all 33 orders of 500 arguments, leave it.
 
 7. **Option.** The fastest one depends on the processor and the calls: see [Measuring](measuring.md).
 
@@ -31,12 +32,12 @@ selected at compile time.
 **AVX-512.** It is not faster on every processor. The macro `BOYS_NO_AVX512`, defined for the whole program, restricts the
 library to AVX2.
 
-**Sorting the arguments.** This is not necessary. `FixedN`, and `AllN` with `ByOrder`, group arguments below and above 106,
-where the formula changes. In calls for one argument, a random sequence of small and large arguments causes some
-mispredicted branches.
+**Sorting the arguments.** This is not necessary. `FixedN`, and `AllN` with `ByOrder`, group arguments by kind: below
+32 for a fitted option, below 106 for the table, and large arguments. In calls for one argument, a random sequence of
+small and large arguments causes some mispredicted branches.
 
 **Cost of the accuracy.** The default does no more work than the guarantee requires. `boys::MostDigits` computes the
-remaining digits at a higher cost ([Accuracy](accuracy.md)).
+remaining digits at a higher cost in double precision, and on the CPU in single precision ([Accuracy](accuracy.md)).
 
 **Compile time.** The tables are large. Include only the header of the option in use; `boys/all_options.hpp` is meant for
 programs that compare all options.

@@ -221,6 +221,8 @@ def header(name: str, kind: str, family: str, results: list) -> str:
         current += f" {item},"
     wrapped.append(current.rstrip(","))
     first = "\n".join(wrapped)
+    first_comment = ("    /// From this order on the interval's fits are those of exp(x) F_n(x).\n"
+                     if name != "uniform" else "    /// Not used while kSomeScaled is false.\n")
     return f"""#pragma once
 
 /// \\file
@@ -241,8 +243,7 @@ struct {struct} {{
     static constexpr int kTerms = {count};
     static constexpr int kRow = {row};
 {shape}    static constexpr bool kSomeScaled = {"true" if name != "uniform" else "false"};
-    /// From this order on the interval's fits are those of exp(x) F_n(x).
-    static constexpr int kFirstScaled[kIntervals] = {{
+{first_comment}    static constexpr int kFirstScaled[kIntervals] = {{
 {first}}};
     alignas(64) static constexpr {kind} kValues[kIntervals * kTerms * kRow] = {{
 {body}}};

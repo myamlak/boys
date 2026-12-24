@@ -171,7 +171,7 @@ void Add(const Work& work,
         // Every file sees the function table. The first one measures it.
         if constexpr (!kTable || BOYS_PROBE_FAMILY == 0)
         {
-            std::size_t bytes = probe::kFunctionTableBytes<double>;
+            std::size_t bytes = probe::kFunctionTableBytes<Real>;
 
             if constexpr (!kTable)
             {

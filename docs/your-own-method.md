@@ -114,7 +114,7 @@ Mark the function `__device__`, as here, or `__host__ __device__` if you want to
 
 After that `boys::device` and `boys::cuda` use it like an option, and `boys_probe_cuda` measures it. For its errors
 compute an array with `boys::cuda::AllN`, copy it back and compare with `boys::reference::AllOrders`, as
-`tests/accuracy_cuda.cu` does.
+`boys::accuracy::Make` does for `tests/accuracy_cuda.cu`.
 
 ## Building blocks
 
@@ -126,5 +126,5 @@ These are for the processor and not for a CUDA kernel. A kernel can read the fun
 | `boys::parts::ExpMinus(x)` | exp(−x) for x from 0 to 32, inlined |
 | `boys::parts::Downwards(nmax, x, e, out)` | the lower orders from the highest one |
 | `boys::parts::Wide` | vector registers under one set of names for AVX-512, AVX2, SSE2 and NEON |
-| `boys::reference::AllOrders(x, f)` | 28 digits, slowly; good for making tables |
+| `boys::reference::AllOrders(x, f)` | 28 digits, slowly. `f` is a `boys::reference::Pair[kTop + 1]` |
 | `boys::kSeriesTable` | the function table: F_0 to F_39 at the middle of each interval of 1/16 up to 106 |

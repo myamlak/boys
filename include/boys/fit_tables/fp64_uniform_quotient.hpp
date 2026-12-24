@@ -20,7 +20,7 @@ struct Fp64UniformQuotient {
     static constexpr int kTop = 4;
     static constexpr int kBottom = 2;
     static constexpr bool kSomeScaled = false;
-    /// From this order on the interval's fits are those of exp(x) F_n(x).
+    /// Not used while kSomeScaled is false.
     static constexpr int kFirstScaled[kIntervals] = {
         33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,
         33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 33,

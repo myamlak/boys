@@ -11,11 +11,11 @@ Headers, settings and limits of the library. Every function and type is describe
 | x | from 0 to infinity |
 | precisions | `double` and `float` |
 | relative error | at most 10⁻¹⁴ in `double` and 3·10⁻⁷ in `float` ([Accuracy](accuracy.md)) |
-| processors | x86-64 with SSE2, AVX2 or AVX-512, and ARM with NEON |
+| processors | x86-64 with SSE2, AVX2 or AVX-512, and 64-bit ARM with NEON |
 | GPUs | NVIDIA, through CUDA 12 or newer |
 | threads | every call can be used by any number of threads at the same time |
 | memory | no call allocates any |
-| size of the tables | 543 kB for the function table, of which x below 32 reads 164 kB; the coefficients of the other options from 55 kB to 1 MB |
+| size of the tables | 543 kB for the function table in double precision, of which x below 32 reads 164 kB. The coefficients of the other options from 55 kB to 1.03 MB in double precision |
 
 ## Headers
 
@@ -38,8 +38,9 @@ The other headers are internal.
 
 ## CMake variables
 
-With `add_subdirectory` or `FetchContent` a project gets only the headers. The other parts are off by default there, and on
-when the library is built by itself.
+With `add_subdirectory` or `FetchContent` a project gets only the headers. The compiled library, tests, examples and
+probe are off by default there, and on when the library is built by itself. The rows marked off everywhere below stay
+off in both cases.
 
 | Variable | Effect |
 | --- | --- |

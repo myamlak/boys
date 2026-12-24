@@ -9,7 +9,7 @@
 /// -F_(n+1), the derivatives of every order are the values of the orders above it, so one table row
 /// of F_0(c)..F_39(c) serves all of them. The constants of the sum are not exactly those of the
 /// Taylor series: they also carry almost all of the next two terms, and one set of constants serves
-/// every order and every interval. A result in single precision needs only the first three
+/// every order and every interval. The default single-precision result needs only the first three
 /// corrections.
 ///
 /// From \c kSeriesEnd on, F_n(x) is Gamma(n + 1/2) / (2 x^(n + 1/2)) to within 2^-55. With

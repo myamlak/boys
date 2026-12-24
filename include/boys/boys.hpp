@@ -95,8 +95,8 @@ template <typename Option, typename T> consteval void Check() noexcept {
 template <typename Option>
 inline constexpr double kNearEnd = kTableRoute<Option> ? kSeriesEnd : fits::kFitEnd;
 
-// How many digits the function table gives with this choice. For a user-defined method it
-// computes the x that the method leaves to the library.
+// How many digits the function table gives with this choice. A user-defined method leaves the
+// arguments outside its range to the function table with the declared guarantee.
 template <typename Option> consteval Digits DigitsOf() {
     if constexpr (OptionLike<Option>)
     {
@@ -453,6 +453,8 @@ BOYS_FORCE_INLINE void FixedNAt(
 template <typename Option, typename T>
 BOYS_FORCE_INLINE void AllNByArgument(
     int nmax, const T* x, T* out, std::size_t count, std::size_t stride) noexcept {
+    Check<Option, T>();
+
     if constexpr (requires { Option::AllN(nmax, x, out, count, ByArgument{stride}); })
     {
         Option::AllN(nmax, x, out, count, ByArgument{stride});

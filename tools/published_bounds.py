@@ -78,7 +78,7 @@ class Bounds:
                 ["every option, x ≥ 106", t["double, x >= 106"], t["float, x >= 106"], t["device float, x >= 106"]],
                 ["fits, each order from its own (`Pack::kOrders`), x < 32",
                  *(self.fit(arithmetic=a, pack="orders") for a in ("fp64", "fp32", "device"))],
-                ["fits, highest order and recursion (`Pack::kArguments`), x < 32",
+                ["fits, `Pack::kArguments` (recursion for `kNarrow` and `kCoarsest`), x < 32",
                  *(self.fit(arithmetic=a, pack="arguments") for a in ("fp64", "fp32", "device"))],
                 # One rounding to single precision after the same arithmetic.
                 ["`boys::MostDigits`, every x", most, (1 + most) * (1 + 2.0 ** -24) - 1,
@@ -106,7 +106,8 @@ class Bounds:
                                         for a in ("fp32", "device"))]
                         for partition, width in PARTITIONS.items() for family, kind in FAMILIES.items()])
         return (f"Double precision:\n\n{double}\n"
-                f"Single precision. `Pack`, `Division` and `Exponential` do not change these digits.\n\n{single}")
+                f"Single precision. These are the largest bounds over `Pack`, `Division` and "
+                f"`Exponential`.\n\n{single}")
 
     def header(self) -> str:
         """Partitions, families and settings in the sequence of the enumerations in options.hpp."""
@@ -175,6 +176,13 @@ def main() -> int:
         guarantee = float(re.search(rf"{name} = ([0-9.e-]+);", options)[1])
         if not proved.fit(arithmetic=arithmetic) <= guarantee:
             print(f"a fit is above the guarantee of {guarantee} ({arithmetic})", file=sys.stderr)
+            failed = True
+    for name, value in (("kFunctionTableBound", function_table.PUBLISHED),
+                        ("kLargeArgumentBound", function_table.PUBLISHED_LARGE),
+                        ("kFunctionTableBoundF32", function_table.PUBLISHED_F32)):
+        found = re.search(rf"{name} = ([0-9.e-]+);", options)
+        if found is None or float(found[1]) != value:
+            print(f"{name} in options.hpp is not the value in function_table.py ({value})", file=sys.stderr)
             failed = True
 
     readme, accuracy, header = REPO / "README.md", REPO / "docs" / "accuracy.md", REPO / "tests" / "option_bounds.hpp"

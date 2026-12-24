@@ -437,6 +437,7 @@ template <typename T> void Precision() {
     {
         using Coarsest = WithPartition<Partition::kCoarsest, Narrow>;
         Shapes<T, MostDigits>();
+        Shapes<T, WithDigits<Digits::kMost, Narrow>>();
         Shapes<T, Option<Route::kRational>>();
         Shapes<T, WithPack<Pack::kArguments, Option<Route::kChebyshev>>>();
         Shapes<T, WithScheme<Scheme::kSplitClenshaw, Narrow>>();

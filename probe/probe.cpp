@@ -30,7 +30,7 @@ using probe::Work;
 
 constexpr const char* kHelp =
     R"(Measures every option of boys on this machine and can write the fastest ones as your defaults.
-All options have the same accuracy, so this is about time alone.
+All options share the same accuracy guarantee, so this is about time alone.
 
 What your program does. A file of its own calls gives the best answer:
   --calls-file FILE  one "order x" on each line, or x alone. An empty line stands between two calls.
@@ -274,8 +274,13 @@ Settings Read(const std::vector<std::string>& arguments) {
         } else if (name == "--other-data")
         {
             s.otherData = Whole(value, 0, std::size_t{1} << 20) * 1024;
-        } else if (name == "--layout" && (value == "order" || value == "argument"))
+        } else if (name == "--layout")
         {
+            if (value != "order" && value != "argument")
+            {
+                Refuse("--layout takes order or argument");
+            }
+
             s.byArgument = value == "argument";
         } else if (name == "--calls")
         {
@@ -292,8 +297,13 @@ Settings Read(const std::vector<std::string>& arguments) {
 
                 s.calls.push_back(kind->call);
             }
-        } else if (name == "--precision" && (value == "fp64" || value == "fp32" || value == "both"))
+        } else if (name == "--precision")
         {
+            if (value != "fp64" && value != "fp32" && value != "both")
+            {
+                Refuse("--precision takes fp64, fp32 or both");
+            }
+
             s.fp64 = value != "fp32";
             s.fp32 = value != "fp64";
         } else if (name == "--seconds")
@@ -724,9 +734,18 @@ void WriteCsv(const std::vector<Result>& results, const std::string& path) {
         const Candidate& c = *result.candidate;
         const auto* const kind = std::find_if(
             std::begin(kKinds), std::end(kKinds), [&](const Kind& k) { return k.call == c.call; });
-        out << kind->name << ',' << (c.fp64 ? "fp64" : "fp32") << ',' << c.name << ','
-            << result.Ns() << ',' << result.Unrest() << ',' << c.tableBytes << ",\"" << c.code
-            << "\"\n";
+        std::string name = "\"";
+        for (const char letter : c.name)
+        {
+            if (letter == '"')
+            {
+                name += '"';
+            }
+            name += letter;
+        }
+        name += '"';
+        out << kind->name << ',' << (c.fp64 ? "fp64" : "fp32") << ',' << name << ',' << result.Ns()
+            << ',' << result.Unrest() << ',' << c.tableBytes << ",\"" << c.code << "\"\n";
     }
 
     if (!out)
@@ -851,8 +870,8 @@ void Run(const Settings& s) {
 
     const double size = static_cast<double>(work.x.size());
     std::printf(
-        "%zu arguments, %.0f %% of them from 32 on, where all options do the same; mean order "
-        "%.1f, %s; %.0f together\n",
+        "%zu arguments, %.0f %% of them from 32 on, where the default options do the same. Mean "
+        "order %.1f, %s. %.0f together\n",
         work.x.size(),
         100.0 * static_cast<double>(far) / size,
         sum / size,

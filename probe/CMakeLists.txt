@@ -94,7 +94,7 @@ if(BOYS_BUILD_TESTS)
   file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/calls.txt" "2 0.5\n2 1.5\n0 7\n\n4 33\n4 1e3\n")
   add_test(NAME probe_calls_file
     COMMAND boys_probe --seconds 0 --calls-file ${CMAKE_CURRENT_BINARY_DIR}/calls.txt)
-  set_tests_properties(probe_calls_file PROPERTIES PASS_REGULAR_EXPRESSION "5 arguments, 40 %.*; 2 together")
+  set_tests_properties(probe_calls_file PROPERTIES PASS_REGULAR_EXPRESSION "5 arguments, 40 %.*Mean order.*2 together")
 
   # Each line is a command line that has to be refused, with a word of the reason.
   set(refused

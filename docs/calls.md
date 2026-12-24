@@ -48,13 +48,15 @@ ByArgument    F0(x0) F1(x0) F2(x0) | F0(x1) F1(x1) F2(x1) | F0(x2) F1(x2) F2(x2)
 
 Use `ByOrder` if the next loop runs over the arguments, which compilers can put into vector registers.
 Use `ByArgument` if the arguments are processed one after the other. `ByArgument{stride}` leaves a gap after each
-argument, so that every row can start on a cache line. `AllNAtOrders` always needs the stride, at least the largest
-order plus one, because its orders stand in an array.
+argument, so that every row can start on a cache line. With `ByArgument`, `AllNAtOrders` needs the stride, at least the
+largest order plus one, because its orders stand in an array.
 
 ## Preconditions and special values
 
-- n is from 0 to 32, and x is not negative and not NaN. The calls do not check this in a release build.
-  `boys/checked.hpp` has the same calls with a check, also for an order known when compiling. They return a status:
+- n is from 0 to 32, and x is not negative and not NaN. The calls do not check this in a release build. In a debug build,
+  `Single` and `AllOrders` assert the order and x, and the per-argument loops of `AllN` and `AllNAtOrders` do the same.
+  The vectorised paths of `FixedN` and `AllN` with `ByOrder`, and user-defined methods, do not check. `boys/checked.hpp`
+  has checked versions of every call, also for an order known when compiling. They return a status:
 
 ```cpp
 #include <boys/checked.hpp>
@@ -66,8 +68,8 @@ if (boys::checked::Single(40, 1.0, &value) != boys::checked::Status::kBadOrder) 
 - x = 0 gives 1 / (2n + 1), and an infinite x gives 0.
 - Where F_n(x) is smaller than the smallest normal number, the result is about zero, and the
   [accuracy](accuracy.md) is not stated.
-- The type of the results is the precision. An x of the type `double` for results in `float` is rounded to `float`
-  first.
+- The precision is the type of x and of the output array. `Single` returns the type of x. `AllOrders` takes its
+  precision from `out`, so a `double` x with a `float` array is rounded to `float` first.
 - The last digit of a value can depend on the call and on how many x come together. The [bound](accuracy.md) holds
   always.
 - The arrays must not overlap. They need no alignment.
