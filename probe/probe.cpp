@@ -609,7 +609,7 @@ struct Choice {
 };
 
 void PrintAll(const std::vector<Result>& sorted, const Kind& kind, const Candidate* chosen) {
-    std::printf("\n%s, %s\n  %-52s %8s %9s %8s\n",
+    std::printf("\n%s, %s\n  %-56s %8s %9s %8s\n",
                 kind.text,
                 chosen->fp64 ? "double" : "float",
                 "option",
@@ -619,7 +619,7 @@ void PrintAll(const std::vector<Result>& sorted, const Kind& kind, const Candida
 
     for (const Result& each : sorted)
     {
-        std::printf("  %-52s %8.2f %9.0f %6.0f %%%s\n",
+        std::printf("  %-56s %8.2f %9.0f %6.0f %%%s\n",
                     each.candidate->name.c_str(),
                     each.Ns(),
                     static_cast<double>(each.candidate->tableBytes) / 1024.0,
@@ -686,7 +686,7 @@ std::vector<Choice> Report(const std::vector<Result>& results, const Settings& s
                     choice.tableNs);
     }
 
-    // The user's own methods, whether they win or not.
+    // User-defined methods, whether they win or not.
     for (const Result& result : results)
     {
         const Candidate& c = *result.candidate;

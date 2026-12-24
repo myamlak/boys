@@ -34,8 +34,21 @@ void ReadOtherData(std::size_t bytes) {
     g_sink = sum;
 }
 
+std::string Compiler() {
+#if defined(__clang__)
+    return "Clang " + std::to_string(__clang_major__) + "." + std::to_string(__clang_minor__);
+#elif defined(__GNUC__)
+    return "GCC " + std::to_string(__GNUC__) + "." + std::to_string(__GNUC_MINOR__);
+#elif defined(_MSC_VER)
+    return "Visual C++ " + std::to_string(_MSC_VER / 100) + "." + std::to_string(_MSC_VER % 100);
+#else
+    return "an unknown compiler";
+#endif
+}
+
 std::string Machine() {
-    return std::string(boys::processor::Name()) + ", compiled for " + CompiledFor();
+    return std::string(boys::processor::Name()) + ", compiled for " + CompiledFor() + " by " +
+           Compiler();
 }
 
 std::string Warning() {

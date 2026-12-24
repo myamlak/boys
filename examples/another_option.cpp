@@ -1,4 +1,4 @@
-// The same call with an option of the program's own. Every option has the same guarantee; they
+// The same call with an option that the program names. Every option has the same guarantee; they
 // differ in speed and in the memory their tables take.
 
 #include <boys/boys.hpp>

@@ -1,4 +1,4 @@
-// A method of the program's own in the calls of the library (my_method.hpp), and how accurate it
+// The program's own method in the calls of the library (my_method.hpp), and how accurate it
 // is. To compare its speed with every option of the library, build the option probe with
 //
 //     cmake -DBOYS_PROBE_METHODS=<path of my_method.hpp>

@@ -18,7 +18,7 @@
 #define BOYS_PROBE_ORDER (-1)
 #endif
 
-// The user's own methods (the CMake variable BOYS_PROBE_METHODS): a header that defines
+// User-defined methods (the CMake variable BOYS_PROBE_METHODS): a header that defines
 // BoysProbeMethods as a boys::Methods<...>.
 #if defined(BOYS_PROBE_METHODS)
 #include BOYS_PROBE_METHODS
@@ -31,7 +31,7 @@ namespace probe {
 inline constexpr const char* kMethodsHeader = BOYS_PROBE_METHODS_NAME;
 #endif
 
-/// What a method of the user's own says about the size of its tables.
+/// What a user-defined method says about the size of its tables.
 template <typename Method> constexpr std::size_t TableBytesOf() {
     if constexpr (requires { Method::kTableBytes; })
     {

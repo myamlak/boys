@@ -1,6 +1,6 @@
 #pragma once
 
-// A method of the program's own, which my_method.cpp uses in the place of an option: the oldest one
+// The program's own method, which my_method.cpp uses instead of an option: the oldest one
 // there is. F_nmax comes from its power series around the middle of an interval of width 1/8, whose
 // terms are tabulated values of higher orders, and the lower orders from the recursion.
 //
@@ -81,5 +81,5 @@ private:
     }
 };
 
-// What the option probe measures besides the library's options.
+// What the option probe measures in addition to the library's options.
 using BoysProbeMethods = boys::Methods<MyMethod>;

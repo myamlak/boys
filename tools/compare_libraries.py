@@ -226,7 +226,7 @@ def table(head, rows):
 
 def report(arguments, libraries, lines, into):
     end = "-cuda" if arguments.cuda else ""
-    # Of the calls that a method has no version of its own for, the last number is 1.
+    # Of the calls that a method has no version for, the last number is 1.
     times = [line[1:] for line in lines if line[0] == "time"]
     derived = {(row[0], row[3]) for row in times if row[6:] == ["1"]}
     times = [row[:6] + ["no" if (row[0], row[3]) in derived else "yes"] for row in times]
@@ -250,7 +250,7 @@ def report(arguments, libraries, lines, into):
     text += ["", "Times are nanoseconds for one argument x with all the orders the call computes, the shortest of "
              f"many. The first and the second half of the runs differ by up to {unrest:.0f} %.", ""]
     if derived:
-        text += ["\\* The method has no version of its own for this call. It is made from its call for all orders at one "
+        text += ["\\* The method has no version for this call. It is made from its call for all orders at one "
                  "x, so one order costs as much as all, and many x as much as a loop over them.", ""]
     for call in dict.fromkeys(row[0] for row in times):
         for where in dict.fromkeys(row[2] for row in times if row[0] == call):

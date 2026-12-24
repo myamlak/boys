@@ -1,6 +1,6 @@
 # The option probe: boys_probe for the CPU and boys_probe_cuda for a CUDA device.
 
-# In a project of its own the probe is compiled for this machine. As a part of another project it gets
+# Built by itself, the probe is compiled for this machine. As a part of another project it gets
 # that project's options and nothing else.
 if(NOT PROJECT_IS_TOP_LEVEL)
   set(probe_flags "")
@@ -27,7 +27,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 set(BOYS_PROBE_METHODS "" CACHE FILEPATH
-  "A header with methods of your own, which are measured, too (docs/your-own-method.md)")
+  "A header with your own methods, which are measured, too (docs/your-own-method.md)")
 
 add_library(boys_probe_parts INTERFACE)
 target_link_libraries(boys_probe_parts INTERFACE boys)
@@ -54,7 +54,7 @@ if(BOYS_PROBE_METHODS)
     BOYS_PROBE_METHODS_NAME="${methods_name}")
 endif()
 
-# The options of one precision and family, in a file of their own each, so that they compile in
+# The options of one precision and family, in separate files, so that they compile in
 # parallel.
 function(probe_parts target source)
   foreach(precision fp64 fp32)

@@ -1,4 +1,4 @@
-// The library in a kernel of the program's own: F_0(x) + F_1(x) + ... + F_4(x) at many x.
+// The library in the program's own kernel: F_0(x) + F_1(x) + ... + F_4(x) at many x.
 
 #include <boys/cuda.hpp>
 #include <cstdio>
