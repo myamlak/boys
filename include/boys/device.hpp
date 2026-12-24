@@ -39,6 +39,9 @@ namespace boys::device {
 /// \tparam Real_   \c double or \c float
 /// \tparam Option_ the option the calls use with these tables
 template <typename Real_, typename Option_> struct Tables {
+    static_assert(OptionLike<Option_> || OwnDeviceMethod<Option_, Real_>,
+                  "name a boys::Option, or a type with a function DeviceAllOrders(const T*, int, "
+                  "T, T*, std::size_t) for this precision (boys/own_method.hpp)");
     using Real = Real_; ///< the precision
     using Option = Option_; ///< the option
     const Real* function = nullptr; ///< the function table, which every option needs for large x

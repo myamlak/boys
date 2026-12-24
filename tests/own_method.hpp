@@ -45,7 +45,15 @@ struct Least {
     }
 
     template <typename T> static std::vector<T> DeviceValues() {
-        return std::vector<T>(std::begin(boys::kSeriesTable), std::end(boys::kSeriesTable));
+        std::vector<T> values;
+        values.reserve(std::size(boys::kSeriesTable));
+
+        for (const double value : boys::kSeriesTable)
+        {
+            values.push_back(static_cast<T>(value));
+        }
+
+        return values;
     }
 };
 

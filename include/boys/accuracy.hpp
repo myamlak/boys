@@ -180,14 +180,16 @@ struct Report {
 struct Settings {
     int highest = kMaxOrder; ///< the highest order, from 0 to \c kMaxOrder
     std::size_t count = 4096; ///< arguments in each range, at least 1
-    std::vector<Range> ranges{std::begin(kRanges), std::end(kRanges)}; ///< of x, from 0 on
+    std::vector<Range> ranges{std::begin(kRanges),
+                              std::end(kRanges)}; ///< of x, from 0 on; at least one
 };
 
 /// \cond
 namespace detail {
 
 template <typename T> void Require(const Settings& settings) {
-    bool good = settings.highest >= 0 && settings.highest <= kMaxOrder && settings.count > 0;
+    bool good = settings.highest >= 0 && settings.highest <= kMaxOrder && settings.count > 0 &&
+                !settings.ranges.empty();
 
     for (const Range& range : settings.ranges)
     {
@@ -197,8 +199,10 @@ template <typename T> void Require(const Settings& settings) {
 
     if (!good)
     {
-        throw std::invalid_argument("boys::accuracy: the order is from 0 to 32, the count at least "
-                                    "1, and a range goes from a number >= 0 to one not below it");
+        throw std::invalid_argument(
+            "boys::accuracy: the order is from 0 to 32, the count at least "
+            "1, there is at least one range, and a range goes from a number "
+            ">= 0 to one not below it");
     }
 }
 
@@ -261,8 +265,9 @@ Report OfFunction(const Function& function, const Settings& settings = {}) {
     return report;
 }
 
-/// The errors of every call of boys/boys.hpp, in every layout, with an option or a method of your
-/// own. For a method in a CUDA kernel see docs/your-own-method.md.
+/// The errors of every kind of call of boys/boys.hpp, in both layouts, with an option or a method
+/// of your own. The orders are given at run time. For a method in a CUDA kernel see
+/// docs/your-own-method.md.
 template <typename Choice, Value T> Report Of(const Settings& settings = {}) {
     Report report = OfFunction<T>(
         [](int nmax, T x, T* out) { boys::AllOrders<Choice>(nmax, x, out); }, settings);

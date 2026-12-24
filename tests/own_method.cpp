@@ -87,8 +87,8 @@ struct OnDevice {
 };
 
 // A method that ends at a number that no float is equal to. It returns -1 to be recognized.
-struct Tenth {
-    static constexpr double kEnd = 0.1;
+template <typename End> struct Marked {
+    static constexpr double kEnd = End::kValue;
 
     static void AllOrders(int nmax, float, float* out) noexcept {
         std::fill(out, out + nmax + 1, -1.0f);
@@ -102,6 +102,44 @@ struct Tenth {
         }
     }
 };
+
+struct Tenth {
+    static constexpr double kValue = 0.1;
+};
+
+struct SevenTenths {
+    static constexpr double kValue = 0.7;
+};
+
+struct Tiny {
+    static constexpr double kValue = 1e-300;
+};
+
+struct Huge {
+    static constexpr double kValue = 1e300;
+};
+
+// Whether the processor and a device end a method at the same float, next to its end, at zero and
+// at the largest one.
+template <typename End> bool EndsAlike(const float* functionTable) {
+    using Method = Marked<End>;
+    device::Tables<float, Method> tables;
+    tables.function = functionTable;
+    constexpr float kLargest = std::numeric_limits<float>::max();
+    const float end = static_cast<float>(std::min(End::kValue, static_cast<double>(kLargest)));
+    bool alike = true;
+
+    for (const float x :
+         {0.0f, std::nextafter(end, 0.0f), end,
+          std::nextafter(end, std::numeric_limits<float>::infinity()), kLargest})
+    {
+        const bool own = static_cast<double>(x) < End::kValue;
+        alike = alike && (Single<Method>(0, x) == -1.0f) == own &&
+                (device::Single(tables, 0, x) == -1.0f) == own;
+    }
+
+    return alike;
+}
 
 // A method for every x. It returns -1 to be recognized.
 struct Everywhere {
@@ -239,17 +277,19 @@ int main() {
     checks.That(g_deviceSingle > 0 && g_noValues, "its version for one order is used");
 
     // A float next to an end that is no float: the processor and a device decide alike.
-    std::vector<float> table(std::begin(kSeriesTable), std::end(kSeriesTable));
-    device::Tables<float, Tenth> tenth;
-    tenth.function = table.data();
-    const float end = static_cast<float>(0.1);
+    std::vector<float> table;
+    table.reserve(std::size(kSeriesTable));
 
-    for (const float at : {std::nextafter(end, 0.0f), end, std::nextafter(end, 1.0f)})
+    for (const double value : kSeriesTable)
     {
-        const bool own = static_cast<double>(at) < 0.1;
-        checks.That((Single<Tenth>(0, at) == -1.0f) == own, "the end on the processor");
-        checks.That((device::Single(tenth, 0, at) == -1.0f) == own, "the end on a device");
+        table.push_back(static_cast<float>(value));
     }
+
+    // The float nearest to 0.1 is above it, and the one nearest to 0.7 below it.
+    checks.That(EndsAlike<Tenth>(table.data()), "an end below its nearest float");
+    checks.That(EndsAlike<SevenTenths>(table.data()), "an end above its nearest float");
+    checks.That(EndsAlike<Tiny>(table.data()), "an end below every float but zero");
+    checks.That(EndsAlike<Huge>(table.data()), "an end above every float");
 
     checks.That(accuracy::Of<WholeArrays, double>(few).Worst() <= kFunctionTableBound, "arrays");
     checks.That(g_belowEnd && g_wholeArray == 512, "what a method gets");
@@ -258,6 +298,7 @@ int main() {
     for (const accuracy::Settings& bad : {accuracy::Settings{.highest = -1},
                                           accuracy::Settings{.highest = 33},
                                           accuracy::Settings{.count = 0},
+                                          accuracy::Settings{.ranges = {}},
                                           accuracy::Settings{.ranges = {{2.0, 1.0}}},
                                           accuracy::Settings{.ranges = {{-1.0, 1.0}}}})
     {

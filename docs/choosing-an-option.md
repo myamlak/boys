@@ -80,8 +80,9 @@ On the CPU a time is that of the library's call, with the results written to mem
 
 On a CUDA device it is that of complete kernels: their start, reading x, the library, and writing the results. A
 program pays all of this, too. For `single` and `all-orders` the kernel belongs to the probe. With `all-orders` it
-adds up the orders and writes one number, as a kernel does that goes on computing with them. The time for reading
-`--other-data` is measured alone and subtracted.
+adds up the orders and writes one number, as a kernel does that goes on computing with them. Only these two kernels
+read the data of `--other-data`; the time for reading it is measured alone and subtracted. The calls for many x start a
+kernel of the library, which reads nothing else.
 
 ## Measure your own loop
 

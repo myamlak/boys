@@ -206,19 +206,19 @@ std::vector<double> Repulsion(const Shell& a, const Shell& b, const Shell& c, co
             const double alpha = bra.p * ket.p / (bra.p + ket.p);
             const double factor = bra.factor * ket.factor * 2.0 * std::pow(std::numbers::pi, 2.5) /
                                   (bra.p * ket.p * std::sqrt(bra.p + ket.p));
-            double f[kL + 1];
+            double scaled[kL + 1];
             double power = factor;
 
             for (int n = 0; n <= kL; ++n)
             {
-                f[n] = power * values[n];
+                scaled[n] = power * values[n];
                 power *= -2.0 * alpha;
             }
 
             values += kL + 1;
             Hermite<kL> r;
             HermiteIntegrals<kL>(
-                f, {bra.at[0] - ket.at[0], bra.at[1] - ket.at[1], bra.at[2] - ket.at[2]}, r);
+                scaled, {bra.at[0] - ket.at[0], bra.at[1] - ket.at[1], bra.at[2] - ket.at[2]}, r);
             std::size_t next = 0;
 
             for (const auto& i : kPowersA)

@@ -55,7 +55,7 @@ It costs nothing at run time: the compiler decides which function is called. Mar
 
 ## How accurate is it?
 
-`boys::accuracy::Of<Series, double>()` makes every call of the library with several thousand x in each range,
+`boys::accuracy::Of<Series, double>()` makes every kind of call, in both layouts, with several thousand x in each range,
 compares with values of 28 digits, and says where the largest error was:
 
 ```
@@ -117,6 +117,8 @@ compute an array with `boys::cuda::AllN`, copy it back and compare with `boys::r
 `tests/accuracy_cuda.cu` does.
 
 ## Parts you can use
+
+These are for the processor and not for a CUDA kernel. A kernel can read the function table as `tables.function`.
 
 | | |
 | --- | --- |

@@ -257,36 +257,57 @@ template <typename Call> bool Refuses(const Call& call) {
 // What the array calls do with parameters that do not fit, and with no arguments at all.
 template <typename T> bool Parameters(int devices) {
     using namespace boys;
+    int current = 0;
+    Require(cudaGetDevice(&current));
     const cuda::Memory<T> memory;
     const OnDevice<T> x(std::vector<T>{T(1), T(2)});
     const OnDevice<int> n(std::vector<int>{3, 5});
     const std::vector<T> before(2 * kRow, T(-7));
     const OnDevice<T> out(before);
-    bool good = memory.Device() == 0 && memory.Bytes() > 0;
+    bool good = memory.Device() == current && memory.Bytes() > 0;
+    const auto refused = [&](const char* what, const auto& call) {
+        if (!Refuses(call))
+        {
+            std::printf("not refused: %s\n", what);
+            good = false;
+        }
+    };
 
-    good = good && Refuses([&] { cuda::AllN(memory, 33, x.data, out.data, 2, ByOrder{}); });
-    good = good && Refuses([&] { cuda::AllN(memory, -1, x.data, out.data, 2, ByArgument{}); });
-    good = good && Refuses([&] { cuda::AllN<5>(memory, x.data, out.data, 2, ByArgument{5}); });
-    good = good && Refuses([&] { cuda::FixedN(memory, 33, x.data, out.data, 2); });
-    good = good && Refuses([&] { cuda::FixedN<5>(memory, x.data, out.data, 2, 0); });
-    good = good &&
-           Refuses([&] { cuda::AllNAtOrders(memory, n.data, x.data, out.data, 2, ByArgument{}); });
+    // With and without arguments.
+    for (const std::size_t count : {2, 0})
+    {
+        refused("order 33 in AllN",
+                [&] { cuda::AllN(memory, 33, x.data, out.data, count, ByOrder{}); });
+        refused("order -1 in AllN",
+                [&] { cuda::AllN(memory, -1, x.data, out.data, count, ByArgument{}); });
+        refused("a small stride in AllN",
+                [&] { cuda::AllN<5>(memory, x.data, out.data, count, ByArgument{5}); });
+        refused("order 33 in FixedN", [&] { cuda::FixedN(memory, 33, x.data, out.data, count); });
+        refused("stride 0 in FixedN", [&] { cuda::FixedN<5>(memory, x.data, out.data, count, 0); });
+        refused("no stride in AllNAtOrders",
+                [&] { cuda::AllNAtOrders(memory, n.data, x.data, out.data, count, ByArgument{}); });
+    }
 
     cuda::AllN<5>(memory, x.data, out.data, 0, ByOrder{});
     cuda::AllN(memory, 5, x.data, out.data, 0, ByArgument{});
-    cuda::FixedN<5>(memory, x.data, out.data, 0, 0);
+    cuda::FixedN<5>(memory, x.data, out.data, 0);
     cuda::AllNAtOrders(memory, n.data, x.data, out.data, 0, ByOrder{});
-    cuda::AllNAtOrders(memory, n.data, x.data, out.data, 0, ByArgument{});
+    cuda::AllNAtOrders(memory, n.data, x.data, out.data, 0, ByArgument{kRow});
     Require(cudaDeviceSynchronize());
     std::vector<T> after(before.size());
     out.To(after);
-    good = good && after == before;
+
+    if (after != before)
+    {
+        std::puts("a call without arguments has written something");
+        good = false;
+    }
 
     if (devices > 1)
     {
-        Require(cudaSetDevice(1));
-        good = good && Refuses([&] { cuda::AllN<5>(memory, x.data, out.data, 2, ByOrder{}); });
-        Require(cudaSetDevice(0));
+        Require(cudaSetDevice((current + 1) % devices));
+        refused("another device", [&] { cuda::AllN<5>(memory, x.data, out.data, 2, ByOrder{}); });
+        Require(cudaSetDevice(current));
     }
 
     std::printf("parameters that do not fit, and no arguments: %s\n", good ? "right" : "WRONG");

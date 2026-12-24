@@ -42,7 +42,8 @@ boys::cuda::AllN<8>(memory, x, out, count, boys::ByOrder{});        // x and out
 `FixedN`, `AllN` and `AllNAtOrders` start a kernel of the library and return at once, like every launch. The last
 parameter is the stream.
 
-An order, a stride or a device that does not fit throws `std::invalid_argument`. If CUDA cannot start the kernel, you
+An order, a stride or a device that does not fit throws `std::invalid_argument`. Only the orders in the array of
+`AllNAtOrders` are on the device and cannot be checked, so its stride has to be right. If CUDA cannot start the kernel, you
 get `std::runtime_error`. Errors while the kernel runs, for example from a host pointer, show up as in all CUDA
 programs: in the next call that waits for the device.
 
@@ -67,7 +68,7 @@ cmake --build build --target boys_probe_cuda
 build/probe/boys_probe_cuda --write boys_own_defaults.hpp
 ```
 
-`--other-data` makes the kernels read data of their own as well, as yours do.
+`--other-data` makes the kernels for `single` and `all-orders` read data of their own as well, as yours do.
 [Choosing an option](choosing-an-option.md) has the rest.
 
 To name an option yourself: `boys::cuda::Memory<float, Mine>`. `boys::cuda::MemoryFor<double, boys::Call::kSingle>`

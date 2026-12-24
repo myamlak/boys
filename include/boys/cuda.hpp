@@ -13,8 +13,9 @@
 /// as their last parameter.
 ///
 /// An order, a stride or a device that does not fit throws \c std::invalid_argument, also in a
-/// release build: beside starting a kernel the check takes no time. The orders in an array on the
-/// device cannot be checked. An error of CUDA while copying the tables or starting a kernel throws
+/// release build and for no arguments at all: beside starting a kernel the check takes no time. The
+/// orders in an array on the device cannot be checked, and neither can a stride that is too small
+/// for them. An error of CUDA while copying the tables or starting a kernel throws
 /// \c std::runtime_error. An error while the kernel runs, such as a wrong pointer, is reported by
 /// CUDA itself, to the next call that waits for the device.
 
@@ -281,10 +282,10 @@ void StartAllN(const Memory<Real, Option>& memory,
                std::size_t perOrder,
                cudaStream_t stream) {
     CheckOrder(nmax);
+    CheckDevice(memory.Device());
 
     if (count > 0)
     {
-        CheckDevice(memory.Device());
         AllNKernel<kOrder, Real, Option><<<BlocksFor(count), kBlock, 0, stream>>>(
             memory.Tables(), nmax, x, out, count, perArgument, perOrder);
         Require(cudaGetLastError(), "the kernel did not start");
@@ -300,11 +301,11 @@ void StartFixedN(const Memory<Real, Option>& memory,
                  std::size_t stride,
                  cudaStream_t stream) {
     CheckOrder(n);
+    CheckDevice(memory.Device());
+    Fits(stride > 0, "the stride of FixedN is at least 1");
 
     if (count > 0)
     {
-        CheckDevice(memory.Device());
-        Fits(stride > 0, "the stride of FixedN is at least 1");
         FixedNKernel<kOrder, Real, Option>
             <<<BlocksFor(count), kBlock, 0, stream>>>(memory.Tables(), n, x, out, count, stride);
         Require(cudaGetLastError(), "the kernel did not start");
@@ -320,10 +321,11 @@ void StartAllNAtOrders(const Memory<Real, Option>& memory,
                        std::size_t perArgument,
                        std::size_t perOrder,
                        cudaStream_t stream) {
+    CheckDevice(memory.Device());
+    Fits(perArgument > 0, "AllNAtOrders needs a stride of at least the largest order plus one");
+
     if (count > 0)
     {
-        CheckDevice(memory.Device());
-        Fits(perArgument > 0, "AllNAtOrders needs a stride of at least the largest order plus one");
         AllNAtOrdersKernel<Real, Option><<<BlocksFor(count), kBlock, 0, stream>>>(
             memory.Tables(), n, x, out, count, perArgument, perOrder);
         Require(cudaGetLastError(), "the kernel did not start");

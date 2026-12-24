@@ -132,6 +132,16 @@ template <typename T> bool Run() {
                 check(boys::Single<kOrder, Option>(s.x[i]), i, kOrder);
             }
 
+            boys::AllN<kOrder, Option>(s.x.data(), out.data(), count, boys::ByArgument{kOrder + 3});
+
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                for (int m = 0; m <= kOrder; ++m)
+                {
+                    check(out[i * (kOrder + 3) + static_cast<std::size_t>(m)], i, m);
+                }
+            }
+
             boys::AllN<kOrder, Option>(s.x.data(), out.data(), count, boys::ByOrder{});
 
             for (std::size_t i = 0; i < count; ++i)
