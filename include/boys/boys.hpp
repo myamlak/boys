@@ -3,12 +3,15 @@
 /// \file
 /// The Boys function F_n(x), the integral of t^(2 n) exp(-x t^2) over t from 0 to 1.
 ///
-///     #include <boys/boys.hpp>
+/// \code
+/// #include <boys/boys.hpp>
 ///
-///     double f[5];
-///     boys::AllOrders<4>(x, f);            // f[n] = F_n(x), the highest order known when
-///     compiling boys::AllOrders(nmax, x, f);         // the same with an order known only at run
-///     time boys::AllOrders<4, MyOption>(x, f);  // with an option of your own (boys/options.hpp)
+/// double f[5];
+/// boys::AllOrders<4>(x, f);           // f[n] = F_n(x), the highest order known when compiling
+/// boys::AllOrders(nmax, x, f);        // the same with an order known only at run time
+/// boys::AllOrders<4, MyOption>(x, f); // with another option (boys/options.hpp)
+/// boys::AllOrders<4, MyMethod>(x, f); // with a method of your own (boys/own_method.hpp)
+/// \endcode
 ///
 /// Write the order in the angle brackets wherever your program knows it. The call is then compiled
 /// into your loop, and nothing is left of it at run time but the arithmetic. An option is chosen by
@@ -26,8 +29,10 @@
 #include "boys/fits.hpp"
 #include "boys/function_table.hpp"
 #include "boys/options.hpp"
+#include "boys/own_method.hpp"
 #include "boys/platform.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <concepts>
 #include <cstddef>
@@ -50,14 +55,34 @@ template <typename T, Call kCall> struct Resolve<Default, T, kCall> {
     using Type = typename DefaultOption<Target::kCpu, T, kCall>::Type;
 };
 
-template <typename Option>
-inline constexpr bool kTableRoute = Option::kRoute == Route::kFunctionTable;
+template <typename Option> consteval bool IsTableRoute() {
+    if constexpr (OptionLike<Option>)
+    {
+        return Option::kRoute == Route::kFunctionTable;
+    } else
+    {
+        return false;
+    }
+}
+
+template <typename Option> inline constexpr bool kTableRoute = IsTableRoute<Option>();
+
+template <typename Option> consteval bool IsVectorOfArguments() {
+    if constexpr (OptionLike<Option>)
+    {
+        return !kTableRoute<Option> && Option::kPack == Pack::kArguments;
+    } else
+    {
+        return false;
+    }
+}
 
 template <typename Option, typename T> consteval void Check() noexcept {
-    static_assert(OptionLike<Option>,
-                  "name boys::Default, a boys::Option or a type with its members");
+    static_assert(OptionLike<Option> || OwnMethod<Option, T>,
+                  "name boys::Default, a boys::Option, or a type with a function AllOrders(int, T, "
+                  "T*) for this precision (boys/own_method.hpp)");
 
-    if constexpr (!kTableRoute<Option>)
+    if constexpr (OptionLike<Option> && !kTableRoute<Option>)
     {
         static_assert(fit_tables::Included<T, Option>,
                       "include the coefficients of this option: its header in boys/fit_tables/, or "
@@ -89,7 +114,23 @@ BOYS_FORCE_INLINE void AllOrdersAt(int nmax, T argument, Out* out) noexcept {
     const double x = static_cast<double>(argument);
     assert(x >= 0.0 && nmax >= 0 && nmax <= kMaxOrder);
 
-    if constexpr (!kTableRoute<Option>)
+    if constexpr (OwnMethod<Option, T>)
+    {
+        if (ComputesItself<Option>(x))
+        {
+            if constexpr (std::same_as<T, Out>)
+            {
+                Option::AllOrders(nmax, argument, out);
+            } else
+            {
+                T row[kMaxOrder + 1];
+                Option::AllOrders(nmax, argument, row);
+                std::copy(row, row + nmax + 1, out);
+            }
+
+            return;
+        }
+    } else if constexpr (!kTableRoute<Option>)
     {
         if (x < fits::kFitEnd)
         {
@@ -106,7 +147,21 @@ template <typename Option, typename T> BOYS_FORCE_INLINE T SingleAt(int n, T arg
     const double x = static_cast<double>(argument);
     assert(x >= 0.0 && n >= 0 && n <= kMaxOrder);
 
-    if constexpr (!kTableRoute<Option>)
+    if constexpr (OwnMethod<Option, T>)
+    {
+        if (ComputesItself<Option>(x))
+        {
+            if constexpr (requires { Option::Single(n, argument); })
+            {
+                return Option::Single(n, argument);
+            } else
+            {
+                T row[kMaxOrder + 1];
+                Option::AllOrders(n, argument, row);
+                return row[n];
+            }
+        }
+    } else if constexpr (!kTableRoute<Option>)
     {
         if (x < fits::kFitEnd)
         {
@@ -202,29 +257,52 @@ template <typename Option, typename T>
 BOYS_FORCE_INLINE void FixedNAt(
     int n, const T* x, T* out, std::size_t count, std::size_t stride) noexcept {
     Check<Option, T>();
-    using V = vec::Wide;
-    InGroups<V>(
-        x,
-        count,
-        kNearEnd<Option>,
-        [&](const std::size_t* at, typename V::Value argument) {
-            if constexpr (kTableRoute<Option>)
+
+    if constexpr (OwnMethod<Option, T>)
+    {
+        if constexpr (requires { Option::FixedN(n, x, out, count, stride); })
+        {
+            Option::FixedN(n, x, out, count, stride);
+        } else
+        {
+            for (std::size_t i = 0; i < count; ++i)
             {
-                Scatter<V>(out, at, stride, table::SingleNear<V>(n, argument));
-            } else
-            {
-                Scatter<V>(out,
-                           at,
-                           stride,
-                           fits::SinglesNear<Option, fit_tables::For<T, Option>, V>(n, argument));
+                out[i * stride] = SingleAt<Option, T>(n, x[i]);
             }
-        },
-        [&](std::size_t i, T argument) { out[i * stride] = SingleAt<Option, T>(n, argument); });
+        }
+    } else
+    {
+        using V = vec::Wide;
+        InGroups<V>(
+            x,
+            count,
+            kNearEnd<Option>,
+            [&](const std::size_t* at, typename V::Value argument) {
+                if constexpr (kTableRoute<Option>)
+                {
+                    Scatter<V>(out, at, stride, table::SingleNear<V>(n, argument));
+                } else
+                {
+                    Scatter<V>(
+                        out,
+                        at,
+                        stride,
+                        fits::SinglesNear<Option, fit_tables::For<T, Option>, V>(n, argument));
+                }
+            },
+            [&](std::size_t i, T argument) { out[i * stride] = SingleAt<Option, T>(n, argument); });
+    }
 }
 
 template <typename Option, typename T>
 BOYS_FORCE_INLINE void AllNByArgument(
     int nmax, const T* x, T* out, std::size_t count, std::size_t stride) noexcept {
+    if constexpr (requires { Option::AllN(nmax, x, out, count, ByArgument{stride}); })
+    {
+        Option::AllN(nmax, x, out, count, ByArgument{stride});
+        return;
+    }
+
     for (std::size_t i = 0; i < count; ++i)
     {
         AllOrdersAt<Option, T>(nmax, x[i], out + i * stride);
@@ -244,7 +322,10 @@ BOYS_FORCE_INLINE void AllNByOrder(int nmax, const T* x, T* out, std::size_t cou
         }
     };
 
-    if constexpr (!kTableRoute<Option> && Option::kPack == Pack::kArguments)
+    if constexpr (requires { Option::AllN(nmax, x, out, count, ByOrder{}); })
+    {
+        Option::AllN(nmax, x, out, count, ByOrder{});
+    } else if constexpr (IsVectorOfArguments<Option>())
     {
         using V = vec::Wide;
         InGroups<V>(

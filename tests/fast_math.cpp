@@ -3,11 +3,12 @@
 /// arithmetic. The guarantee is for programs compiled without it; this test holds the bound for
 /// them, so that such a program does not get silently worse values.
 
-#include "reference.hpp"
 #include "support.hpp"
 
 #include <algorithm>
 #include <boys/options.hpp>
+#include <boys/reference.hpp>
+#include <cmath>
 #include <cstdio>
 #include <random>
 #include <vector>
@@ -16,6 +17,8 @@ void FastMath(int option, const double* x, double* out, std::size_t count, bool 
 void FastMath(int option, const float* x, float* out, std::size_t count, bool many) noexcept;
 
 namespace {
+
+namespace reference = boys::reference;
 
 template <typename T> void Precision(support::Checks& checks) {
     constexpr std::size_t kCount = 8000;
@@ -50,8 +53,10 @@ template <typename T> void Precision(support::Checks& checks) {
 
                     if (sizeof(T) == 8 || is.high > 1.2e-38)
                     {
-                        worst = std::max(
-                            worst, reference::Error(static_cast<double>(out[n * kCount + i]), is));
+                        const double value = static_cast<double>(out[n * kCount + i]);
+                        // std::max would drop a NaN, and this file is compiled without fast math.
+                        checks.That(std::isfinite(value), "a finite value");
+                        worst = std::max(worst, reference::Error(value, is));
                     }
                 }
             }

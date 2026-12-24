@@ -39,6 +39,8 @@ release** and whenever `boys/device.hpp`, `boys/fits.hpp` or a table changes.
 | `include/boys/fits.hpp` | the arithmetic of the fitted options |
 | `include/boys/vector.hpp` | registers of every instruction set under one set of names |
 | `include/boys/device.hpp`, `cuda.hpp` | the calls in a kernel; tables on a device and array calls |
+| `include/boys/own_method.hpp`, `accuracy.hpp`, `reference.hpp` | methods of a user's own, and measuring errors |
+| `docs/` | short pages that answer one question each; the README leads to them |
 | `src/` | the compiled library and the C interface |
 | `probe/` | the option probe, for the CPU and for CUDA devices |
 | `tools/` | what writes the tables and proves the bounds |

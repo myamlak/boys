@@ -27,6 +27,13 @@ foreach(set IN LISTS sets)
   boys_test(calls_${set} calls.cpp ${set})
 endforeach()
 
+# A method of a user's own in the place of an option.
+if(boys_x64)
+  boys_test(own_method own_method.cpp avx2)
+else()
+  boys_test(own_method own_method.cpp baseline)
+endif()
+
 # The calls compiled with reordered arithmetic, the test itself without.
 if(boys_x64)
   boys_test(fast_math fast_math.cpp avx2)

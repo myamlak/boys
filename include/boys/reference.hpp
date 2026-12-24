@@ -1,22 +1,25 @@
 #pragma once
 
 /// \file
-/// F_n(x) to about 28 digits, for the tests. It uses nothing of the library: a sum of positive
-/// terms for the highest order and the downward recursion for the others, in pairs of doubles.
+/// F_n(x) to about 28 digits, slowly, to compare with. It uses nothing else of the library: a sum
+/// of positive terms for the highest order and the downward recursion for the others, in pairs of
+/// doubles. boys/accuracy.hpp uses it.
 
 #include <cmath>
 #include <limits>
 
-namespace reference {
+namespace boys::reference {
 
+/// The highest order it computes.
 inline constexpr int kTop = 32;
 
 /// The value is high + low.
 struct Pair {
-    double high;
-    double low;
+    double high; ///< the value rounded to a double
+    double low; ///< what the rounding left out
 };
 
+/// \cond
 inline Pair Quick(double a, double b) {
     const double s = a + b;
     return {s, b - (s - a)};
@@ -65,6 +68,8 @@ inline Pair ExpMinus(double x) {
     const int shift = -static_cast<int>(k);
     return {std::ldexp(e.high, shift), std::ldexp(e.low, shift)};
 }
+
+/// \endcond
 
 /// f[n] = F_n(x) for n from 0 to kTop and every x from 0 to infinity.
 inline void AllOrders(double x, Pair (&f)[kTop + 1]) {
@@ -123,4 +128,4 @@ inline double Error(double value, Pair f) {
     return std::fabs(((value - f.high) - f.low) / f.high);
 }
 
-} // namespace reference
+} // namespace boys::reference

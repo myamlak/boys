@@ -2,7 +2,6 @@
 /// What a call writes and where: layouts, strides, orders known when compiling and at run time,
 /// special arguments, and the checked calls. The accuracy is tests/accuracy.cpp's subject.
 
-#include "reference.hpp"
 #include "support.hpp"
 
 #include <boys/boys.hpp>
@@ -11,6 +10,8 @@
 #include <boys/fit_tables/fp32_uniform_powers.hpp>
 #include <boys/fit_tables/fp64_narrow_powers.hpp>
 #include <boys/fit_tables/fp64_uniform_powers.hpp>
+#include <boys/own_method.hpp>
+#include <boys/reference.hpp>
 #include <cmath>
 #include <initializer_list>
 #include <limits>

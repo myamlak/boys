@@ -1,27 +1,34 @@
-# boys: the Boys function for quantum chemistry
+# boys
 
 [![CI](https://github.com/myamlak/boys/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/myamlak/boys/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
 [![version](https://img.shields.io/github/v/tag/myamlak/boys?label=version)](https://github.com/myamlak/boys/tags)
 
-Every integral over Gaussian functions with a Coulomb potential in it needs the Boys function
+**The Boys function for quantum chemistry**, for C++20 and CUDA:
 
-F_n(x) = ∫₀¹ t²ⁿ exp(−x t²) dt.
+F_n(x) = ∫₀¹ t²ⁿ exp(−x t²) dt, for n = 0 to 32 and every x ≥ 0.
 
-This C++20 library computes it for the orders n = 0 to 32 and every x ≥ 0, in double and single
-precision, on the CPU and inside CUDA kernels.
+```cpp
+#include <boys/boys.hpp>
 
-- **Accurate, and proved to be.** Every value is within 10⁻¹⁴ F_n(x) in double and 3·10⁻⁷ F_n(x) in
-  single precision. The error is relative to the value itself, also for high orders and large x where
-  F_n(x) is tiny. A program in `tools/` proves the bound for each option from its tables.
-- **Nothing between your loop and the arithmetic.** The library is a set of headers. A call is compiled
-  into your own loop for the instructions your program is compiled for: AVX-512, AVX2, NEON or none.
-- **Tunable.** There are several ways to compute F_n, and which is fastest depends on the processor and
-  on the program. All of them are options with the same guarantee. Use the default, or measure.
+double f[5];
+boys::AllOrders<4>(1.5, f);   // f[n] = F_n(1.5) for n = 0, 1, 2, 3, 4
+```
 
-## Start in one minute
+Every integral over Gaussian functions with a Coulomb potential in it is built from these numbers.
 
-Copy `include/boys` into your project, or let CMake fetch it:
+- **Accurate, with a proof.** Every value is within 10⁻¹⁴ F_n(x) in double and 3·10⁻⁷ F_n(x) in single
+  precision, on the CPU and on the GPU, also where F_n(x) itself is tiny, as long as it
+  is a normal number.
+- **No cost in between.** Headers only. The compiler puts the arithmetic into your own loop.
+- **Yours to tune.** Many ways to compute F_n, all with the same accuracy. Take the default, let the
+  library measure which one is fastest for your program, or plug in a method of your own.
+
+## What would you like to know?
+
+### How do I get it into my project?
+
+Copy the folder `include/boys`, or let CMake fetch it:
 
 ```cmake
 include(FetchContent)
@@ -30,80 +37,88 @@ FetchContent_MakeAvailable(boys)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
 
-```cpp
-#include <boys/boys.hpp>
+Then tell your compiler which processor you have: `-O3 -march=native`, or `/O2 /arch:AVX2` with Visual
+Studio. Without that it uses only what every 64-bit processor can do. → [Getting started](docs/getting-started.md)
 
-double x = 1.5;
-double f[5];
-boys::AllOrders<4>(x, f);   // f[n] = F_n(x) for n = 0, 1, 2, 3, 4
-```
+### Which call do I need?
 
-Compile for the processor you run on: `-O3 -march=native`, or `/O2 /arch:AVX2` with Visual Studio. It
-matters: without such an option the compiler may use only the instructions every 64-bit processor has.
-
-## The calls
-
-| You need | Call | Result |
+| You have | and want | Call |
 | --- | --- | --- |
-| one order, one x | `boys::Single<n>(x)` | the value |
-| all orders, one x | `boys::AllOrders<nmax>(x, out)` | `out[n]` |
-| one order, many x | `boys::FixedN<n>(x, out, count)` | `out[i]` |
-| all orders, many x | `boys::AllN<nmax>(x, out, count, boys::ByOrder{})` | `out[n * count + i]` |
-| the same, other layout | `boys::AllN<nmax>(x, out, count, boys::ByArgument{})` | `out[i * (nmax + 1) + n]` |
-| an order for each x | `boys::AllNAtOrders(n, x, out, count, boys::ByOrder{})` | `out[k * count + i]`, k ≤ n[i] |
+| one x | one order | `boys::Single<n>(x)` |
+| one x | all orders up to n | `boys::AllOrders<n>(x, out)` |
+| many x | one order | `boys::FixedN<n>(x, out, count)` |
+| many x | all orders up to n | `boys::AllN<n>(x, out, count, boys::ByOrder{})` |
+| many x, each with its own n | all orders up to it | `boys::AllNAtOrders(n, x, out, count, boys::ByOrder{})` |
 
-Give the order in angle brackets where your program knows it when it is compiled. Where it does not,
-write it as the first argument: `boys::AllOrders(nmax, x, out)`. With `float` arrays the same calls
-compute in single precision.
+If n is known only at run time, it is the first argument: `boys::AllOrders(n, x, out)`. With `float` arrays
+the same calls compute in single precision. → [The calls](docs/calls.md)
 
-If you have many x at hand, hand them over together: the calls for many arguments are the fastest.
+### How do I make an integral out of it?
 
-## Another option
+For the attraction of an s function's density to a nucleus it takes one line. Longer recipes, all of them
+tested, are for potentials, fields, repulsion integrals and long-range Coulomb.
+→ [Integrals, recipe by recipe](docs/integrals.md)
 
-```cpp
-#include <boys/boys.hpp>
-#include <boys/fit_tables/fp64_narrow_powers.hpp>   // the coefficients of this option
+### Can I trust the numbers?
 
-using Mine = boys::Option<boys::Route::kChebyshev, boys::Partition::kNarrow,
-                          boys::Scheme::kHorner, boys::Pack::kArguments>;
+Yes: the bound is proved for every option, from its tables and every rounding, by programs in this
+repository, and tested on every platform. → [Accuracy](docs/accuracy.md)
 
-double x[100] = {};
-double out[9 * 100];
-boys::AllN<8, Mine>(x, out, 100, boys::ByOrder{});
+### Is it as fast as it can be on my machine?
+
+Run the option probe. It measures all options for the kind of calls your program makes, in half a minute,
+and writes the best ones into a file that makes them your defaults:
+
+```
+boys_probe --orders 0-8 --x 0-40 --write boys_own_defaults.hpp
 ```
 
-The option is part of the call's type, so choosing one costs nothing at run time.
-`boys/options.hpp` lists the settings.
+→ [Choosing an option](docs/choosing-an-option.md) · [My program is slower than I expected](docs/speed.md)
 
-## In a CUDA kernel
+### Does it run on a GPU?
 
-```cpp
-#include <boys/cuda.hpp>
+Yes, inside your own CUDA kernels and for whole arrays, with the same options and the same accuracy.
+→ [On a GPU](docs/gpu.md)
 
-boys::cuda::Memory<double> memory;            // on the host: the tables, once for each device
-kernel<<<blocks, 256>>>(memory.Tables(), x, out);
+### Can I use my own method and keep the rest?
 
-// in the kernel, with boys::device::Tables<double, boys::FunctionTable> tables:
-double f[5];
-boys::device::AllOrders<4>(tables, x[i], f);
-```
+Yes. Write one function, and the library makes all calls from it, measures its errors against 28-digit
+values, and compares its speed with every option. → [Your own method](docs/your-own-method.md)
 
-`examples/in_a_kernel.cu` is a complete program. For an array of arguments,
-`boys::cuda::AllN<8>(memory, x, out, count, boys::ByOrder{})` starts a kernel of the library.
+### I don't write C++. Or I ship one program for every processor.
 
-## Also there
+There is a compiled library that finds out what the processor can do, with a C interface. Examples show
+Fortran and Python. → [C, Fortran, Python and one program for all](docs/other-languages.md)
 
-- `boys/checked.hpp`: the same calls that check their arguments and return a status.
-- `boys/compiled.hpp` and `boys/boys.h`: a compiled library for one program that has to run on any
-  processor, and for C. Link `boys::compiled`; set `BOYS_BUILD_COMPILED=ON` where your project adds
-  this one.
-- `examples/`: small complete programs.
+### Something doesn't work.
+
+→ [Messages and what they mean](docs/problems.md)
+
+### How does it work inside?
+
+→ [How it works](docs/how-it-works.md) · [Working on the library](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
+
+## Programs to start from
+
+| Program | shows |
+| --- | --- |
+| [first_call.cpp](examples/first_call.cpp) | the first call |
+| [many_arguments.cpp](examples/many_arguments.cpp) | the two layouts of the results |
+| [hydrogen_molecule.cpp](examples/hydrogen_molecule.cpp) | the Hartree-Fock energy of H₂, with all its integrals, in 130 lines |
+| [electron_repulsion.cpp](examples/electron_repulsion.cpp) | a contracted shell quartet of any angular momenta |
+| [potential_and_field.cpp](examples/potential_and_field.cpp) | the electrostatic potential and field on a grid |
+| [potential_on_a_device.cu](examples/potential_on_a_device.cu) | the potential on a grid in a CUDA kernel |
+| [in_a_kernel.cu](examples/in_a_kernel.cu) | the smallest CUDA kernel |
+| [another_option.cpp](examples/another_option.cpp) | naming an option |
+| [measure_my_loop.cpp](examples/measure_my_loop.cpp) | the time of a loop of your own with every option |
+| [my_method.cpp](examples/my_method.cpp) | a method of your own in the library's calls |
+| [from_c.c](examples/from_c.c), [from_fortran.f90](examples/from_fortran.f90), [from_python.py](examples/from_python.py) | other languages |
 
 ## Requirements
 
-C++20: GCC 12, Clang 16, Visual Studio 2022 or newer. CMake 3.25 if you use CMake. CUDA 12 or newer for
-the GPU part. The library itself has no dependencies.
+GCC 12, Clang 16 or Visual Studio 2022, or newer. CMake 3.25 if you use CMake. CUDA 12 or newer for the GPU
+part. There are no other dependencies.
 
 ## Citing
 
-`CITATION.bib` has the entry for the library. The licence is BSD-3-Clause.
+[CITATION.bib](CITATION.bib) has the entry for the library. The licence is BSD-3-Clause.

@@ -6,6 +6,7 @@
 
 #include <array>
 #include <boys/boys.hpp>
+#include <boys/own_method.hpp>
 #include <cstddef>
 #include <functional>
 #include <string>
@@ -17,7 +18,29 @@
 #define BOYS_PROBE_ORDER (-1)
 #endif
 
+// The user's own methods (the CMake variable BOYS_PROBE_METHODS): a header that defines
+// BoysProbeMethods as a boys::Methods<...>.
+#if defined(BOYS_PROBE_METHODS)
+#include BOYS_PROBE_METHODS
+#endif
+
 namespace probe {
+
+#if defined(BOYS_PROBE_METHODS)
+/// The name of that header, for the file of defaults.
+inline constexpr const char* kMethodsHeader = BOYS_PROBE_METHODS_NAME;
+#endif
+
+/// What a method of the user's own says about the size of its tables.
+template <typename Method> constexpr std::size_t TableBytesOf() {
+    if constexpr (requires { Method::kTableBytes; })
+    {
+        return Method::kTableBytes;
+    } else
+    {
+        return 0;
+    }
+}
 
 inline constexpr int kKnownOrder = BOYS_PROBE_ORDER;
 inline constexpr int kOrders = boys::kMaxOrder + 1;

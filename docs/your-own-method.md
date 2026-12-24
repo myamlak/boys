@@ -1,0 +1,125 @@
+# Your own method
+
+You have an idea for computing the Boys function, or a kernel made for your problem. Then write that one function
+and take everything else from the library: the other calls, the large x, the measurement of errors, and the
+comparison with every option on your machine.
+
+## Write a type with one function
+
+```cpp
+#include <boys/accuracy.hpp>
+#include <boys/boys.hpp>
+#include <boys/own_method.hpp>
+#include <cmath>
+
+struct Series {
+    static constexpr const char* kName = "Series";   // the type's name in C++
+    static constexpr double kEnd = 32.0;             // from here on the library computes
+
+    // out[n] = F_n(x) for n from 0 to nmax
+    static void AllOrders(int nmax, double x, double* out) noexcept {
+        double term = 1.0 / (2 * nmax + 1);
+        double sum = term;
+
+        for (int k = 1; k < 200; ++k)
+        {
+            term *= x / (nmax + 0.5 + k);
+            sum += term;
+        }
+
+        const double e = std::exp(-x);
+        out[nmax] = sum * e;
+        boys::parts::Downwards(nmax, x, e, out);     // the lower orders from the highest one
+    }
+};
+
+int main() {
+    // It is an option like any other, in every call.
+    const double x[4] = {0.1, 3.0, 25.0, 400.0};
+    double f[4 * 3];
+    boys::AllN<2, Series>(x, f, 4, boys::ByOrder{});
+
+    // How accurate is it?
+    const auto report = boys::accuracy::Of<Series, double>();
+    std::fputs(report.Text().c_str(), stdout);
+    return report.Worst() < 1e-13 ? 0 : 1;
+}
+```
+
+The library makes `Single`, `FixedN`, `AllN` and `AllNAtOrders` from this function. If you have a faster way for one
+of them, for example with vector registers, add it to the type. The library then calls yours. The list of all
+members is at the top of `boys/own_method.hpp`.
+
+It costs nothing at run time: the compiler decides which function is called. Mark a short function
+`BOYS_FORCE_INLINE`, so that the order becomes a constant in it.
+
+## How accurate is it?
+
+`boys::accuracy::Of<Series, double>()` calls it in every way with several thousand x in each range, compares with
+values of 28 digits, and says where the largest error was:
+
+```
+         x from          to   largest error   at n and x
+              0           2        6.98e-16   30  1.3355528181172684  (AllN, by order)
+              2          12        1.24e-15    1  11.84055609710607  (AllN, by order)
+```
+
+For a function that is not a type of this kind, such as one of another library, there is
+`boys::accuracy::OfFunction<double>([](int nmax, double x, double* out) { ... })`. `Settings` changes the
+ranges of x, the highest order and the number of arguments.
+
+**The guarantee of the library does not cover your method.** What you get here is the largest error met, and not a
+proof.
+
+## How fast is it?
+
+Put the type into a header, and name it there for the probe:
+
+```cpp
+using BoysProbeMethods = boys::Methods<Series>;      // or several: boys::Methods<Series, Other>
+```
+
+```
+cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_PROBE_METHODS=/path/to/series.hpp
+cmake --build build --target boys_probe
+build/probe/boys_probe --all
+```
+
+The probe measures it beside all options, with all the settings of [Choosing an option](choosing-an-option.md). If it
+wins, `--write` makes it the default. For that the header has to include `boys/own_method.hpp` and not
+`boys/boys.hpp`, and has to be on your include path.
+
+[my_method.hpp](../examples/my_method.hpp) is a complete one, with a table.
+
+## In a CUDA kernel
+
+Add a function for the device, and the values it reads if it has any:
+
+```cpp
+struct OnDevice {
+    static constexpr const char* kName = "OnDevice";
+    static constexpr double kEnd = 32.0;
+
+    template <typename T> static std::vector<T> DeviceValues();          // boys::cuda::Memory copies them
+
+    template <typename T>
+    static __device__ void DeviceAllOrders(const T* values, int nmax, T x, T* out, std::size_t stride);
+};
+
+const boys::cuda::Memory<double, OnDevice> memory;
+```
+
+After that `boys::device` and `boys::cuda` use it like an option, and `boys_probe_cuda` measures it. For its errors
+compute an array with `boys::cuda::AllN`, copy it back and compare with `boys::reference::AllOrders`, as
+`tests/accuracy_cuda.cu` does.
+
+## Parts you can use
+
+| | |
+| --- | --- |
+| `boys::parts::LargeArgument(nmax, x, out)` | all orders for x ≥ 106, without an exponential |
+| `boys::parts::ExpMinus(x)` | exp(−x) for x from 0 to 32, inlined |
+| `boys::parts::Downwards(nmax, x, e, out)` | the lower orders from the highest one |
+| `boys::parts::Wide` | vector registers under one set of names for AVX-512, AVX2, SSE2 and NEON |
+| `boys::reference::AllOrders(x, f)` | 28 digits, slowly; good for making tables |
+| `boys::kSeriesTable` | the function table: F_0 to F_39 at the middle of each interval of 1/16 up to 106 |

@@ -112,14 +112,21 @@ inline int CurrentDevice() {
 /// all orders at many arguments; \c MemoryFor names the default of another kind of call.
 ///
 /// \tparam Real   \c double or \c float
-/// \tparam Option an option, with its header of boys/fit_tables/ included
+/// \tparam Option an option, with its header of boys/fit_tables/ included, or a method of your own
 template <typename Real,
           typename Option = typename DefaultOption<Target::kCuda, Real, Call::kAllN>::Type>
 class Memory {
 public:
     /// Copies the tables. Throws \c std::runtime_error if the device has no room for them.
     Memory() : device_(detail::CurrentDevice()), function_(detail::FunctionTableOnDevice<Real>()) {
-        if constexpr (Option::kRoute != Route::kFunctionTable)
+        if constexpr (OwnDeviceMethod<Option, Real>)
+        {
+            if constexpr (requires { Option::template DeviceValues<Real>(); })
+            {
+                const auto values = Option::template DeviceValues<Real>();
+                fits_ = detail::Buffer(values.data(), values.size() * sizeof(Real));
+            }
+        } else if constexpr (Option::kRoute != Route::kFunctionTable)
         {
             static_assert(
                 fit_tables::Included<Real, Option>,

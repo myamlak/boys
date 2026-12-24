@@ -1,0 +1,59 @@
+# How it works
+
+## The function table, the default
+
+F_n(x) falls smoothly, and its derivative is the next order with the other sign: F_n′(x) = −F_(n+1)(x). So the Taylor
+series around a point c needs nothing but the values of higher orders there:
+
+F_n(c + t) = F_n(c) − t F_(n+1)(c) + t²/2 · F_(n+2)(c) − …
+
+The library keeps F_0 to F_39 in the middle of each of 1696 intervals of width 1/16, from 0 to 106. The nearest middle is
+never farther away than 1/32, so seven terms are enough. The factors 1, 1/2, 1/6, … are changed a little, so that they
+also carry most of the next two terms. One set of factors serves all orders and all intervals.
+
+This is accurate because nothing is large: the first term is almost the whole value, and what follows is small. No
+order is computed from another one, and there is no exponential. A processor can compute four or eight orders
+at the same time, because they do the same steps with neighbouring numbers of the table.
+
+## Large x
+
+From x = 106 on, exp(−x) is so small that
+
+F_n(x) = Γ(n + ½) / (2 x^(n+½))
+
+is right to more digits than a double has. The library computes 1/√x once and multiplies, and it carries along what each rounding
+leaves out. All options do this.
+
+## The fits
+
+The other options replace the table for x < 32 by polynomials, or quotients of polynomials, that are fitted to F_n in
+intervals. For high orders the fit is made for exp(x) F_n(x), which changes much less within an interval. So the error
+is small relative to F_n(x) even where that value is tiny.
+
+With `Pack::kArguments` only the highest order comes from its fit. The others follow from
+
+F_(n−1)(x) = (2x F_n(x) + exp(−x)) / (2n − 1).
+
+Both terms are positive, so errors do not grow. After 16 steps the library starts again from a fit.
+
+The options differ in where the time goes: long polynomials with small tables, or short ones with large tables; a
+recursion with an exponential, or a fit for each order.
+
+## Single precision
+
+On a CPU the calls for `float` compute in `double` and round once at the end. In a CUDA kernel they compute in single
+precision only and carry along what the last roundings leave out. The table and the fits for single precision are
+shorter: four terms instead of seven.
+
+## Where the code is
+
+| File in `include/boys` | |
+| --- | --- |
+| `boys.hpp` | the calls |
+| `function_table.hpp`, `function_table_data.hpp` | the function table and the formula for large x |
+| `fits.hpp`, `fit_tables/` | the fits |
+| `vector.hpp` | vector registers of every kind under one set of names |
+| `device.hpp`, `cuda.hpp` | the same for CUDA |
+
+The numbers in the tables come from `tools/function_table.py` and `tools/fits.py`, and the proofs of the error bounds
+from `tools/function_table.py` and `tools/fit_bounds.py`.

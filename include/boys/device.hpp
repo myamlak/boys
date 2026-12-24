@@ -24,6 +24,7 @@
 #include "boys/fits.hpp"
 #include "boys/function_table.hpp"
 #include "boys/options.hpp"
+#include "boys/own_method.hpp"
 #include "boys/platform.hpp"
 
 #include <cmath>
@@ -41,7 +42,7 @@ template <typename Real_, typename Option_> struct Tables {
     using Real = Real_; ///< the precision
     using Option = Option_; ///< the option
     const Real* function = nullptr; ///< the function table, which every option needs for large x
-    const Real* fits = nullptr; ///< the coefficients of a fitted option
+    const Real* fits = nullptr; ///< the coefficients of a fitted option or a method of your own
     const int* firstScaled = nullptr; ///< kFirstScaled of the same coefficients
 };
 
@@ -506,13 +507,23 @@ BOYS_BOTH_SIDES typename T::Real FitSingle(const T& tables, int n, typename T::R
     return f.value + f.rest;
 }
 
+template <typename Option> consteval bool IsFitted() {
+    if constexpr (OptionLike<Option>)
+    {
+        return Option::kRoute != Route::kFunctionTable;
+    } else
+    {
+        return false;
+    }
+}
+
 // Hands F_0(x) to F_nmax(x) to sink(n, value), in no particular order.
 template <int kOrder, typename T, typename Sink>
 BOYS_BOTH_SIDES void Orders(const T& tables,
                             int nmax,
                             typename T::Real x,
                             const Sink& sink) noexcept {
-    if constexpr (T::Option::kRoute != Route::kFunctionTable)
+    if constexpr (IsFitted<typename T::Option>())
     {
         if (x < static_cast<typename T::Real>(fits::kFitEnd))
         {
@@ -535,7 +546,21 @@ template <typename Real, typename Option>
 BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
                             int n,
                             std::type_identity_t<Real> x) noexcept {
-    if constexpr (Option::kRoute != Route::kFunctionTable)
+    if constexpr (OwnDeviceMethod<Option, Real>)
+    {
+        if (ComputesItself<Option>(x))
+        {
+            if constexpr (requires { Option::DeviceSingle(tables.fits, n, x); })
+            {
+                return Option::DeviceSingle(tables.fits, n, x);
+            } else
+            {
+                Real all[kMaxOrder + 1];
+                Option::DeviceAllOrders(tables.fits, n, x, all, std::size_t{1});
+                return all[n];
+            }
+        }
+    } else if constexpr (Option::kRoute != Route::kFunctionTable)
     {
         if (x < static_cast<Real>(fits::kFitEnd))
         {
@@ -568,6 +593,16 @@ BOYS_BOTH_SIDES void AllOrders(const Tables<Real, Option>& tables,
                                Real* out,
                                std::size_t stride = 1) noexcept {
     static_assert(kOrder >= 0 && kOrder <= kMaxOrder, "the order is from 0 to kMaxOrder");
+
+    if constexpr (OwnDeviceMethod<Option, Real>)
+    {
+        if (ComputesItself<Option>(x))
+        {
+            Option::DeviceAllOrders(tables.fits, kOrder, x, out, stride);
+            return;
+        }
+    }
+
     detail::Orders<kOrder>(
         tables, kOrder, x, [&](int n, Real v) { out[static_cast<std::size_t>(n) * stride] = v; });
 }
@@ -579,6 +614,15 @@ BOYS_BOTH_SIDES void AllOrders(const Tables<Real, Option>& tables,
                                std::type_identity_t<Real> x,
                                Real* out,
                                std::size_t stride = 1) noexcept {
+    if constexpr (OwnDeviceMethod<Option, Real>)
+    {
+        if (ComputesItself<Option>(x))
+        {
+            Option::DeviceAllOrders(tables.fits, nmax, x, out, stride);
+            return;
+        }
+    }
+
     detail::Orders<-1>(
         tables, nmax, x, [&](int n, Real v) { out[static_cast<std::size_t>(n) * stride] = v; });
 }

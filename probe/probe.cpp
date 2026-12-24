@@ -611,6 +611,24 @@ std::vector<Choice> Report(const std::vector<Result>& results, const Settings& s
                     choice.tableNs);
     }
 
+    // The user's own methods, whether they win or not.
+    for (const Result& result : results)
+    {
+        const Candidate& c = *result.candidate;
+
+        if (!c.header.empty() && !c.header.starts_with("boys/"))
+        {
+            const auto* const kind = std::find_if(std::begin(kKinds),
+                                                  std::end(kKinds),
+                                                  [&](const Kind& k) { return k.call == c.call; });
+            std::printf("%-15s %-7s %-45s %8.2f\n",
+                        kind->name,
+                        c.fp64 ? "double" : "float",
+                        (c.name + ", your method").c_str(),
+                        result.Ns());
+        }
+    }
+
     if (unrest > 10.0)
     {
         std::printf(

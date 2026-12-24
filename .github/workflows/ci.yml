@@ -26,7 +26,7 @@ jobs:
           - { name: windows msvc release, runner: windows-latest, type: Release }
           - { name: windows msvc debug, runner: windows-latest, type: Debug }
           - { name: windows arm64 msvc release, runner: windows-11-arm, type: Release }
-          - { name: linux gcc release, runner: ubuntu-latest, type: Release, cc: gcc, cxx: g++ }
+          - { name: linux gcc release, runner: ubuntu-latest, type: Release, cc: gcc, cxx: g++, more: -DBOYS_BUILD_FORTRAN_EXAMPLE=ON }
           - { name: linux gcc debug, runner: ubuntu-latest, type: Debug, cc: gcc, cxx: g++ }
           - { name: linux clang release, runner: ubuntu-latest, type: Release, cc: clang, cxx: clang++ }
           - { name: linux clang debug, runner: ubuntu-latest, type: Debug, cc: clang, cxx: clang++ }
@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DBOYS_WARNINGS_AS_ERRORS=ON
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DBOYS_WARNINGS_AS_ERRORS=ON ${{ matrix.more }}
       - name: Build
         run: cmake --build build --config ${{ matrix.type }} --parallel 4
       # A test that the runner's processor cannot run (AVX-512 on some of them) is listed as skipped.
@@ -92,7 +92,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_BUILD_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75
       - name: Build
-        run: cmake --build build --parallel 4 --target cuda_0 cuda_1 cuda_2 example_in_a_kernel boys_probe_cuda
+        run: cmake --build build --parallel 4 --target cuda_0 cuda_1 cuda_2 example_in_a_kernel example_potential_on_a_device boys_probe_cuda
 
   # The error bounds are proved from the committed tables, and the tables computed again.
   proof:

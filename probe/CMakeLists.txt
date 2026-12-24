@@ -25,12 +25,28 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   message(STATUS "boys_probe: no CMAKE_BUILD_TYPE is set; the measured loops are optimized anyway")
 endif()
 
+set(BOYS_PROBE_METHODS "" CACHE FILEPATH
+  "A header with methods of your own, which are measured, too (docs/your-own-method.md)")
+
 add_library(boys_probe_parts INTERFACE)
 target_link_libraries(boys_probe_parts INTERFACE boys)
 target_include_directories(boys_probe_parts INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(NOT BOYS_PROBE_ORDER STREQUAL "")
   target_compile_definitions(boys_probe_parts INTERFACE BOYS_PROBE_ORDER=${BOYS_PROBE_ORDER})
+endif()
+
+if(BOYS_PROBE_METHODS)
+  if(NOT EXISTS "${BOYS_PROBE_METHODS}")
+    message(FATAL_ERROR "BOYS_PROBE_METHODS names a file that does not exist: ${BOYS_PROBE_METHODS}")
+  endif()
+
+  file(TO_CMAKE_PATH "${BOYS_PROBE_METHODS}" methods)
+  get_filename_component(methods_name "${methods}" NAME)
+  get_filename_component(methods_folder "${methods}" DIRECTORY)
+  target_include_directories(boys_probe_parts INTERFACE "${methods_folder}")
+  target_compile_definitions(boys_probe_parts INTERFACE BOYS_PROBE_METHODS=<${methods_name}>
+    BOYS_PROBE_METHODS_NAME="${methods_name}")
 endif()
 
 # The options of one precision and family, in a file of their own each, so that they compile in

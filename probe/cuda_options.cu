@@ -181,6 +181,25 @@ double Run(const Work& work, const boys::cuda::Memory<Real, Option>& memory, con
     return took.count() / static_cast<double>(work.x.size());
 }
 
+template <Call kCall, typename Option>
+void AddOne(const Work& work,
+            const std::shared_ptr<const Arrays>& arrays,
+            std::vector<probe::Candidate>& candidates,
+            const std::string& name,
+            const std::string& code,
+            const std::string& header,
+            std::size_t tableBytes) {
+    const auto memory = std::make_shared<const boys::cuda::Memory<Real, Option>>();
+    candidates.push_back(
+        {kCall,
+         sizeof(Real) == sizeof(double),
+         name,
+         code,
+         header,
+         tableBytes,
+         [&work, memory, arrays] { return Run<kCall, Option>(work, *memory, *arrays); }});
+}
+
 template <Call kCall>
 void Add(const Work& work,
          const std::shared_ptr<const Arrays>& arrays,
@@ -198,17 +217,30 @@ void Add(const Work& work,
                 bytes = sizeof(boys::fit_tables::For<Real, Option>::kValues);
             }
 
-            const auto memory = std::make_shared<const boys::cuda::Memory<Real, Option>>();
-            candidates.push_back(
-                {kCall,
-                 sizeof(Real) == sizeof(double),
-                 boys::NameOf<Option>(),
-                 boys::CodeOf<Option>(),
-                 boys::HeaderOf<Real, Option>(),
-                 bytes,
-                 [&work, memory, arrays] { return Run<kCall, Option>(work, *memory, *arrays); }});
+            AddOne<kCall, Option>(work,
+                                  arrays,
+                                  candidates,
+                                  boys::NameOf<Option>(),
+                                  boys::CodeOf<Option>(),
+                                  boys::HeaderOf<Real, Option>(),
+                                  bytes);
         }
     });
+
+#if defined(BOYS_PROBE_METHODS) && BOYS_PROBE_FAMILY == 0
+    BoysProbeMethods::ForEach([&]<typename Method>() {
+        if constexpr (boys::OwnDeviceMethod<Method, Real>)
+        {
+            AddOne<kCall, Method>(work,
+                                  arrays,
+                                  candidates,
+                                  Method::kName,
+                                  Method::kName,
+                                  probe::kMethodsHeader,
+                                  probe::TableBytesOf<Method>());
+        }
+    });
+#endif
 }
 
 } // namespace

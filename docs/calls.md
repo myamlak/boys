@@ -1,0 +1,68 @@
+# The calls
+
+All calls are in `boys/boys.hpp`, in the namespace `boys`.
+
+| Call | writes |
+| --- | --- |
+| `Single<n>(x)` | returns F_n(x) |
+| `AllOrders<n>(x, out)` | `out[k]` = F_k(x) for k = 0 to n |
+| `FixedN<n>(x, out, count)` | `out[i]` = F_n(x[i]) |
+| `AllN<n>(x, out, count, ByOrder{})` | `out[k * count + i]` = F_k(x[i]) |
+| `AllN<n>(x, out, count, ByArgument{})` | `out[i * (n + 1) + k]` = F_k(x[i]) |
+| `AllNAtOrders(n, x, out, count, ByOrder{})` | `out[k * count + i]` = F_k(x[i]) for k = 0 to n[i] |
+| `AllNAtOrders(n, x, out, count, ByArgument{stride})` | `out[i * stride + k]` = F_k(x[i]) for k = 0 to n[i] |
+
+## Do you know the order when you compile?
+
+Then write it in the angle brackets. The compiler leaves out everything that depends on it. An integral
+program with one function for each class of integrals usually knows it.
+
+If not, the order is the first argument, and everything else is the same:
+
+```cpp
+#include <boys/boys.hpp>
+
+int n = 4;
+double x = 1.5;
+double f[boys::kMaxOrder + 1];
+boys::AllOrders(n, x, f);
+double one = boys::Single(n, x);
+if (one != f[4] && (one - f[4]) * (one - f[4]) > 1e-28 * one * one) return 1;
+```
+
+## One x at a time or many?
+
+Hand over as many x as you have at hand. For four or eight arguments at once the library can fill a whole
+vector register. Between 50 and a few hundred arguments in one call is a good size: larger arrays leave the
+fastest cache.
+
+## Which layout?
+
+For three arguments and orders 0 to 2:
+
+```
+ByOrder       F0(x0) F0(x1) F0(x2) | F1(x0) F1(x1) F1(x2) | F2(x0) F2(x1) F2(x2)
+ByArgument    F0(x0) F1(x0) F2(x0) | F0(x1) F1(x1) F2(x1) | F0(x2) F1(x2) F2(x2)
+```
+
+Take `ByOrder` if your next loop runs over the arguments, which compilers can put into vector registers.
+Take `ByArgument` if you work on one argument after the other. `ByArgument{stride}` leaves a gap after each
+argument, so that every row can start on a cache line.
+
+## Rules
+
+- n is from 0 to 32, and x is not negative and not NaN. The calls do not check this in a release build.
+  `boys/checked.hpp` has the same calls with a check. They return a status:
+
+```cpp
+#include <boys/checked.hpp>
+
+double value = 0.0;
+if (boys::checked::Single(40, 1.0, &value) != boys::checked::Status::kBadOrder) return 1;
+```
+
+- x = 0 gives 1 / (2n + 1), and an infinite x gives 0.
+- Where F_n(x) is smaller than the smallest normal number, the result is about zero, and the
+  [accuracy](accuracy.md) is not stated.
+- The arrays must not overlap. They need no alignment.
+- The calls keep nothing between them, so any number of threads can use them at the same time.

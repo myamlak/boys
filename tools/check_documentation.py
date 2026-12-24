@@ -2,7 +2,7 @@
 """Compiles and runs every C++ block of README.md and docs/ that includes a header of the library.
 
 A block with its own main() is a program. Any other block becomes the body of one, after its #include
-and using lines. Blocks for CUDA are left to the examples.
+lines. Blocks for CUDA and for the compiled library are left to the examples.
 
 Usage: python3 tools/check_documentation.py        # CXX names the compiler, c++ otherwise
 """
@@ -46,7 +46,7 @@ def main() -> int:
     jobs = []
     for path in [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]:
         for number, block in enumerate(re.findall(r"```cpp\n(.*?)```", path.read_text(encoding="utf-8"), re.S), 1):
-            if "#include <boys/" in block and "cuda" not in block and "__global__" not in block:
+            if "#include <boys/" in block and "cuda" not in block and "compiled.hpp" not in block and "__global__" not in block:
                 jobs.append((f"{path.relative_to(ROOT)}, C++ block {number}", block))
     with ThreadPoolExecutor(4) as pool:
         failures = [text for text in pool.map(run, jobs) if text]

@@ -3,9 +3,9 @@
 /// device: the errors of every option. tests/accuracy_cuda.cu does the same on a device.
 
 #include "options.hpp"
-#include "samples.hpp"
 #include "support.hpp"
 
+#include <boys/accuracy.hpp>
 #include <boys/device.hpp>
 #include <cstddef>
 #include <cstdio>
@@ -15,7 +15,10 @@
 
 namespace {
 
-using samples::kRow;
+namespace accuracy = boys::accuracy;
+namespace reference = boys::reference;
+
+using accuracy::kRow;
 
 #if defined(NDEBUG)
 constexpr std::size_t kPerRange = 20000;
@@ -24,19 +27,25 @@ constexpr std::size_t kPerRange = 1000;
 #endif
 
 template <typename T> bool Run() {
-    const std::vector<T> function(std::begin(boys::kSeriesTable), std::end(boys::kSeriesTable));
-    std::vector<samples::Samples<T>> ranges;
+    std::vector<T> function;
 
-    for (const samples::Range& range : samples::kRanges)
+    for (const double value : boys::kSeriesTable)
     {
-        ranges.push_back(samples::Make<T>(range, kPerRange));
+        function.push_back(static_cast<T>(value));
+    }
+
+    std::vector<accuracy::Samples<T>> ranges;
+
+    for (const accuracy::Range& range : accuracy::kRanges)
+    {
+        ranges.push_back(accuracy::Make<T>(range, kPerRange));
     }
 
     bool good = true;
     std::printf("%s, largest relative error for x in\n%-52s %s\n",
                 sizeof(T) == sizeof(double) ? "fp64" : "fp32",
                 "option",
-                samples::kHeadings);
+                accuracy::kHeadings);
 
     const auto one = [&]<typename Option>() {
         boys::device::Tables<T, Option> tables;
@@ -53,8 +62,8 @@ template <typename T> bool Run() {
 
         for (std::size_t r = 0; r < ranges.size(); ++r)
         {
-            const samples::Samples<T>& s = ranges[r];
-            samples::Worst<T> worst(options::Bound<Option, T>(samples::kRanges[r].from));
+            const accuracy::Samples<T>& s = ranges[r];
+            accuracy::Worst<T> worst(options::Bound<Option, T>(accuracy::kRanges[r].from));
 
             for (std::size_t i = 0; i < kPerRange; ++i)
             {

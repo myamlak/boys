@@ -1,12 +1,13 @@
 /// \file
-/// Measures on a CUDA device the error of every option against tests/reference.hpp and the time of
+/// Measures on a CUDA device the error of every option against boys/reference.hpp and the time of
 /// a kernel. The exit code is 1 if an error is above the bound the library states. The times do not
 /// decide anything. Without a device the exit code is 77.
 
 #include "options.hpp"
-#include "samples.hpp"
+#include "own_method.hpp"
 
 #include <algorithm>
+#include <boys/accuracy.hpp>
 #include <boys/cuda.hpp>
 #include <chrono>
 #include <cstdio>
@@ -17,7 +18,10 @@
 
 namespace {
 
-using samples::kRow;
+namespace accuracy = boys::accuracy;
+namespace reference = boys::reference;
+
+using accuracy::kRow;
 
 constexpr std::size_t kPerRange = 16384;
 constexpr std::size_t kTimed = std::size_t{1} << 20;
@@ -101,9 +105,9 @@ template <typename T> struct Expected {
 template <typename T> Expected<T> Make() {
     Expected<T> e;
 
-    for (const samples::Range& range : samples::kRanges)
+    for (const accuracy::Range& range : accuracy::kRanges)
     {
-        const samples::Samples<T> s = samples::Make<T>(range, kPerRange);
+        const accuracy::Samples<T> s = accuracy::Make<T>(range, kPerRange);
         e.x.insert(e.x.end(), s.x.begin(), s.x.end());
         e.f.insert(e.f.end(), s.f.begin(), s.f.end());
     }
@@ -123,7 +127,7 @@ public:
           const OnDevice<T>& x,
           const OnDevice<int>& n,
           OnDevice<T>& values,
-          std::vector<samples::Worst<T>>& worst) :
+          std::vector<accuracy::Worst<T>>& worst) :
         expected_(expected), x_(x), n_(n), values_(values), worst_(worst),
         count_(expected.x.size()) {}
 
@@ -214,7 +218,7 @@ private:
     const OnDevice<T>& x_;
     const OnDevice<int>& n_;
     OnDevice<T>& values_;
-    std::vector<samples::Worst<T>>& worst_;
+    std::vector<accuracy::Worst<T>>& worst_;
     std::size_t count_;
     Memory memory_;
     std::vector<T> host_;
@@ -226,22 +230,22 @@ template <typename T> bool Run() {
     const OnDevice<T> x(expected.x);
     const OnDevice<int> n(expected.n);
     OnDevice<T> values(expected.x.size() * kRow);
-    const OnDevice<T> near(samples::Arguments<T>({0.0, 31.0}, kTimed));
-    const OnDevice<T> far(samples::Arguments<T>({32.0, 106.0}, kTimed));
-    const OnDevice<T> any(samples::Arguments<T>({0.0, 200.0}, kTimed));
+    const OnDevice<T> near(accuracy::Arguments<T>({0.0, 31.0}, kTimed));
+    const OnDevice<T> far(accuracy::Arguments<T>({32.0, 106.0}, kTimed));
+    const OnDevice<T> any(accuracy::Arguments<T>({0.0, 200.0}, kTimed));
     OnDevice<T> sums(kTimed);
     std::printf(
         "%s, largest relative error for x in, and ns per argument for all orders to 4, 8 and "
         "16 with x in 0-31, and to 8 with x in 32-106 and in 0-200\n%-44s %s |\n",
         sizeof(T) == sizeof(double) ? "fp64" : "fp32",
         "option",
-        samples::kHeadings);
+        accuracy::kHeadings);
     bool good = true;
 
     const auto check = [&]<typename Memory, typename Option>(const char* name) {
-        std::vector<samples::Worst<T>> worst;
+        std::vector<accuracy::Worst<T>> worst;
 
-        for (const samples::Range& range : samples::kRanges)
+        for (const accuracy::Range& range : accuracy::kRanges)
         {
             worst.emplace_back(options::Bound<Option, T>(range.from));
         }
@@ -251,7 +255,7 @@ template <typename T> bool Run() {
         good = good && clean;
         std::printf("%-44s", name);
 
-        for (const samples::Worst<T>& each : worst)
+        for (const accuracy::Worst<T>& each : worst)
         {
             std::printf(" %8.1e", each.Largest());
             good = good && each.Good();
@@ -273,6 +277,11 @@ template <typename T> bool Run() {
         using Option =
             typename boys::DefaultOption<boys::Target::kCuda, T, boys::Call::kAllN>::Type;
         check.template operator()<boys::cuda::Memory<T>, Option>("the default");
+    }
+
+    if constexpr (BOYS_TEST_FAMILY == 0 && boys::OwnDeviceMethod<own::Least, T>)
+    {
+        check.template operator()<boys::cuda::Memory<T, own::Least>, own::Least>("own::Least");
     }
 
     boys::ForEachOption<T, boys::Target::kCuda>([&]<typename Option>() {

@@ -35,9 +35,15 @@
 namespace options {
 
 /// The bound the library states for an option at arguments from \p from on. The function table has
-/// a smaller one, and from 32 on every option uses it.
+/// a smaller one, and from 32 on every option uses it. A method of a test's own is held to the
+/// bound of an option.
 template <typename Option, typename T> double Bound(double from) {
-    const bool table = Option::kRoute == boys::Route::kFunctionTable || from >= 32.0;
+    bool table = from >= 106.0;
+
+    if constexpr (boys::OptionLike<Option>)
+    {
+        table = Option::kRoute == boys::Route::kFunctionTable || from >= 32.0;
+    }
 
     if constexpr (sizeof(T) == sizeof(double))
     {
