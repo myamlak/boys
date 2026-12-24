@@ -2,7 +2,7 @@
 
 ## Installation
 
-The library consists of the headers in `include/boys`. There are three ways to use it.
+The library consists of the headers in `include/boys`. There are four ways to use it.
 
 **As a copy.** Copy the directory into the project and add its parent directory to the include path. Nothing has to be
 built.
@@ -15,6 +15,24 @@ FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT
 FetchContent_MakeAvailable(boys)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
+
+**As a git submodule:**
+
+```
+git submodule add https://github.com/myamlak/boys.git external/boys
+git -C external/boys checkout v6.0.0
+```
+
+```cmake
+add_subdirectory(external/boys)
+target_link_libraries(my_program PRIVATE boys::boys)
+```
+
+Commit the submodule. Others get it with `git clone --recurse-submodules`, or with `git submodule update --init` in an
+existing clone. To change the version, check out another tag in `external/boys` and commit the change.
+
+A project that includes the library in this way gets the headers only. Tests, examples and the option probe are not built
+([CMake variables](overview.md#cmake-variables)).
 
 **Installed**, for use by several projects:
 
@@ -68,4 +86,4 @@ int main() {
 - [Functions](calls.md): interface and array layouts
 - [Molecular integrals](integrals.md)
 - [Measuring](measuring.md): benchmarks and the selection of options
-- [Reference](overview.md): headers, settings and limits
+- [Headers and settings](overview.md), and the [API reference](https://myamlak.github.io/boys/namespaceboys.html)

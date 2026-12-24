@@ -1,19 +1,23 @@
 # Only what differs from the default of Doxygen.
 PROJECT_NAME           = boys
 PROJECT_BRIEF          = "The Boys function F_n(x) for the CPU and for CUDA devices"
+PROJECT_NUMBER         = $(BOYS_VERSION)
 OUTPUT_DIRECTORY       = build/doxygen
 INPUT                  = README.md docs include/boys CHANGELOG.md CONTRIBUTING.md
 FILE_PATTERNS          = *.hpp *.h *.md
 RECURSIVE              = YES
-# The pages link to files of the repository. On the website these links go to GitHub.
-FILTER_PATTERNS        = "*.md=sed -E 's,\]\((\.\./)?(examples/|CITATION),](https://github.com/myamlak/boys/blob/main/\2,g'"
+# The pages link to files of the repository. On the website these links go to GitHub. The inline namespace of the
+# instruction set is left out: users write boys::Single.
+FILTER_PATTERNS        = "*.hpp=sed -E 's,^(inline namespace BOYS_ISA \{|\} // namespace BOYS_ISA)$,,'" \
+                         "*.md=sed -E 's,\]\((\.\./)?(examples/|CITATION|LICENSE),](https://github.com/myamlak/boys/blob/main/\2,g'"
 EXCLUDE                = include/boys/fit_tables include/boys/function_table_data.hpp
 USE_MDFILE_AS_MAINPAGE = README.md
 MARKDOWN_ID_STYLE      = GITHUB
+JAVADOC_AUTOBRIEF      = YES
 FULL_PATH_NAMES        = NO
 MACRO_EXPANSION        = YES
 EXPAND_ONLY_PREDEF     = YES
-PREDEFINED             = BOYS_ISA=isa BOYS_BOTH_SIDES= BOYS_FORCE_INLINE=
+PREDEFINED             = BOYS_BOTH_SIDES= BOYS_FORCE_INLINE=
 QUIET                  = YES
 WARN_AS_ERROR          = FAIL_ON_WARNINGS
 SOURCE_BROWSER         = YES

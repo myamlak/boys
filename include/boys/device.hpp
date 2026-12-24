@@ -32,6 +32,7 @@
 #include <type_traits>
 #include <utility>
 
+/// The functions for a CUDA kernel.
 namespace boys::device {
 
 /// Where one option's tables are on a device. \c boys::cuda::Memory makes it.

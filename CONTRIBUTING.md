@@ -8,6 +8,7 @@ question or an idea open an [issue](https://github.com/myamlak/boys/issues).
 - [Structure of the repository](#structure-of-the-repository)
 - [Extending the library](#extending-the-library)
 - [Rules](#rules)
+- [Releases](#releases)
 
 ## Build and test
 
@@ -132,3 +133,13 @@ header of the library is compiled and run by `tools/check_documentation.py`.
 6. **Comments say what the code cannot say:** the formula, the reason, the bound. They are short, and in the present
    tense.
 7. **Every pull request raises the version** in `include/boys/version.hpp`, `CITATION.bib` and `CHANGELOG.md`.
+
+## Releases
+
+After the merge, set the tag `v<version>` on the merge commit. The workflow `docs.yml` then publishes the
+[API reference](https://myamlak.github.io/boys/). To read it before that, build it with Doxygen 1.18:
+
+```
+cmake -S . -B build
+cmake --build build --target boys_docs      # build/doxygen/html/index.html
+```

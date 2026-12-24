@@ -1,6 +1,7 @@
-# Reference
+# Headers and settings
 
-Headers, settings and limits of the library.
+Headers, settings and limits of the library. Every function and type is described in the
+[API reference](https://myamlak.github.io/boys/namespaceboys.html).
 
 ## Limits
 

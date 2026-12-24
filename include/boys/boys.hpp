@@ -38,6 +38,7 @@
 #include <cstddef>
 #include <type_traits>
 
+/// The Boys function on the processor, and the options for all targets.
 namespace boys {
 
 /// Names the default option of this build. A call that is given no option uses it.

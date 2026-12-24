@@ -31,6 +31,7 @@
 #include <string>
 #include <utility>
 
+/// The tables on a CUDA device, and functions for whole device arrays.
 namespace boys::cuda {
 
 /// \cond

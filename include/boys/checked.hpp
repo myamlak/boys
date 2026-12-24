@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <type_traits>
 
+/// The functions of boys/boys.hpp with a check of their arguments. They return a Status.
 namespace boys::checked {
 
 /// What a check found.

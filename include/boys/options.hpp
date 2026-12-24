@@ -236,8 +236,8 @@ enum class Call : std::uint8_t {
     kAllNAtOrders, ///< the same with an order for each argument
 };
 
-/// The layout in which the values of one argument stand together: `out[i * stride + n] =
-/// F_n(x[i])`.
+/// The layout in which the values of one argument stand together:
+/// `out[i * stride + n] = F_n(x[i])`.
 struct ByArgument {
     /// The distance between the values of one argument and those of the next, at least the highest
     /// order plus one. For \c AllN 0 means no gap: the highest order plus one. \c AllNAtOrders

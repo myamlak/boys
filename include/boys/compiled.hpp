@@ -15,6 +15,7 @@
 
 #include <cstddef>
 
+/// The functions of the compiled library, which selects the instruction set at run time.
 namespace boys::compiled {
 
 /// The instruction set in use: "AVX-512", "AVX2" or "baseline".

@@ -121,6 +121,6 @@ endif()
 if(PROJECT_IS_TOP_LEVEL AND DOXYGEN_FOUND)
   add_custom_target(boys_docs
     COMMAND "${CMAKE_COMMAND}" -E make_directory build/doxygen
-    COMMAND "${DOXYGEN_EXECUTABLE}" Doxyfile
+    COMMAND "${CMAKE_COMMAND}" -E env BOYS_VERSION=${PROJECT_VERSION} "${DOXYGEN_EXECUTABLE}" Doxyfile
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" COMMENT "The reference, in build/doxygen/html")
 endif()

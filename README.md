@@ -45,7 +45,7 @@ argument: `boys::Single(n, x)`. The same functions are available [in CUDA kernel
 
 ## Installation
 
-With CMake:
+With CMake and FetchContent:
 
 ```cmake
 include(FetchContent)
@@ -54,14 +54,31 @@ FetchContent_MakeAvailable(boys)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
 
-Alternatively, add the directory `include` to the include path. Compile with `-O3 -march=native` (GCC, Clang) or
-`/O2 /arch:AVX2` (Visual C++). For binaries that run on different processors, and for C, Fortran and Python, there is an
-optional [compiled library](docs/compiled.md), `boys::compiled`, which selects the instruction set at run time.
+As a git submodule:
+
+```
+git submodule add https://github.com/myamlak/boys.git external/boys
+git -C external/boys checkout v6.0.0
+```
+
+```cmake
+add_subdirectory(external/boys)
+target_link_libraries(my_program PRIVATE boys::boys)
+```
+
+The library can also be [installed](docs/getting-started.md#installation) and found with `find_package`. Without CMake, add
+the directory `include` to the include path.
+
+Compile with `-O3 -march=native` (GCC, Clang) or `/O2 /arch:AVX2` (Visual C++). For binaries that run on different
+processors, and for C, Fortran and Python, there is an optional [compiled library](docs/compiled.md), `boys::compiled`,
+which selects the instruction set at run time.
 
 **Requirements:** GCC 12, Clang 16 or Visual Studio 2022, or later; CMake 3.25 for the CMake build; CUDA 12 or later for GPUs.
 There are no other dependencies.
 
 ## Documentation
+
+The **[API reference](https://myamlak.github.io/boys/namespaceboys.html)** describes every function, option and type.
 
 | Usage | |
 | --- | --- |
@@ -71,7 +88,7 @@ There are no other dependencies.
 | [CUDA](docs/gpu.md) | use in kernels and for device arrays |
 | [Compiled library](docs/compiled.md) | selection of the instruction set at run time; C, Fortran and Python |
 | [Examples](docs/examples.md) | complete programs |
-| [Reference](docs/overview.md) | headers, CMake variables, macros and limits |
+| [Headers and settings](docs/overview.md) | headers, CMake variables, macros and limits |
 | [Troubleshooting](docs/problems.md) | error messages and their causes |
 
 | Accuracy and performance | |

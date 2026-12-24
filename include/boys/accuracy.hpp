@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 
+/// Measuring the errors of an option, a user-defined method or any other function.
 namespace boys::accuracy {
 
 /// Orders in a row of \c Samples::f.

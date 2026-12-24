@@ -8,6 +8,7 @@
 #include <cmath>
 #include <limits>
 
+/// Values of 28 digits to compare with.
 namespace boys::reference {
 
 /// The highest order it computes.

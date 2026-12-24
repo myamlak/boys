@@ -1,6 +1,7 @@
 # Functions
 
-All functions are in `boys/boys.hpp`, in the namespace `boys`.
+All functions are in `boys/boys.hpp`, in the namespace `boys`. The
+[API reference](https://myamlak.github.io/boys/namespaceboys.html) lists their parameters.
 
 | Call | writes |
 | --- | --- |
