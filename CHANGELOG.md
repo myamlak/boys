@@ -14,5 +14,8 @@ A new library under the old name. Programs that used version 5 have to be change
 - One set of names for all options: `Single`, `AllOrders`, `FixedN`, `AllN`, `AllNAtOrders`, in
   `boys/boys.hpp` for the CPU and in `boys/device.hpp` for CUDA kernels.
 - Code for AVX-512 and for ARM (NEON) besides AVX2.
+- One option probe for the CPU (`boys_probe`) and one for CUDA devices (`boys_probe_cuda`). They measure
+  a program's own calls and write its defaults. `boys/every_option.hpp` does the same for a loop of your
+  own (`examples/measure_my_loop.cpp`).
 - `boys::compiled` chooses the instructions at run time and carries the C interface.
 - Removed: half precision (fp16 and bf16).

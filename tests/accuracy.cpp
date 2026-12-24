@@ -37,7 +37,7 @@ template <typename T> bool Run() {
     bool good = true;
 
     const auto one = [&]<typename Option>() {
-        std::printf("%-52s", options::Name<Option>().c_str());
+        std::printf("%-52s", boys::NameOf<Option>().c_str());
 
         for (std::size_t r = 0; r < ranges.size(); ++r)
         {
@@ -89,7 +89,7 @@ template <typename T> bool Run() {
         std::printf("\n");
         std::fflush(stdout);
     };
-    options::EachOption<BOYS_TEST_FAMILY>(one);
+    boys::ForEachOption<T, boys::Target::kCpu>(one);
     return good;
 }
 

@@ -49,7 +49,7 @@ template <typename T> bool Run() {
             tables.firstScaled = Table::kFirstScaled;
         }
 
-        std::printf("%-52s", options::Name<Option>().c_str());
+        std::printf("%-52s", boys::NameOf<Option>().c_str());
 
         for (std::size_t r = 0; r < ranges.size(); ++r)
         {
@@ -96,7 +96,7 @@ template <typename T> bool Run() {
 
         std::printf("\n");
     };
-    options::EachOption<BOYS_TEST_FAMILY>(one, true);
+    boys::ForEachOption<T, boys::Target::kCuda>(one);
     return good;
 }
 

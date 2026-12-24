@@ -40,6 +40,7 @@ release** and whenever `boys/device.hpp`, `boys/fits.hpp` or a table changes.
 | `include/boys/vector.hpp` | registers of every instruction set under one set of names |
 | `include/boys/device.hpp`, `cuda.hpp` | the calls in a kernel; tables on a device and array calls |
 | `src/` | the compiled library and the C interface |
+| `probe/` | the option probe, for the CPU and for CUDA devices |
 | `tools/` | what writes the tables and proves the bounds |
 
 ## Checks on GitHub

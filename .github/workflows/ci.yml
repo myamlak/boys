@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - name: Configure
         run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBOYS_BUILD_PROBE=OFF
           -DCMAKE_CXX_FLAGS="-O1 -fsanitize=address,undefined -fno-sanitize-recover=all"
       - name: Build
         run: cmake --build build --parallel 4
@@ -92,7 +92,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_BUILD_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75
       - name: Build
-        run: cmake --build build --parallel 4 --target cuda_0 cuda_1 cuda_2 example_in_a_kernel
+        run: cmake --build build --parallel 4 --target cuda_0 cuda_1 cuda_2 example_in_a_kernel boys_probe_cuda
 
   # The error bounds are proved from the committed tables, and the tables computed again.
   proof:
@@ -136,10 +136,11 @@ jobs:
         run: python3 tools/check_documentation.py
       - name: Reference without warnings
         run: |
-          cmake -S . -B build -DBOYS_BUILD_TESTS=OFF -DBOYS_BUILD_EXAMPLES=OFF
+          cmake -S . -B build -DBOYS_BUILD_TESTS=OFF -DBOYS_BUILD_EXAMPLES=OFF \
+            -DBOYS_BUILD_PROBE=OFF
           cmake --build build --target boys_docs
       - name: clang-tidy
         run: |
           CC=clang CXX=clang++ cmake -S . -B tidy -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-          git ls-files 'src/*.cpp' 'tests/calls.cpp' 'tests/device.cpp' 'examples/*.cpp' \
+          git ls-files 'src/*.cpp' 'tests/calls.cpp' 'tests/device.cpp' 'examples/*.cpp' 'probe/probe.cpp' 'probe/cpu.cpp' \
             | xargs clang-tidy -p tidy --quiet --warnings-as-errors='*'

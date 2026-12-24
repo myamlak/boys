@@ -11,7 +11,12 @@
 
 #if BOYS_X64 && defined(_MSC_VER) && !defined(__clang__)
 #include <intrin.h>
+#elif BOYS_X64
+#include <cpuid.h>
 #endif
+
+#include <cstring>
+#include <string>
 
 namespace boys::processor {
 
@@ -57,6 +62,34 @@ inline Has Best() noexcept {
                    __builtin_cpu_supports("avx512dq")
                ? Has::kAvx512
                : Has::kAvx2;
+#endif
+}
+
+/// The processor's own name for itself, where it has one.
+inline std::string Name() {
+#if !BOYS_X64
+    return "this processor";
+#else
+    unsigned text[13] = {};
+
+    for (unsigned part = 0; part < 3; ++part)
+    {
+#if defined(_MSC_VER) && !defined(__clang__)
+        int leaf[4];
+        __cpuid(leaf, static_cast<int>(0x80000002u + part));
+        std::memcpy(text + 4 * part, leaf, sizeof(leaf));
+#else
+        __get_cpuid(0x80000002u + part,
+                    text + 4 * part,
+                    text + 4 * part + 1,
+                    text + 4 * part + 2,
+                    text + 4 * part + 3);
+#endif
+    }
+
+    std::string name(reinterpret_cast<const char*>(text));
+    name.erase(0, name.find_first_not_of(' '));
+    return name.empty() ? "this processor" : name;
 #endif
 }
 

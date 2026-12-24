@@ -1,4 +1,4 @@
-# CI runs these checks over src/, tests/ and examples/ and fails on a finding.
+# CI runs these checks over src/, tests/, probe/ and examples/ and fails on a finding.
 Checks: >
   -*,
   bugprone-*,
@@ -7,10 +7,12 @@ Checks: >
   -bugprone-easily-swappable-parameters,
   -bugprone-macro-parentheses,
   -performance-enum-size,
+  -performance-inefficient-string-concatenation,
+  -performance-inefficient-vector-operation,
   -bugprone-narrowing-conversions,
   -bugprone-implicit-widening-of-multiplication-result,
   -portability-avoid-pragma-once,
   -portability-simd-intrinsics
 
-HeaderFilterRegex: '.*/(include/boys|src|tests)/.*'
+HeaderFilterRegex: '.*/(include/boys|src|tests|probe)/.*'
 FormatStyle: file

@@ -1,4 +1,4 @@
-foreach(name first_call many_arguments another_option)
+foreach(name first_call many_arguments another_option measure_my_loop)
   add_executable(example_${name} ${name}.cpp)
   target_link_libraries(example_${name} PRIVATE boys)
   boys_warnings(example_${name})

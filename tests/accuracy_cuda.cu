@@ -275,12 +275,10 @@ template <typename T> bool Run() {
         check.template operator()<boys::cuda::Memory<T>, Option>("the default");
     }
 
-    options::EachOption<BOYS_TEST_FAMILY>(
-        [&]<typename Option>() {
-            check.template operator()<boys::cuda::Memory<T, Option>, Option>(
-                options::Name<Option>().c_str());
-        },
-        true);
+    boys::ForEachOption<T, boys::Target::kCuda>([&]<typename Option>() {
+        check.template operator()<boys::cuda::Memory<T, Option>, Option>(
+            boys::NameOf<Option>().c_str());
+    });
     return good;
 }
 

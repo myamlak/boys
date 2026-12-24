@@ -9,7 +9,8 @@ project(boys VERSION ${CMAKE_MATCH_1} DESCRIPTION "The Boys function" LANGUAGES 
 option(BOYS_BUILD_COMPILED "Build boys::compiled: the choice of instructions at run time, and the C interface" ${PROJECT_IS_TOP_LEVEL})
 option(BOYS_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 option(BOYS_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
-option(BOYS_BUILD_CUDA "Build the tests for a CUDA device (needs the CUDA toolkit)" OFF)
+option(BOYS_BUILD_PROBE "Build the option probe" ${PROJECT_IS_TOP_LEVEL})
+option(BOYS_BUILD_CUDA "Build the tests, the probe and the example for a CUDA device (needs the CUDA toolkit)" OFF)
 option(BOYS_WARNINGS_AS_ERRORS "Stop at a compiler warning in this repository's own files" OFF)
 set(BOYS_OWN_DEFAULTS "" CACHE FILEPATH "The file of default options that the option probe wrote")
 
@@ -97,6 +98,10 @@ endif()
 if(BOYS_BUILD_EXAMPLES)
   enable_testing()
   add_subdirectory(examples)
+endif()
+
+if(BOYS_BUILD_PROBE)
+  add_subdirectory(probe)
 endif()
 
 # Installing, for find_package(boys).
