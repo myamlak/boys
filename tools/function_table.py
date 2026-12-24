@@ -64,7 +64,7 @@ STEPS_F32 = 3
 TUNING = {1: 1.7608e-14, 3: -9.0876e-10, 5: 3.8932e-05}
 TUNING_F32 = {2: 6.3623e-05}
 
-#: The published figures (boys::kFunctionTableRelativeBound and kFunctionTableRelativeBoundF32).
+#: The published figures (boys::kFunctionTableBound and kFunctionTableBoundF32).
 PUBLISHED = 3.7e-16
 PUBLISHED_F32 = 1.4e-7
 #: boys::kLargeArgumentBound, and what the documentation says of single precision on the CPU.
@@ -347,7 +347,7 @@ def short_far_bound(gamma: list[float]) -> list[float]:
 
 
 def far_bound_f32() -> list[float]:
-    """Per order, the largest relative error of SeriesFar32 (device.hpp).
+    """Per order, the largest relative error of TableFar for float (device.hpp).
 
     It holds the value as p + rest. Relative to p, `size` bounds rest and `error` what p + rest
     misses; the constants count roundings and are at or above their number.
