@@ -1,7 +1,7 @@
-# Comparing with other libraries
+# Comparison with other libraries
 
-How fast and how accurate is this library beside others, on your machine and for your x? One script answers that.
-It downloads the others into a folder outside this repository, compiles all of them with the same compiler
+The script `tools/compare_libraries.py` compares the speed and the accuracy of this library with others on the local machine.
+It downloads them into a folder outside this repository, compiles all of them with the same compiler
 options, and measures them in the same loops.
 
 ```
@@ -9,8 +9,8 @@ python3 tools/compare_libraries.py --into ../boys-comparison
 ```
 
 It needs Linux or WSL on x86-64, Python 3, git and GCC. The first run takes about ten minutes, most of it for
-compiling, which needs up to 2.5 GB of memory for each file (`--jobs 2` compiles two at a time). Let nothing else run
-while it measures. The result is `report.md` in that folder, with one table for each kind
+compiling, which needs up to 2.5 GB of memory for each file (`--jobs 2` compiles two at a time). No other program should run
+during the measurement. The result is `report.md` in that folder, with one table for each kind
 of call and each range of x, and two files for a spreadsheet, `times.csv` and `errors.csv`.
 
 On a CUDA device:
@@ -21,7 +21,7 @@ python3 tools/compare_libraries.py --into ../boys-comparison --cuda --nvcc /usr/
 
 This writes `report-cuda.md` and so on into the same folder.
 
-## What is compared
+## Libraries and methods
 
 | Name in the report | What it is | Highest order |
 | --- | --- | --- |
@@ -35,9 +35,9 @@ This writes `report-cuda.md` and so on into the same folder.
 The versions are fixed at the top of the script, and the report names them. So two runs, months apart, compare the
 same programs. To compare a newer version, change the commit there.
 
-## Choosing what is measured
+## Settings
 
-| You want | Option |
+| Setting | Option |
 | --- | --- |
 | other highest orders | `--orders 0,4,12` |
 | other x | `--x 0-20,20-200` |
@@ -48,15 +48,15 @@ same programs. To compare a newer version, change the commit there.
 | CPU: another compiler, other options | `--cxx g++-14 --cc gcc-14 --flags "-O3 -march=x86-64-v3 -maes -mpclmul"` |
 | CUDA: another compiler, other options | `--nvcc /path/to/nvcc --cuda-flags=-arch=sm_90` |
 
-The file of calls is the one of the [option probe](measuring.md#the-calls-of-your-program) with an order on every line: `order x`, and
+The file of calls is the one of the [option probe](measuring.md#calls-of-an-application) with an order on every line: `order x`, and
 an empty line after each call. Each call has one order here. FABO needs the instructions of `-maes -mpclmul`
 on the CPU, which `-march=native` includes.
 
 `--help` lists them all.
 
-## Adding a library or your own method
+## Adding a library or a method
 
-Write a type as in [Your own method](your-own-method.md) that calls the other library, and name its header:
+Write a type as in [User-defined methods](your-own-method.md) that calls the other library, and name its header:
 
 ```cpp
 // other_library.hpp, after the lines that include boys/own_method.hpp and the header of the other library
@@ -77,19 +77,19 @@ python3 tools/compare_libraries.py --into ../boys-comparison --mine other_librar
 If the other library has a call for many x, add it as `AllN`, and calls for one order as `Single` and `FixedN`. What is
 missing is made from `AllOrders`, with a loop over the x, and the report marks those times with a star. If it ends
 below order 32, say so with `static constexpr int kHighestOrder = 24;`, and it is left out above. With `--cuda` the
-type needs `DeviceAllOrders`, and `DeviceValues` for its tables ([Your own method](your-own-method.md)).
+type needs `DeviceAllOrders`, and `DeviceValues` for its tables ([User-defined methods](your-own-method.md)).
 
 A type with another name than `Mine` is given as `--mine other_library.hpp:TheName`. The files in
 `tools/compare/` are examples. `libcint.hpp` is the shortest one.
 
-## Reading the report
+## Interpreting the report
 
 - **A time is for one x**, with all the orders that the call computes. It is the shortest of many runs, which take
   turns, so that a change of the clock speed meets all methods. The report says by how much two
   separate sets of these runs differ. Differences below that mean nothing.
-- **Look at the call that you make.** A method can be the fastest for many x at once and slow for a single one, or
+- **Compare the calls that the application makes.** A method can be the fastest for many x at once and slow for a single one, or
   the other way round.
-- **Look at the errors beside the times.** This library promises a small *relative* error for every order. Some of
+- **Compare errors together with times.** This library promises a small *relative* error for every order. Some of
   the others promise a small *absolute* error, which is less work, and lose digits where F_n(x) is small: at high
   orders and large x. Whether you need them depends on your integrals. The report shows both errors.
 - **All methods are compiled into the loop** where their authors allow it. The orders are known when compiling,

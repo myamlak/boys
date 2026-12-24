@@ -1,4 +1,4 @@
-# Messages and what they mean
+# Troubleshooting
 
 **"include the coefficients of this option: its header in boys/fit_tables/, or boys/all_options.hpp"**
 You name an option other than the function table. Include the header with its numbers, for example
@@ -7,18 +7,18 @@ You name an option other than the function table. Include the header with its nu
 lacks a header.
 
 **"name boys::Default, a boys::Option, or a type with a function AllOrders(int, T, T*) for this precision"**
-What stands in the angle brackets is neither an option nor [your own method](your-own-method.md) for this
+The template argument is neither an option nor [your own method](your-own-method.md) for this
 precision. A method that has only `AllOrders(int, double, double*)` cannot compute in `float`.
 
 **"the order is from 0 to kMaxOrder"**
-The library ends at order 32.
+Orders above 32 are not supported.
 
 **No matching function for `AllOrders<4>(x, f)`**
 `f` has to be an array or a pointer of `double` or `float`. An `x` that is an integer is fine there, but `Single<4>(1)`
 is not: write `Single<4>(1.0)`.
 
 **No matching function for `AllN<4>(x, out, count)`**
-`AllN` needs a layout: `boys::ByOrder{}` or `boys::ByArgument{}` ([The calls](calls.md#which-layout)).
+`AllN` needs a layout: `boys::ByOrder{}` or `boys::ByArgument{}` ([Functions](calls.md#layouts)).
 
 **`boys_own_defaults.hpp`: no such file**
 `BOYS_OWN_DEFAULTS` is defined, but the folder of the file is not on the include path. With CMake give the path of the
@@ -46,11 +46,11 @@ which every option needs for large x. The device is full.
 Something else runs on the machine, or the processor changes its clock. Close other programs, plug in the laptop, and use
 `--seconds 120`.
 
-**The numbers differ in the last digit from another machine**
-That is normal. See [Accuracy](accuracy.md).
+**Results differ in the last digit between machines**
+This is expected. See [Accuracy](accuracy.md).
 
-**It is slow**
-See [My program is slower than I expected](speed.md).
+**The program is slower than expected**
+See the [performance guide](speed.md).
 
-If your problem is not here, open an [issue](https://github.com/myamlak/boys/issues) with the compiler, its options and
+For other problems open an [issue](https://github.com/myamlak/boys/issues) with the compiler, its options and
 the smallest program that shows it.

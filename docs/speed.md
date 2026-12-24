@@ -1,45 +1,42 @@
-# My program is slower than I expected
+# Performance guide
 
-Go through this list from the top. The first points matter most.
+The following factors determine the speed of an application that uses the library, in the order of their usual effect.
 
-1. **Did you compile for your processor?** Without `-march=native` (GCC, Clang) or `/arch:AVX2` (Visual Studio)
-   the compiler may use only what every 64-bit processor has: two doubles at a time and no fused multiply-add.
-   Did you compile with optimization at all? The library is made of small functions that only an optimizing
-   compiler puts together.
+1. **Compiler options.** Without `-march=native` (GCC, Clang) or `/arch:AVX2` (Visual C++) the compiler uses only the
+   baseline of x86-64: two doubles per register and no fused multiply-add. The library consists of small functions and
+   requires an optimizing build (`-O3`, `/O2`).
 
-2. **Do you call for one x at a time?** Collect the x first and use `AllN` or `FixedN`. For one order at many x
-   the gain is the largest.
+2. **Calls with many arguments.** `AllN` and `FixedN` fill whole vector registers. The gain over calls for one argument is
+   largest for a single order.
 
-3. **Do you know the order when you compile?** Write `boys::AllOrders<4>(x, f)` and not
-   `boys::AllOrders(n, x, f)`.
+3. **Order known at compile time.** `boys::AllOrders<4>(x, f)` is faster than `boys::AllOrders(4, x, f)`.
 
-4. **Do you compute orders you don't need?** One call with the highest order of a whole batch is simple, but
-   `AllNAtOrders` or one batch for each order can be less work.
+4. **Unneeded orders.** One call with the highest order of a mixed batch computes more than necessary. `AllNAtOrders`, or one
+   batch for each order, avoids this.
 
-5. **Do your x lie in the right layout?** A loop over the arguments wants `ByOrder`.
+5. **Layout of the results.** `ByOrder` suits a subsequent loop over the arguments, `ByArgument` one over the orders.
 
-6. **Are the arrays too large?** Calls for about 50 to 500 arguments stay in the fastest cache. A million at once
-   goes through main memory.
+6. **Size of the arrays.** Calls with about 50 to 500 arguments stay in the first-level cache.
 
-7. **Is another option faster?** [Measure](measuring.md).
+7. **Option.** The fastest one depends on the processor and the calls: see [Measuring](measuring.md).
 
-8. **Do you use [`boys::compiled`](compiled.md) or the C interface?** They cannot be compiled into your loop. Use the calls for
-   many arguments there.
+8. **Headers instead of the compiled library.** Functions of [`boys::compiled`](compiled.md) and of the C interface are not
+   inlined. They should be called with many arguments at a time.
 
-## Questions about time
+## Notes
 
-**Is there anything to pay besides the arithmetic?** No. A release build checks nothing. No call allocates memory or
-sets up a table, and with the headers there is not even a function call. The compiler chooses the option.
+**Overhead.** A release build performs no checks. No function allocates memory or initializes tables, and the option is
+selected at compile time.
 
-**Is AVX-512 always better?** Not on every processor. Define `BOYS_NO_AVX512` for the whole program to use AVX2
-inside the library, and compare.
+**AVX-512.** It is not faster on every processor. The macro `BOYS_NO_AVX512`, defined for the whole program, restricts the
+library to AVX2.
 
-**Does the order of x matter?** A little. For x ≥ 106 there is a separate formula. If large and small x follow each
-other at random in calls for one x, the processor guesses wrong now and then. `FixedN`, and `AllN` with `ByOrder`, put
-the small and the large ones together themselves, so there is no need to sort.
+**Sorting the arguments.** This is not necessary. `FixedN`, and `AllN` with `ByOrder`, group arguments below and above 106,
+where the formula changes. In calls for one argument, a random sequence of small and large arguments causes some
+mispredicted branches.
 
-**Does the accuracy cost time?** The guarantee costs little: the function table does the work that it needs and no
-more. The last digits cost more, and only `boys::MostDigits` computes them ([Accuracy](accuracy.md)).
+**Cost of the accuracy.** The default does no more work than the guarantee requires. `boys::MostDigits` computes the
+remaining digits at a higher cost ([Accuracy](accuracy.md)).
 
-**Why does compiling take so long?** The tables are large. Include only the header of the option you use.
-`boys/all_options.hpp` is for programs that compare them all.
+**Compile time.** The tables are large. Include only the header of the option in use; `boys/all_options.hpp` is meant for
+programs that compare all options.

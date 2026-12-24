@@ -1,25 +1,25 @@
-# The compiled library: every processor, C, Fortran and Python
+# Compiled library
 
 The headers are compiled for the processor that you name to the compiler. The compiled library, `boys::compiled`, contains
-the code for several instruction sets and takes the best one when it is called for the first time.
+the code for several instruction sets and selects the best one at the first call.
 
-**Take it if**
+**It is intended for**
 
-- you ship one program that has to run on different processors, or
-- your program is not written in C++.
+- binaries that have to run on different processors, and
+- programs in languages other than C++.
 
-**Take the headers otherwise.** They are faster, because the compiler puts them into your loop, and only they let you name
-an option for each call.
+**In all other cases use the headers.** They are faster because the compiler inlines them into the calling loop, and they
+allow a separate option for each call.
 
 | | Headers, `boys::boys` | Compiled library, `boys::compiled` |
 | --- | --- | --- |
 | instruction set | chosen by your compiler options | chosen at run time: AVX-512, AVX2 or baseline; NEON on ARM |
-| calls | compiled into your loop | function calls: hand over many x at a time |
+| calls | compiled into your loop | function calls: pass arrays of arguments |
 | order | a template argument or a number | a number |
 | options | one for each call | the defaults of the build |
 | accuracy | the [guarantee](accuracy.md) | the same |
 
-## Build it
+## Building
 
 ```
 cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release

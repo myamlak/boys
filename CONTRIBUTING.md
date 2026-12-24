@@ -1,12 +1,12 @@
-# Working on boys
+# Contributing
 
 Bug reports, measurements from other machines, corrections of the documentation and new options are all welcome. For a
 question or an idea open an [issue](https://github.com/myamlak/boys/issues).
 
 - [Build and test](#build-and-test)
-- [Before you open a pull request](#before-you-open-a-pull-request)
-- [Where things are](#where-things-are)
-- [How to add something](#how-to-add-something)
+- [Pull requests](#pull-requests)
+- [Structure of the repository](#structure-of-the-repository)
+- [Extending the library](#extending-the-library)
 - [Rules](#rules)
 
 ## Build and test
@@ -43,7 +43,7 @@ ctest --test-dir build -R "calls_avx2_0|accuracy_avx2_0" --output-on-failure
 
 `<set>` is `baseline`, `avx2` or `avx512`.
 
-## Before you open a pull request
+## Pull requests
 
 1. The tests pass. On GitHub they run on every platform but a GPU. So if `boys/device.hpp`, `boys/function_table.hpp`,
    `boys/fits.hpp`, `boys/cuda.hpp` or a table changed, run `cuda_0` to `cuda_2` on a device and say so in the request.
@@ -70,7 +70,7 @@ ctest --test-dir build -R "calls_avx2_0|accuracy_avx2_0" --output-on-failure
 All jobs of `.github/workflows/ci.yml` have to pass. In the settings of the repository they are the required checks of
 the branch `main`. Whoever renames a job changes them there, too.
 
-## Where things are
+## Structure of the repository
 
 | | |
 | --- | --- |
@@ -87,13 +87,13 @@ the branch `main`. Whoever renames a job changes them there, too.
 | `tools/` | the programs that write the tables and prove the bounds, and the comparison with other libraries |
 | `docs/` | short pages that answer one question each. The README links to all of them |
 
-[How it works](docs/how-it-works.md) explains the methods. Read it before the code.
+[Algorithms](docs/how-it-works.md) explains the methods. Read it before the code.
 
 A call goes through few steps. `boys::AllN<4>(x, out, count, ByOrder{})` in `boys.hpp` finds the default option, checks
 the order in a debug build, and calls `AllNByOrder`. This sorts the arguments by the size of x and hands them,
 one register at a time, to `function_table.hpp` or `fits.hpp`. All of it is compiled into the caller.
 
-## How to add something
+## Extending the library
 
 **A method.** Try it outside the library first, as [your own method](docs/your-own-method.md): one function is enough
 to measure its errors and to compare its speed with every option.

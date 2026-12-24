@@ -1,6 +1,6 @@
-# The calls
+# Functions
 
-All calls are in `boys/boys.hpp`, in the namespace `boys`.
+All functions are in `boys/boys.hpp`, in the namespace `boys`.
 
 | Call | writes |
 | --- | --- |
@@ -12,12 +12,12 @@ All calls are in `boys/boys.hpp`, in the namespace `boys`.
 | `AllNAtOrders(n, x, out, count, ByOrder{})` | `out[k * count + i]` = F_k(x[i]) for k = 0 to n[i] |
 | `AllNAtOrders(n, x, out, count, ByArgument{stride})` | `out[i * stride + k]` = F_k(x[i]) for k = 0 to n[i] |
 
-## Do you know the order when you compile?
+## Orders at compile time and at run time
 
-Then write it in the angle brackets. The compiler leaves out everything that depends on it. An integral
+An order known at compile time is a template argument, and the compiler generates code for it alone. An integral
 program with one function for each class of integrals usually knows it.
 
-If not, the order is the first argument, and everything else is the same:
+An order known only at run time is the first argument. Everything else is the same:
 
 ```cpp
 #include <boys/boys.hpp>
@@ -30,13 +30,13 @@ double one = boys::Single(n, x);
 if (one != f[4] && (one - f[4]) * (one - f[4]) > 1e-28 * one * one) return 1;
 ```
 
-## One x at a time or many?
+## Arrays of arguments
 
-Hand over as many x as you have at hand. For four or eight arguments at once the library can fill a whole
+Pass as many arguments in one call as are available. For four or eight arguments at once the library can fill a whole
 vector register. Between 50 and a few hundred arguments in one call is a good size: larger arrays leave the
 fastest cache.
 
-## Which layout?
+## Layouts
 
 For three arguments and orders 0 to 2:
 
@@ -45,12 +45,12 @@ ByOrder       F0(x0) F0(x1) F0(x2) | F1(x0) F1(x1) F1(x2) | F2(x0) F2(x1) F2(x2)
 ByArgument    F0(x0) F1(x0) F2(x0) | F0(x1) F1(x1) F2(x1) | F0(x2) F1(x2) F2(x2)
 ```
 
-Take `ByOrder` if your next loop runs over the arguments, which compilers can put into vector registers.
-Take `ByArgument` if you work on one argument after the other. `ByArgument{stride}` leaves a gap after each
+Use `ByOrder` if the next loop runs over the arguments, which compilers can put into vector registers.
+Use `ByArgument` if the arguments are processed one after the other. `ByArgument{stride}` leaves a gap after each
 argument, so that every row can start on a cache line. `AllNAtOrders` always needs the stride, at least the largest
 order plus one, because its orders stand in an array.
 
-## Rules
+## Preconditions and special values
 
 - n is from 0 to 32, and x is not negative and not NaN. The calls do not check this in a release build.
   `boys/checked.hpp` has the same calls with a check, also for an order known when compiling. They return a status:

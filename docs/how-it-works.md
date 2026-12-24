@@ -1,6 +1,6 @@
-# How it works
+# Algorithms
 
-## The function table, the default
+## Function table (default)
 
 F_n(x) falls smoothly, and its derivative is the next order with the other sign: F_n′(x) = −F_(n+1)(x). So the Taylor
 series around a point c needs nothing but the values of higher orders there:
@@ -12,11 +12,11 @@ is never farther away than 1/32, so seven terms are enough: the value itself and
 1/6, … are changed a little, so that they also carry most of the next two terms. One set of factors serves all orders
 and all intervals.
 
-This is accurate because nothing is large: the first term is almost the whole value, and what follows is small. No
+The sum is well conditioned: the first term is almost the whole value, and what follows is small. No
 order is computed from another one, and there is no exponential. A processor can compute four or eight orders at the
 same time, because they do the same steps with neighbouring numbers of the table.
 
-## Large x
+## Large arguments
 
 From x = 106 on, exp(−x) is so small that
 
@@ -29,7 +29,7 @@ order 8. All options do this.
 With `Digits::kMost` it carries along what each rounding leaves out. That keeps every x within 3.7·10⁻¹⁶ and takes
 several times as long.
 
-## Many x together
+## Vectorization over arguments
 
 A call for one x puts neighbouring orders into a vector register. The calls `FixedN` and `AllN` with `ByOrder` put
 neighbouring arguments there instead, so that every register is full at any order. The fits with `Pack::kOrders` are
@@ -39,7 +39,7 @@ every option.
 Arguments of one kind, for the table or for the formula for large x, are computed as they stand. Where the kinds are
 mixed, the library takes 64 arguments, sorts them by kind, and writes each value to its place.
 
-## The fits
+## Fitted options
 
 The other options replace the table for x < 32 by polynomials, or quotients of polynomials, that are fitted to F_n in
 intervals. For high orders the fit is made for exp(x) F_n(x), which changes much less within an interval. So the error
@@ -62,7 +62,7 @@ last roundings leave out. The table and the fits for single precision are shorte
 corrections there, too, and the polynomials have 4, 5 or 9 coefficients for the three widths of the intervals instead
 of 7, 10 or 14.
 
-## Where the code is
+## Source files
 
 | File in `include/boys` | |
 | --- | --- |

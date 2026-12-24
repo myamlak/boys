@@ -1,23 +1,23 @@
-# Choosing an option
+# Options
 
-## Do I have to?
+The library contains several algorithms for the Boys function, called options. They all satisfy the same
+[error bounds](accuracy.md) and differ in speed and in the size of their tables.
 
-No. The default is the **function table**. On the processors we know it is the fastest or nearly the fastest for most
-calls. Go on reading if the Boys function takes a visible part of your program's time, or if you use a GPU.
+The default is the **function table**, which is the fastest or nearly the fastest option for most calls on the processors
+tested so far. A different choice can be worthwhile if the Boys function takes a considerable part of the run time, and on
+GPUs.
 
-All options are equally safe: they have the same [guarantee](accuracy.md). Only the time decides.
-
-## Let the library choose
+## Automatic selection
 
 ```
 boys_probe --write boys_own_defaults.hpp
 cmake ... -DBOYS_OWN_DEFAULTS=/path/to/boys_own_defaults.hpp
 ```
 
-measures all options and makes the fastest ones the defaults of your program. [Measuring](measuring.md) shows it step by
-step.
+The first command measures all options and writes the fastest ones to a file. The second makes them the defaults of the
+program. [Measuring](measuring.md) describes the procedure in detail.
 
-## Name an option yourself
+## Manual selection
 
 An option is a type. Name it in the call, and include its coefficients:
 
@@ -33,13 +33,12 @@ double out[9 * 100];
 boys::AllN<8, Mine>(x, out, 100, boys::ByOrder{});
 ```
 
-If you forget the header, the compiler tells you. `boys/all_options.hpp` includes all of them.
+A missing header is reported by the compiler. `boys/all_options.hpp` includes all of them.
 
 `boys::WithPack`, `boys::WithPartition` and so on change one setting of an option:
 `boys::WithPack<boys::Pack::kOrders, Mine>`.
 
-To make an option your default without the probe, write the file of defaults yourself. It needs one line for each kind of
-call that you want to change:
+The file of defaults can also be written by hand. It contains one specialization for each kind of call to be changed:
 
 ```c++
 // boys_own_defaults.hpp
@@ -53,7 +52,7 @@ template <> struct boys::DefaultOption<boys::Target::kCpu, double, boys::Call::k
 };
 ```
 
-## What the settings mean
+## Settings
 
 | Setting | Choices | What it changes |
 | --- | --- | --- |
@@ -74,6 +73,6 @@ template <> struct boys::DefaultOption<boys::Target::kCpu, double, boys::Call::k
 `boys::MostDigits` is short for the function table with `Digits::kMost`. The probe measures it, too, so you see what the
 last digits cost.
 
-**Rules of thumb.** Small tables are good when your program fills the caches itself. `kArguments` is good for
+**Guidelines.** Small tables are preferable when the application fills the caches with other data. `kArguments` suits
 high orders. On GPUs in single precision the fits with a recursion are often much faster than the function
-table. [Measuring](measuring.md) beats every rule of thumb.
+table. A [measurement](measuring.md) is more reliable than any guideline.

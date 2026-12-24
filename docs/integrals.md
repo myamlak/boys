@@ -1,9 +1,9 @@
-# Integrals, recipe by recipe
+# Molecular integrals
 
 Each recipe is a complete piece of code. All of them are compiled and run whenever the library changes.
 Lengths are in bohr, energies in hartree, and the Gaussians have no norm.
 
-## The one idea behind all of them
+## Common principle
 
 The product of two Gaussians with the exponents a and b at the points A and B is one Gaussian:
 
@@ -22,7 +22,7 @@ After that every Coulomb integral has the form *factor* · F_n(α R²):
 The nucleus of finite size is a Gaussian charge of total 1. Its factor is that of the point nucleus times
 √(z / (p + z)).
 
-## Attraction to a nucleus
+## Nuclear attraction
 
 (a| 1/r_C |b) = 2π/p · exp(−a b/p · |A−B|²) · F_0(p |P−C|²)
 
@@ -43,7 +43,7 @@ std::printf("%.12f\n", value);
 [hydrogen_molecule.cpp](../examples/hydrogen_molecule.cpp) uses this and the next recipe for a complete
 Hartree-Fock energy.
 
-## Repulsion of two electrons
+## Electron repulsion
 
 (ab|cd) = 2π^(5/2) / (p q √(p+q)) · factors · F_0(p q/(p+q) |P−Q|²)
 
@@ -95,7 +95,7 @@ An integral with the total angular momentum L needs F_0 to F_L at one x. The rec
 [electron_repulsion.cpp](../examples/electron_repulsion.cpp) is a complete contracted shell quartet for any
 angular momenta. Gradients and Hessians need L + 1 and L + 2.
 
-## Long-range and short-range Coulomb
+## Range-separated Coulomb interaction
 
 Range-separated functionals replace 1/r by erf(ωr)/r. Only α and the factor change:
 α_ω = α ω²/(α + ω²), and the integral gets the factor √(ω²/(α + ω²)). The short range is the full integral
@@ -131,7 +131,7 @@ std::printf("%.12f\n", shortRange);
 When ω is small and the distance is short, the difference in the last step loses digits. Compute the short
 range directly then, if you need it to full accuracy.
 
-## Is that all it is used for?
+## Other applications
 
 The same function gives the error function: F_0(x) = ½ √(π/x) erf(√x). So `boys::FixedN<0>` computes erf for
 an array of numbers in vector registers.

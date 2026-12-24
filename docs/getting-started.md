@@ -1,12 +1,13 @@
 # Getting started
 
-## 1. Get the headers
+## Installation
 
-The library is the folder `include/boys`. Any of these ways is fine.
+The library consists of the headers in `include/boys`. There are three ways to use it.
 
-**Copy it** into your project and add the folder above it to the include path. Nothing has to be built.
+**As a copy.** Copy the directory into the project and add its parent directory to the include path. Nothing has to be
+built.
 
-**Fetch it with CMake:**
+**With CMake's FetchContent:**
 
 ```cmake
 include(FetchContent)
@@ -15,10 +16,10 @@ FetchContent_MakeAvailable(boys)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
 
-**Install it** once and find it from every project:
+**Installed**, for use by several projects:
 
 ```
-cmake -S boys -B build -DCMAKE_INSTALL_PREFIX=/where/you/like -DBOYS_BUILD_TESTS=OFF -DBOYS_BUILD_PROBE=OFF
+cmake -S boys -B build -DCMAKE_INSTALL_PREFIX=/path/to/prefix -DBOYS_BUILD_TESTS=OFF -DBOYS_BUILD_PROBE=OFF
 cmake --build build
 cmake --install build
 ```
@@ -28,22 +29,22 @@ find_package(boys 6 REQUIRED)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
 
-Tell your project where it is: `cmake -S . -B build -DCMAKE_PREFIX_PATH=/where/you/like`.
+The project finds it with `cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/prefix`.
 
-## 2. Tell the compiler what your processor can do
+## Compiler options
 
-| | for the machine you compile on | for any machine from about 2015 on |
+| | for the local machine | for most x86-64 processors since about 2015 |
 | --- | --- | --- |
 | GCC, Clang | `-O3 -march=native` | `-O3 -march=x86-64-v3` |
 | Visual Studio | `/O2 /arch:AVX2` or `/arch:AVX512` | `/O2 /arch:AVX2` |
-| ARM | `-O3 -mcpu=native` | nothing: every 64-bit ARM processor has NEON |
+| ARM | `-O3 -mcpu=native` | none: every 64-bit ARM processor has NEON |
 
-The library works without these options, only slower. The accuracy is the same.
+Without these options the library is slower but equally accurate.
 
-**Do you ship one program to many different machines?** Then link [the compiled library](compiled.md) instead. It
-contains the code for several instruction sets and chooses at run time.
+Programs distributed as one binary for different processors can use the [compiled library](compiled.md), which contains
+code for several instruction sets and selects one at run time.
 
-## 3. Compute
+## A first program
 
 ```cpp
 #include <boys/boys.hpp>
@@ -62,9 +63,9 @@ int main() {
 }
 ```
 
-## Where to go from here
+## Further reading
 
-- [Which call fits](calls.md), and how the results lie in memory
-- [Integrals, recipe by recipe](integrals.md)
-- [Measuring](measuring.md), when speed matters
-- [Everything at a glance](overview.md): all headers, settings and limits
+- [Functions](calls.md): interface and array layouts
+- [Molecular integrals](integrals.md)
+- [Measuring](measuring.md): benchmarks and the selection of options
+- [Reference](overview.md): headers, settings and limits

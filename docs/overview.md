@@ -1,6 +1,6 @@
-# Everything at a glance
+# Reference
 
-All headers, settings and limits on one page.
+Headers, settings and limits of the library.
 
 ## Limits
 
@@ -18,29 +18,29 @@ All headers, settings and limits on one page.
 
 ## Headers
 
-| `#include <boys/...>` | What it is for | Page |
+| `#include <boys/...>` | Purpose | Page |
 | --- | --- | --- |
-| `boys.hpp` | all calls on the processor | [The calls](calls.md) |
-| `checked.hpp` | the same calls with a check of the arguments | [The calls](calls.md#rules) |
-| `cuda.hpp` | the tables on a CUDA device, and calls for whole arrays | [On a GPU](gpu.md) |
-| `device.hpp` | the calls inside your CUDA kernel | [On a GPU](gpu.md) |
-| `compiled.hpp`, `boys.h` | the compiled library in C++ and in C | [The compiled library](compiled.md) |
-| `options.hpp` | the options and the guaranteed bounds | [Choosing an option](choosing-an-option.md) |
-| `fit_tables/*.hpp`, `all_options.hpp` | the coefficients of one option, and of all | [Choosing an option](choosing-an-option.md#name-an-option-yourself) |
-| `every_option.hpp` | a loop over all options | [Measuring](measuring.md#your-own-loop) |
+| `boys.hpp` | all calls on the processor | [Functions](calls.md) |
+| `checked.hpp` | the same calls with a check of the arguments | [Functions](calls.md#preconditions-and-special-values) |
+| `cuda.hpp` | the tables on a CUDA device, and calls for whole arrays | [CUDA](gpu.md) |
+| `device.hpp` | the calls inside your CUDA kernel | [CUDA](gpu.md) |
+| `compiled.hpp`, `boys.h` | the compiled library in C++ and in C | [Compiled library](compiled.md) |
+| `options.hpp` | the options and the guaranteed bounds | [Options](choosing-an-option.md) |
+| `fit_tables/*.hpp`, `all_options.hpp` | the coefficients of one option, and of all | [Options](choosing-an-option.md#manual-selection) |
+| `every_option.hpp` | a loop over all options | [Measuring](measuring.md#a-complete-loop) |
 | `accuracy.hpp` | measuring errors | [Measuring](measuring.md#errors) |
-| `reference.hpp` | values of 28 digits | [Your own method](your-own-method.md) |
-| `own_method.hpp` | your own method in the calls of the library | [Your own method](your-own-method.md) |
+| `reference.hpp` | values of 28 digits | [User-defined methods](your-own-method.md) |
+| `own_method.hpp` | your own method in the calls of the library | [User-defined methods](your-own-method.md) |
 | `version.hpp` | `boys::kVersion` | |
 
-The other headers belong to the inside of the library.
+The other headers are internal.
 
-## Settings for CMake
+## CMake variables
 
-What another project gets with `add_subdirectory` or `FetchContent` is only the headers. Everything else is off there and
-on when the library is built by itself.
+With `add_subdirectory` or `FetchContent` a project gets only the headers. The other parts are off by default there, and on
+when the library is built by itself.
 
-| Variable | What it does |
+| Variable | Effect |
 | --- | --- |
 | `BOYS_OWN_DEFAULTS=<file>` | takes the default options from this file, which the [option probe](measuring.md) writes |
 | `BOYS_BUILD_COMPILED` | builds [the compiled library](compiled.md), `boys::compiled` |
@@ -53,7 +53,7 @@ on when the library is built by itself.
 
 Targets: `boys::boys` (headers) and `boys::compiled`.
 
-## Settings for the compiler
+## Compiler options and macros
 
 | | |
 | --- | --- |
@@ -68,5 +68,5 @@ Give both macros to every source file of a program, or to none.
 | | |
 | --- | --- |
 | `boys_probe`, `boys_probe_cuda` | measure every option and write the defaults ([Measuring](measuring.md)) |
-| `tools/compare_libraries.py` | compares with other libraries ([Comparing](comparing.md)) |
+| `tools/compare_libraries.py` | compares with other libraries ([Comparison](comparing.md)) |
 | `examples/` | [complete programs](examples.md) |

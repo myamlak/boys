@@ -1,23 +1,23 @@
 # Measuring
 
-Everything the library offers can be measured on your machine: how fast, how accurate, and for your own calls. This page
-shows how, from the simplest measurement to the most special one.
+This page describes how to measure the speed and the errors of the library on a given machine, for standard calls and for
+those of an application.
 
-| Question | Measure with |
+| Quantity | Method |
 | --- | --- |
-| Which option is fastest on my processor? | [the option probe](#the-option-probe) |
-| Which option is fastest on my GPU? | [the option probe for CUDA](#on-a-gpu) |
-| Which option is fastest for the calls that my program really makes? | [a file of its calls](#the-calls-of-your-program) |
-| Which option makes my whole loop fastest? | [your own loop](#your-own-loop) |
-| How large are the errors on my machine? | [errors](#errors) |
-| How good is a method that I wrote? | [your own method](#your-own-method) |
-| How does the library compare with others? | [other libraries](#other-libraries) |
+| Fastest option on a processor | [option probe](#the-option-probe) |
+| Fastest option on a GPU | [option probe for CUDA](#on-a-gpu) |
+| Fastest option for the calls of an application | [recorded or described calls](#calls-of-an-application) |
+| Effect of the options on a complete loop | [measuring a loop](#a-complete-loop) |
+| Errors on the local machine | [error measurement](#errors) |
+| Speed and errors of a user-defined method | [user-defined methods](#user-defined-methods) |
+| Speed and errors of other libraries | [comparison](#other-libraries) |
 
 ## The option probe
 
 `boys_probe` measures every option in every kind of call.
 
-**1. Build it.** It is compiled for the processor of this machine.
+**1. Build.** The probe is compiled for the processor of this machine.
 
 ```
 git clone https://github.com/myamlak/boys.git
@@ -27,13 +27,13 @@ cmake --build build --parallel --target boys_probe
 
 With the generator for Visual Studio add `--config Release` to the last line.
 
-**2. Run it** with nothing else running. It takes half a minute.
+**2. Run.** It takes half a minute. No other program should run at the same time.
 
 ```
 build/probe/boys_probe
 ```
 
-**3. Read it.** There is one line for each kind of call and precision:
+**3. Interpret the output.** There is one line for each kind of call and precision:
 
 ```
 call                    best option                                   ns per x  function table
@@ -46,7 +46,7 @@ fixed-n         float   uniform horner orders                             2.02  
 - Another option counts as the best only if it is faster than the function table by more than 5 percent, and by more
   than the times change while measuring.
 
-**4. Use it.** This writes the best options into a file that makes them the defaults of your program:
+**4. Apply the result.** This writes the best options into a file that makes them the defaults of your program:
 
 ```
 build/probe/boys_probe --write boys_own_defaults.hpp
@@ -56,11 +56,11 @@ cmake -S my_program -B my_build -DBOYS_OWN_DEFAULTS=/path/to/boys_own_defaults.h
 Your program does not change. Without CMake, define the macro `BOYS_OWN_DEFAULTS=1` and put the file on the include
 path. Do the same for every source file of the program.
 
-### Other things to ask the probe
+### Settings of the probe
 
-| You want | Setting |
+| Effect | Setting |
 | --- | --- |
-| the times of all options, not just the best | `--all` |
+| times of all options, not only the best | `--all` |
 | a table for a spreadsheet | `--csv times.csv` |
 | more reliable times | `--seconds 120` |
 | only some calls, only one precision | `--calls all-n,single`, `--precision fp64` |
@@ -68,12 +68,12 @@ path. Do the same for every source file of the program.
 
 `boys_probe --help` lists everything.
 
-## The calls of your program
+## Calls of an application
 
-The best option depends on the orders, on x, on how many x come together, and on what else is in the caches. So measure
-what your program does.
+The best option depends on the orders, on x, on how many x come together, and on what else is in the caches. The measurement
+should therefore reproduce the calls of the application.
 
-**The best way is a file of its calls.** Let your program write one line `order x` for each argument, and an empty line
+**Recorded calls** are the most accurate way. Let the program write one line `order x` for each argument, and an empty line
 after each call:
 
 ```cpp
@@ -86,10 +86,10 @@ boys_probe --calls-file calls.txt
 
 A file without empty lines counts as one call. With `--count 64` it is divided into calls of 64.
 
-**Or describe the calls.** What you do not say stays at the default: orders 0 to 32, x evenly spread between 0 and 60,
+**Described calls.** Settings that are not given keep their defaults: orders 0 to 32, x evenly spread between 0 and 60,
 and 64 arguments in one call (65536 on a GPU).
 
-| What your program does | Setting |
+| Property of the calls | Setting |
 | --- | --- |
 | orders 0 to 4, mostly 2 | `--orders 0:1,1:3,2:6,3:3,4:1` |
 | x between 0 and 40, evenly spread | `--x 0-40` |
@@ -98,12 +98,12 @@ and 64 arguments in one call (65536 on a GPU).
 | 512 KiB of other data between two calls | `--other-data 512` |
 | values of one argument together | `--layout argument` |
 
-**Two things are set when the probe is built,** because they change its code:
+**Two settings are made when the probe is built,** because they change its code:
 
 | | CMake variable |
 | --- | --- |
-| your program knows the order when it is compiled | `-DBOYS_PROBE_ORDER=4` |
-| the compiler options of your program | `-DBOYS_PROBE_FLAGS="-O3;-march=x86-64-v3"`, and for a GPU `-DCMAKE_CUDA_FLAGS="..."` |
+| the order is known at compile time | `-DBOYS_PROBE_ORDER=4` |
+| the compiler options of the application | `-DBOYS_PROBE_FLAGS="-O3;-march=x86-64-v3"`, and for a GPU `-DCMAKE_CUDA_FLAGS="..."` |
 
 If your project adds the library with `add_subdirectory` or `FetchContent`, set `BOYS_BUILD_PROBE=ON` there. The probe
 then gets your project's compiler options.
@@ -128,9 +128,9 @@ The times are those of complete kernels: their start, reading x, the library, an
   `all-orders` it adds up the orders and writes one number.
 - `--other-data` works for these two. The time for reading the data is measured alone and subtracted.
 
-## Your own loop
+## A complete loop
 
-Sometimes only the time of the complete integral counts.
+The deciding quantity can be the time of a complete integral loop.
 [measure_my_loop.cpp](../examples/measure_my_loop.cpp) runs a loop with every option and sorts the times. Copy it,
 replace the function `PotentialOfCharges` by yours, and compile it as you compile your program:
 
@@ -144,8 +144,8 @@ gets the options from `boys::ForEachOption` in `boys/every_option.hpp`.
 
 ## Errors
 
-The [bounds](accuracy.md) are proved, so there is nothing you have to measure. To see the errors on your machine, let
-`boys/accuracy.hpp` compare all kinds of calls with values of 28 digits:
+The [bounds](accuracy.md) are proved, so a measurement is not required. `boys/accuracy.hpp` determines the errors on the
+local machine by comparing all kinds of calls with values of 28 digits:
 
 ```cpp
 #include <boys/accuracy.hpp>
@@ -168,9 +168,9 @@ ctest --test-dir build -R accuracy --verbose
 
 On a GPU, build with `-DBOYS_BUILD_CUDA=ON` and run `ctest --test-dir build -R cuda_ --verbose`.
 
-## Your own method
+## User-defined methods
 
-A method that you wrote ([Your own method](your-own-method.md)) can be measured like an option:
+A user-defined method ([User-defined methods](your-own-method.md)) can be measured like an option:
 
 - **its speed** beside all options: `-DBOYS_PROBE_METHODS=/path/to/my_method.hpp` when you build the probe,
 - **its errors**: `boys::accuracy::Of<MyMethod, double>()`,
@@ -183,9 +183,9 @@ python3 tools/compare_libraries.py --into ../boys-comparison
 ```
 
 downloads FABO, Libint, libcint and others, and measures the times and errors of all of them in the same loops. It needs
-Linux or WSL on x86-64. [Comparing with other libraries](comparing.md) has the details.
+Linux or WSL on x86-64. [Comparison with other libraries](comparing.md) has the details.
 
-## How to get times you can trust
+## Reliable timings
 
 1. **Close other programs,** plug in the laptop, and let it cool down before a long measurement.
 2. **Look at the column *change* of `--all`.** It says how far the first and the second half of the measurement are
@@ -195,4 +195,4 @@ Linux or WSL on x86-64. [Comparing with other libraries](comparing.md) has the d
 4. **Every time is the shortest of many runs,** and the options take turns. So a short disturbance does no harm.
 5. **For x ≥ 32 all options do the same.** If most of your x are there, all times are alike, and the default is right.
 6. **Your program has other data in the caches.** An option with large tables can win in the probe and lose in the
-   program. `--other-data`, or [your own loop](#your-own-loop), shows it.
+   program. `--other-data`, or [your own loop](#a-complete-loop), shows it.

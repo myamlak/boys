@@ -17,4 +17,4 @@ Each file in `examples/` is a complete program. CMake builds them with the libra
 | [from_c.c](../examples/from_c.c), [from_fortran.f90](../examples/from_fortran.f90), [from_python.py](../examples/from_python.py) | the compiled library from other languages |
 
 The two CUDA programs need `-DBOYS_BUILD_CUDA=ON`, and the one in Fortran `-DBOYS_BUILD_FORTRAN_EXAMPLE=ON`.
-`from_python.py` gets the path of the shared library as its argument ([The compiled library](compiled.md)).
+`from_python.py` gets the path of the shared library as its argument ([Compiled library](compiled.md)).

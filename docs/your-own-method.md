@@ -1,10 +1,10 @@
-# Your own method
+# User-defined methods
 
-You have an idea for computing the Boys function, or a kernel made for your problem. Then write that one function
-and take everything else from the library: the other calls, the large x, the measurement of errors, and the
-comparison with every option on your machine.
+An application can add its own method for the Boys function, for example a kernel specialized for its problem. It provides
+one function. The library supplies the rest: the other calls, the formula for large arguments, the measurement of errors,
+and the comparison with all options.
 
-## Write a type with one function
+## Defining a method
 
 ```cpp
 #include <boys/accuracy.hpp>
@@ -50,10 +50,10 @@ The library makes `Single`, `FixedN`, `AllN` and `AllNAtOrders` from this functi
 of them, for example with vector registers, add it to the type. The library then calls yours. The list of all
 members is at the top of `boys/own_method.hpp`.
 
-It costs nothing at run time: the compiler decides which function is called. Mark a short function
+There is no overhead at run time, because the function is selected at compile time. Mark a short function
 `BOYS_FORCE_INLINE`, so that the order becomes a constant in it.
 
-## How accurate is it?
+## Measuring the errors
 
 `boys::accuracy::Of<Series, double>()` makes every kind of call, in both layouts, with several thousand x in each range,
 compares with values of 28 digits, and says where the largest error was:
@@ -71,7 +71,7 @@ ranges of x, the highest order and the number of arguments.
 **The guarantee of the library does not cover your method.** What you get here is the largest error met, and not a
 proof.
 
-## How fast is it?
+## Measuring the speed
 
 Put the type into a header, and name it there for the probe:
 
@@ -91,7 +91,7 @@ wins, `--write` makes it the default. For that the header has to include `boys/o
 
 [my_method.hpp](../examples/my_method.hpp) is a complete one, with a table.
 
-## In a CUDA kernel
+## CUDA
 
 Add a function for the device, and the values it reads if it has any:
 
@@ -116,7 +116,7 @@ After that `boys::device` and `boys::cuda` use it like an option, and `boys_prob
 compute an array with `boys::cuda::AllN`, copy it back and compare with `boys::reference::AllOrders`, as
 `tests/accuracy_cuda.cu` does.
 
-## Parts you can use
+## Building blocks
 
 These are for the processor and not for a CUDA kernel. A kernel can read the function table as `tables.function`.
 
