@@ -25,6 +25,7 @@ import datetime
 import os
 import pathlib
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -132,7 +133,7 @@ def write_compared(path, libraries, mine, orders, cuda):
     lines = ["// Written by tools/compare_libraries.py", "#pragma once", "#include <utility>"]
     if not cuda:
         lines.append(f'#include "{HERE / "at_run_time.hpp"}"')
-    if "fabo" in libraries:
+    if "fabo" in libraries:  # "published" takes FABO's files and not its tables
         # The table of each order, and that of 24 for the calls whose order is known at run time.
         tables = {order for order in orders if order <= 24} | {24}
         lines += [f"#include <fast_boys/models/data_0_{order}.h>" for order in sorted(tables)]
@@ -142,7 +143,7 @@ def write_compared(path, libraries, mine, orders, cuda):
               f"using Orders = std::integer_sequence<int, {', '.join(map(str, orders))}>;"]
     lines += ["template <int kOrder> struct OthersAt {"]
     known = [(kind, library[4]) for library in libraries.values() for kind in library[2]]
-    known += [(kind, 32) for _, kind in mine]
+    known += [(kind, 32) for _, kind in mine]  # one with a smaller kHighestOrder is left out there
     tops = sorted({top for _, top in known} | {32})
     lines.append("    static auto List() {")
     previous = -1
@@ -162,7 +163,7 @@ def write_compared(path, libraries, mine, orders, cuda):
 
 def build(arguments, into, orders, include, sources, link):
     made = into / "made"
-    flags = arguments.flags.split()
+    flags = shlex.split(arguments.flags)
     objects = []
     for source, more in sources:
         target = made / f"{source.parent.name}-{source.stem}.o"
@@ -171,7 +172,7 @@ def build(arguments, into, orders, include, sources, link):
     program = made / ("compare_cuda" if arguments.cuda else "compare_cpu")
     folders = [REPO / "include", made / "include", *include]
     if arguments.cuda:
-        run(arguments.nvcc, "-std=c++20", "-O3", "--expt-relaxed-constexpr", *arguments.cuda_flags.split(),
+        run(arguments.nvcc, "-std=c++20", "-O3", "--expt-relaxed-constexpr", *shlex.split(arguments.cuda_flags),
             *(f"-I{folder}" for folder in folders), HERE / "compare.cu", "-o", program)
     else:
         compiler = [arguments.cxx, "-std=c++20", "-DNDEBUG", "-DHWY_COMPILE_ONLY_STATIC", *flags,
@@ -182,7 +183,7 @@ def build(arguments, into, orders, include, sources, link):
         with concurrent.futures.ThreadPoolExecutor(arguments.jobs) as pool:
             for done in [pool.submit(run, *command) for command in reversed(commands)]:
                 done.result()
-        run(arguments.cxx, *flags, *(command[-1] for command in commands), *objects, *link, *arguments.link.split(),
+        run(arguments.cxx, *flags, *(command[-1] for command in commands), *objects, *link, *shlex.split(arguments.link),
             "-o", program)
     return program
 
@@ -192,6 +193,23 @@ def output_of(*command):
         return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return ""
+
+
+def compiler_version(arguments):
+    lines = output_of(arguments.nvcc if arguments.cuda else arguments.cxx, "--version").splitlines()
+    if arguments.cuda:
+        lines = [line for line in lines if "release" in line]
+        return "nvcc: " + lines[0] if lines else ""
+    return lines[0] if lines else ""
+
+
+def files_at_once():
+    """How many files to compile at the same time: one for each core, and 2.5 GB of free memory for each."""
+    free = 0
+    for line in pathlib.Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+        if line.startswith("MemAvailable"):
+            free = int(line.split()[1]) * 1024
+    return max(1, min(len(os.sched_getaffinity(0)), int(free / 2.5e9)))
 
 
 def machine():
@@ -208,21 +226,22 @@ def table(head, rows):
 
 def report(arguments, libraries, lines, into):
     end = "-cuda" if arguments.cuda else ""
+    # Of the calls that a method has no version of its own for, the last number is 1.
     times = [line[1:] for line in lines if line[0] == "time"]
+    derived = {(row[0], row[3]) for row in times if row[6:] == ["1"]}
+    times = [row[:6] + ["no" if (row[0], row[3]) in derived else "yes"] for row in times]
     errors = [line[1:] for line in lines if line[0] == "error"]
     device = [line[1] for line in lines if line[0] == "machine"]
     for name, head, rows in (
-            ("times", ["call", "order", "x", "method", "ns_per_argument", "change_percent"], times),
+            ("times", ["call", "order", "x", "method", "ns_per_argument", "change_percent", "own_version"], times),
             ("errors", ["order", "x", "method", "relative", "absolute", "worst_n", "worst_x"], errors)):
         with open(into / f"{name}{end}.csv", "w", newline="", encoding="utf-8") as file:
             csv.writer(file).writerows([head, *rows])
     methods = list(dict.fromkeys(row[3] for row in times))
-    compiler = output_of(arguments.nvcc if arguments.cuda else arguments.cxx, "--version")
-    compiler = compiler.splitlines()[-2 if arguments.cuda else 0] if compiler else ""
     commit = output_of("git", "-C", str(REPO), "describe", "--always", "--dirty", "--tags") or "not a git checkout"
     text = ["# Comparison of libraries for the Boys function", "",
             f"- {datetime.date.today()}, {device[0] if device else machine()}",
-            f"- {compiler}, {'-O3 ' + arguments.cuda_flags if arguments.cuda else arguments.flags}",
+            f"- {compiler_version(arguments)}, {'-O3 ' + arguments.cuda_flags if arguments.cuda else arguments.flags}",
             f"- boys: {commit}"]
     for name in dict.fromkeys(source for library in libraries.values() for source in library[0]):
         address, commit, tag = SOURCES[name]
@@ -230,6 +249,9 @@ def report(arguments, libraries, lines, into):
     unrest = max((float(row[5]) for row in times), default=0.0)
     text += ["", "Times are nanoseconds for one argument x with all the orders the call computes, the shortest of "
              f"many. The first and the second half of the runs differ by up to {unrest:.0f} %.", ""]
+    if derived:
+        text += ["\\* The method has no version of its own for this call. It is made from its call for all orders at one "
+                 "x, so one order costs as much as all, and many x as much as a loop over them.", ""]
     for call in dict.fromkeys(row[0] for row in times):
         for where in dict.fromkeys(row[2] for row in times if row[0] == call):
             some = [row for row in times if row[0] == call and row[2] == where]
@@ -239,9 +261,15 @@ def report(arguments, libraries, lines, into):
             for n in dict.fromkeys(row[1] for row in some):
                 of = {row[3]: row[4] for row in some if row[1] == n}
                 fastest = min(float(value) for value in of.values())
-                rows.append([n if n != "-1" else "of the call"] + [
-                    "" if m not in of else f"**{float(of[m]):.2f}**" if float(of[m]) == fastest
-                    else f"{float(of[m]):.2f}" for m in methods])
+
+                def cell(method):
+                    if method not in of:
+                        return ""
+                    value = f"{float(of[method]):.2f}"
+                    value = f"**{value}**" if float(of[method]) == fastest else value
+                    return value + (" \\*" if (call, method) in derived else "")
+
+                rows.append([n if n != "-1" else "of the call"] + [cell(m) for m in methods])
             text += table(["n", *methods], rows)
     text += ["## Largest errors", "",
              "Relative to F_n(x), and in brackets absolute, over all orders from 0 to n. The two are different "
@@ -258,6 +286,36 @@ def report(arguments, libraries, lines, into):
     print(f"\nWritten: {into / f'report{end}.md'}, times{end}.csv, errors{end}.csv")
 
 
+def whole(least):
+    """A type of argument: a whole number from least on."""
+    def convert(text):
+        value = int(text)
+        if value < least:
+            raise argparse.ArgumentTypeError(f"{text} is below {least}")
+        return value
+    convert.__name__ = "whole number"
+    return convert
+
+
+def positive(text):
+    value = float(text)
+    if not 0.0 < value < float("inf"):
+        raise argparse.ArgumentTypeError(f"{text} is not a positive number")
+    return value
+
+
+def order_list(text):
+    orders = sorted({int(order) for order in text.split(",")})
+    if not (0 <= orders[0] and orders[-1] <= 32):
+        raise argparse.ArgumentTypeError("the orders are from 0 to 32")
+    return orders
+
+
+# What only the CPU's part of the comparison uses, with the defaults.
+CPU_ONLY = {"count": 1000, "calls_file": None, "cc": "gcc", "cxx": "g++", "flags": "-O3 -march=native",
+            "link": "", "jobs": None}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     add = parser.add_argument
@@ -265,24 +323,33 @@ def main():
     add("--libraries", help="a list out of " + ",".join(LIBRARIES) + " (default all; with --cuda " + ",".join(CUDA_LIBRARIES) + ")")
     add("--mine", action="append", default=[], metavar="HEADER[:TYPE]",
         help="a header with a method as in docs/your-own-method.md; its type is Mine if none is given")
-    add("--orders", default="0,2,4,8,16,24,32", help="highest orders known when compiling (default %(default)s)")
+    add("--orders", type=order_list, default="0,2,4,8,16,24,32", help="highest orders known when compiling (default %(default)s)")
     add("--x", default="0-32,32-106,106-1000", help="ranges of x (default %(default)s)")
-    add("--count", type=int, default=1000, help="arguments that stand together on the CPU (default %(default)s)")
-    add("--calls-file", type=pathlib.Path, help="the calls of a program, as for the option probe")
-    add("--seconds", type=float, help="measuring time: of all together on the CPU (default 120), of each kernel "
+    add("--count", type=whole(1), help="CPU: arguments that stand together (default 1000)")
+    add("--calls-file", type=pathlib.Path, help="CPU: the calls of a program, a line \"order x\" for each argument "
+        "and an empty line after each call")
+    add("--seconds", type=positive, help="measuring time: of all together on the CPU (default 120), of each kernel "
         "on a CUDA device (default 0.5)")
-    add("--cpu", type=int, help="run on this processor core alone")
-    add("--cc", default="gcc")
-    add("--cxx", default="g++")
-    add("--flags", default="-O3 -march=native", help="compiler options for all libraries (default %(default)s)")
-    add("--link", default="", help="additional options for the linker, for --mine")
+    add("--cpu", type=whole(0), help="run on this processor core alone")
+    add("--cc", help="CPU: the C compiler (default gcc)")
+    add("--cxx", help="CPU: the C++ compiler (default g++)")
+    add("--flags", help="CPU: compiler options for all libraries (default -O3 -march=native)")
+    add("--link", help="CPU: additional options for the linker, for --mine")
     add("--cuda", action="store_true", help="compare on a CUDA device")
     add("--nvcc", default="nvcc")
     add("--cuda-flags", default="-arch=native", help="for nvcc (default %(default)s)")
-    add("--jobs", type=int, default=os.cpu_count(), help="files compiled at the same time (default: all cores; each "
-        "needs about 2 GB of memory)")
+    add("--jobs", type=whole(1), help="CPU: files compiled at the same time (default: one for each core that has "
+        "2.5 GB of free memory)")
     add("--build-only", action="store_true", help="compile and do not run")
     arguments = parser.parse_args()
+    for name, default in CPU_ONLY.items():
+        if getattr(arguments, name) is None:
+            setattr(arguments, name, default)
+        elif arguments.cuda:
+            parser.error(f"--{name.replace('_', '-')} is for the CPU and does nothing with --cuda")
+    arguments.jobs = arguments.jobs or files_at_once()
+    if arguments.calls_file and not arguments.calls_file.is_file():
+        parser.error(f"there is no file {arguments.calls_file}")
     into = arguments.into.resolve()
     if into == REPO or REPO in into.parents:
         parser.error("--into has to be outside this repository")
@@ -293,9 +360,7 @@ def main():
     if any(name not in known for name in names):
         parser.error("--libraries takes " + ",".join(known))
     libraries = {name: known[name] for name in names}
-    orders = sorted({int(order) for order in arguments.orders.split(",")})
-    if not all(0 <= order <= 32 for order in orders):
-        parser.error("--orders are from 0 to 32")
+    orders = arguments.orders
     for tool in [arguments.nvcc] if arguments.cuda else [arguments.cc, arguments.cxx]:
         if not shutil.which(tool):
             parser.error(f"there is no {tool}")
@@ -310,13 +375,17 @@ def main():
     if arguments.build_only:
         return 0
     if arguments.cpu is not None:
-        os.sched_setaffinity(0, {arguments.cpu})
+        try:
+            os.sched_setaffinity(0, {arguments.cpu})
+        except OSError:
+            parser.error(f"there is no processor core {arguments.cpu}")
     if arguments.cuda:
         command = [program, arguments.seconds or 0.5, arguments.x]
     else:
         command = [program, arguments.seconds or 120, arguments.count, arguments.x]
         command += [arguments.calls_file.resolve()] if arguments.calls_file else []
-    run(*command[:1], *command[1:], stdout=open(into / "output.txt", "w", encoding="utf-8"))
+    with open(into / "output.txt", "w", encoding="utf-8") as output:
+        run(*command, stdout=output)
     lines = [line.split(";") for line in (into / "output.txt").read_text(encoding="utf-8").splitlines() if line]
     report(arguments, libraries, lines, into)
     return 0

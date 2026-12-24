@@ -22,12 +22,16 @@ inline constexpr double kRelativeBound = 1e-14;
 /// The same in single precision.
 inline constexpr double kRelativeBoundF32 = 3e-7;
 
-/// The bound of \c Route::kFunctionTable in double precision, which is smaller, and which
-/// tools/function_table.py proves.
+/// The bounds of \c Route::kFunctionTable, which are smaller, and which tools/function_table.py
+/// proves: for x < 106 in double precision, and with \c Digits::kMost for every x.
 inline constexpr double kFunctionTableBound = 3.7e-16;
 
-/// The same in single precision on a CUDA device. On the CPU a float result is the double one,
-/// rounded.
+/// For x >= 106 in double precision with \c Digits::kGuaranteed. Every option computes these x in
+/// the same way.
+inline constexpr double kLargeArgumentBound = 7.6e-15;
+
+/// In single precision. On the CPU, where the arithmetic is that of double precision, the bound is
+/// 7e-8.
 inline constexpr double kFunctionTableBoundF32 = 1.4e-7;
 
 /// Where a value comes from.
@@ -79,6 +83,18 @@ enum class Exponential : std::uint8_t {
     kFast, ///< a polynomial of this library, which the compiler can put into vector registers
 };
 
+/// How much work goes into the digits beyond the guarantee, where the function table or the formula
+/// for x >= 106 computes.
+enum class Digits : std::uint8_t {
+    /// What the guarantee needs, with room to spare. The errors are at most \c kFunctionTableBound
+    /// for x < 106, \c kLargeArgumentBound from there on and \c kFunctionTableBoundF32 in single
+    /// precision.
+    kGuaranteed,
+    /// Almost every digit the type has. In double precision this costs time for x >= 106, where
+    /// \c kFunctionTableBound then holds too; in single precision, on the CPU, for every x.
+    kMost,
+};
+
 /// One choice for each setting. \c WithPack and the others below change one setting of an option.
 ///
 /// Some settings mean nothing for some options. They are then ignored, and two options that differ
@@ -92,6 +108,9 @@ enum class Exponential : std::uint8_t {
 ///   \c Partition::kNarrow.
 /// - \c Exponential applies to the CPU, with \c Partition::kCoarsest or \c Partition::kNarrow. A
 ///   CUDA device has one exponential for each precision.
+/// - \c Digits applies wherever the function table computes, so to every option for x >= 32. In
+///   double precision it makes a difference for x >= 106 only. On a CUDA device single precision
+///   has one way.
 ///
 /// \code
 /// using Mine = boys::WithPack<boys::Pack::kArguments,
@@ -102,7 +121,8 @@ template <Route kRouteChoice,
           Scheme kSchemeChoice = Scheme::kHorner,
           Pack kPackChoice = Pack::kOrders,
           Division kDivisionChoice = Division::kReciprocal,
-          Exponential kExponentialChoice = Exponential::kFast>
+          Exponential kExponentialChoice = Exponential::kFast,
+          Digits kDigitsChoice = Digits::kGuaranteed>
 struct Option {
     static constexpr Route kRoute = kRouteChoice; ///< where a value comes from
     static constexpr Partition kPartition = kPartitionChoice; ///< the width of the intervals
@@ -110,9 +130,10 @@ struct Option {
     static constexpr Pack kPack = kPackChoice; ///< what the vector registers hold
     static constexpr Division kDivision = kDivisionChoice; ///< how the recursion divides
     static constexpr Exponential kExponential = kExponentialChoice; ///< how exp(-x) is computed
+    static constexpr Digits kDigits = kDigitsChoice; ///< how many digits beyond the guarantee
 };
 
-/// Anything with the six members of \c Option.
+/// Anything with the seven members of \c Option.
 template <typename T>
 concept OptionLike = requires {
     { T::kRoute } -> std::convertible_to<Route>;
@@ -121,25 +142,50 @@ concept OptionLike = requires {
     { T::kPack } -> std::convertible_to<Pack>;
     { T::kDivision } -> std::convertible_to<Division>;
     { T::kExponential } -> std::convertible_to<Exponential>;
+    { T::kDigits } -> std::convertible_to<Digits>;
 };
 
 /// The function table, which needs no other setting.
 using FunctionTable = Option<Route::kFunctionTable>;
 
+/// The function table with almost every digit the type has, for every x.
+using MostDigits = Option<Route::kFunctionTable,
+                          Partition::kUniform,
+                          Scheme::kHorner,
+                          Pack::kOrders,
+                          Division::kReciprocal,
+                          Exponential::kFast,
+                          Digits::kMost>;
+
 /// \p Base with another route.
 template <Route kNew, OptionLike Base = FunctionTable>
-using WithRoute =
-    Option<kNew, Base::kPartition, Base::kScheme, Base::kPack, Base::kDivision, Base::kExponential>;
+using WithRoute = Option<kNew,
+                         Base::kPartition,
+                         Base::kScheme,
+                         Base::kPack,
+                         Base::kDivision,
+                         Base::kExponential,
+                         Base::kDigits>;
 
 /// \p Base with another partition.
 template <Partition kNew, OptionLike Base>
-using WithPartition =
-    Option<Base::kRoute, kNew, Base::kScheme, Base::kPack, Base::kDivision, Base::kExponential>;
+using WithPartition = Option<Base::kRoute,
+                             kNew,
+                             Base::kScheme,
+                             Base::kPack,
+                             Base::kDivision,
+                             Base::kExponential,
+                             Base::kDigits>;
 
 /// \p Base with another scheme.
 template <Scheme kNew, OptionLike Base>
-using WithScheme =
-    Option<Base::kRoute, Base::kPartition, kNew, Base::kPack, Base::kDivision, Base::kExponential>;
+using WithScheme = Option<Base::kRoute,
+                          Base::kPartition,
+                          kNew,
+                          Base::kPack,
+                          Base::kDivision,
+                          Base::kExponential,
+                          Base::kDigits>;
 
 /// \p Base with another content of the vector registers.
 template <Pack kNew, OptionLike Base>
@@ -148,17 +194,38 @@ using WithPack = Option<Base::kRoute,
                         Base::kScheme,
                         kNew,
                         Base::kDivision,
-                        Base::kExponential>;
+                        Base::kExponential,
+                        Base::kDigits>;
 
 /// \p Base with another division.
 template <Division kNew, OptionLike Base>
-using WithDivision =
-    Option<Base::kRoute, Base::kPartition, Base::kScheme, Base::kPack, kNew, Base::kExponential>;
+using WithDivision = Option<Base::kRoute,
+                            Base::kPartition,
+                            Base::kScheme,
+                            Base::kPack,
+                            kNew,
+                            Base::kExponential,
+                            Base::kDigits>;
 
 /// \p Base with another exponential.
 template <Exponential kNew, OptionLike Base>
-using WithExponential =
-    Option<Base::kRoute, Base::kPartition, Base::kScheme, Base::kPack, Base::kDivision, kNew>;
+using WithExponential = Option<Base::kRoute,
+                               Base::kPartition,
+                               Base::kScheme,
+                               Base::kPack,
+                               Base::kDivision,
+                               kNew,
+                               Base::kDigits>;
+
+/// \p Base with another choice of digits.
+template <Digits kNew, OptionLike Base>
+using WithDigits = Option<Base::kRoute,
+                          Base::kPartition,
+                          Base::kScheme,
+                          Base::kPack,
+                          Base::kDivision,
+                          Base::kExponential,
+                          kNew>;
 
 /// The kinds of call. Each has a default option of its own (boys/defaults.hpp).
 enum class Call : std::uint8_t {

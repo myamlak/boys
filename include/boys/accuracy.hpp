@@ -33,7 +33,7 @@ inline constexpr int kRow = reference::kTop + 1;
 /// The ranges of x that a report distinguishes. The code has limits at 32, 106 and 2^31.
 struct Range {
     double from; ///< the smallest x
-    double to; ///< the largest x
+    double to; ///< the end, which is not in the range unless it equals \c from
 };
 
 /// The ranges a report has if none are given.
@@ -62,6 +62,11 @@ template <typename T> std::vector<T> Arguments(Range range, std::size_t count) {
     for (T& each : x)
     {
         each = static_cast<T>(far ? std::exp(any(random)) : any(random));
+
+        if (static_cast<double>(each) >= range.to && range.from < range.to)
+        {
+            each = std::nextafter(static_cast<T>(range.to), T(0));
+        }
     }
 
     std::size_t at = 0;
@@ -70,10 +75,13 @@ template <typename T> std::vector<T> Arguments(Range range, std::size_t count) {
     while (edge <= range.to && at + 3 <= count / 2)
     {
         const T e = static_cast<T>(edge);
-        x[at++] = e;
-        x[at++] = e > T(0) ? std::nextafter(e, std::numeric_limits<T>::max())
-                           : std::numeric_limits<T>::denorm_min();
-        x[at++] = edge > range.from ? std::nextafter(e, T(0)) : e;
+        const T below = edge > range.from ? std::nextafter(e, T(0)) : e;
+        const T above = e > T(0) ? std::nextafter(e, std::numeric_limits<T>::max())
+                                 : std::numeric_limits<T>::denorm_min();
+        const bool last = edge >= range.to && range.from < range.to;
+        x[at++] = below;
+        x[at++] = last ? below : e;
+        x[at++] = last ? below : above;
         // Every sixteenth where there are intervals, and every power of two beyond.
         edge = far ? std::exp2(std::floor(std::log2(edge)) + 1.0) : edge + 1.0 / 16.0;
     }

@@ -122,7 +122,7 @@ These are for the processor and not for a CUDA kernel. A kernel can read the fun
 
 | | |
 | --- | --- |
-| `boys::parts::LargeArgument(nmax, x, out)` | all orders for x ≥ 106, without an exponential |
+| `boys::parts::LargeArgument(nmax, x, out)` | all orders for x ≥ 106, without an exponential; `LargeArgument<boys::Digits::kMost>` gives the last digits, too |
 | `boys::parts::ExpMinus(x)` | exp(−x) for x from 0 to 32, inlined |
 | `boys::parts::Downwards(nmax, x, e, out)` | the lower orders from the highest one |
 | `boys::parts::Wide` | vector registers under one set of names for AVX-512, AVX2, SSE2 and NEON |

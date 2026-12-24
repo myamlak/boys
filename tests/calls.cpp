@@ -433,6 +433,7 @@ template <typename T> void Precision() {
     } else
     {
         using Coarsest = WithPartition<Partition::kCoarsest, Narrow>;
+        Shapes<T, MostDigits>();
         Shapes<T, Option<Route::kRational>>();
         Shapes<T, WithPack<Pack::kArguments, Option<Route::kChebyshev>>>();
         Shapes<T, WithScheme<Scheme::kSplitClenshaw, Narrow>>();

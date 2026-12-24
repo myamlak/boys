@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <boys/own_method.hpp>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -26,7 +27,8 @@
 
 namespace compare {
 
-/// FABO for the orders 0 to kTop with its table for the orders 0 to kTable.
+/// FABO for the orders 0 to kTop with its table for the orders 0 to kTable. The comparison calls it
+/// with exactly this highest order and with the values side by side, and it takes nothing else.
 template <int kTop, int kTable = kTop> struct Fabo {
     static constexpr const char* kName = "FABO";
     static constexpr int kHighestOrder = kTop;
@@ -51,22 +53,31 @@ template <int kTop, int kTable = kTop> struct Fabo {
         return values;
     }
 #else
-    static BOYS_FORCE_INLINE void AllOrders(int, double x, double* out) noexcept {
+    static BOYS_FORCE_INLINE void AllOrders(int nmax, double x, double* out) noexcept {
+        assert(nmax == kTop);
+        static_cast<void>(nmax);
         const auto f = fast_boys::scalar::evaluate<0, kTop>(Table().view(), x);
         std::copy(f.begin(), f.end(), out);
     }
 
-    static BOYS_FORCE_INLINE double Single(int, double x) noexcept {
+    static BOYS_FORCE_INLINE double Single(int n, double x) noexcept {
+        assert(n == kTop);
+        static_cast<void>(n);
         return fast_boys::scalar::evaluate<kTop, kTop>(Table().view(), x)[0];
     }
 
     static BOYS_FORCE_INLINE void AllN(
-        int, const double* x, double* out, std::size_t count, boys::ByOrder) noexcept {
+        int nmax, const double* x, double* out, std::size_t count, boys::ByOrder) noexcept {
+        assert(nmax == kTop);
+        static_cast<void>(nmax);
         Vectors<0>(x, out, count, std::make_index_sequence<kTop + 1>{});
     }
 
     static BOYS_FORCE_INLINE void FixedN(
-        int, const double* x, double* out, std::size_t count, std::size_t) noexcept {
+        int n, const double* x, double* out, std::size_t count, std::size_t stride) noexcept {
+        assert(n == kTop && stride == 1);
+        static_cast<void>(n);
+        static_cast<void>(stride);
         Vectors<kTop>(x, out, count, std::make_index_sequence<1>{});
     }
 

@@ -23,7 +23,10 @@ A new library under the old name. Programs that used version 5 have to be change
   calls from one function, `boys/accuracy.hpp` measures its errors, and the probe its time.
 - `tools/compare_libraries.py` compares the library with FABO, Libint, libcint and two more published methods
   on your machine. It downloads them into a folder of its own.
-- Calls for many x compute neighbouring arguments together in one register, for every highest order.
+- `FixedN`, and `AllN` with `ByOrder`, compute neighbouring arguments together in one register, for every
+  highest order. The fits with `Pack::kOrders` do so in `FixedN` only.
+- `Digits` says how many digits beyond the guarantee an option computes. The default does no more work
+  than the guarantee needs; `boys::MostDigits` gives almost every digit the type has.
 - `boys::compiled` chooses the instructions at run time and carries the C interface, which now has every
   call.
 - `boys/checked.hpp` has every call with its arguments checked.

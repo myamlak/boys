@@ -26,8 +26,8 @@
 /// - `AllN(int nmax, const T* x, T* out, std::size_t count, ByOrder)`: the same, and
 ///   `AllN(..., ByArgument)`, whose layout names its stride.
 /// - `AllNAtOrders(const int* n, const T* x, T* out, std::size_t count, ByOrder)`: an order for
-///   each argument, also those from \c kEnd on, and `AllNAtOrders(..., ByArgument)`, whose layout
-///   names its stride.
+/// each
+///   x, also those from \c kEnd on, and `AllNAtOrders(..., ByArgument)`.
 /// - `DeviceAllOrders(const T* values, int nmax, T x, T* out, std::size_t stride)`: the method in a
 ///   CUDA kernel, a `__device__` function.
 /// - `DeviceSingle(const T* values, int n, T x)`: one order there.
@@ -127,14 +127,16 @@ BOYS_FORCE_INLINE double ExpMinus(double x) noexcept {
 }
 
 /// F_0(x) to F_nmax(x) for x from \c kSeriesEnd = 106 on, where no exponential is left:
-/// Gamma(n + 1/2) / (2 x^(n + 1/2)).
+/// Gamma(n + 1/2) / (2 x^(n + 1/2)), within \c kLargeArgumentBound or, with \c Digits::kMost,
+/// \c kFunctionTableBound.
+template <Digits kDigits = Digits::kGuaranteed>
 BOYS_FORCE_INLINE void LargeArgument(int nmax, double x, double* out) noexcept {
     if (x >= table::kSeriesScaled)
     {
         table::AllOrdersScaled(nmax, x, out);
     } else
     {
-        table::AllOrdersFar(nmax, x, out);
+        table::AllOrdersFar<kDigits>(nmax, x, out);
     }
 }
 

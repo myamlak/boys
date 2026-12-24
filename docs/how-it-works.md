@@ -21,16 +21,22 @@ From x = 106 on, exp(−x) is so small that
 
 F_n(x) = Γ(n + ½) / (2 x^(n+½))
 
-is right to more digits than a double has. The library computes 1/√x once and multiplies, and it carries along what each rounding
-leaves out. All options do this.
+is right to more digits than a double has. So this is a root, a division and a few multiplications: the library makes
+the powers of 1/x four orders at a time. Their roundings add up to less than 7.6·10⁻¹⁵ at order 32 and 2.2·10⁻¹⁵ at
+order 8. All options do this.
+
+With `Digits::kMost` it carries along what each rounding leaves out. That keeps every x within 3.7·10⁻¹⁶ and takes
+several times as long.
 
 ## Many x together
 
 A call for one x puts neighbouring orders into a vector register. The calls `FixedN` and `AllN` with `ByOrder` put
-neighbouring arguments there instead, so that every register is full at any order. Arguments of one kind, for the table
-or for the formula for large x, are computed as they stand. Where the kinds are mixed, the library takes 64 arguments,
-sorts them by kind, and writes each value to its place. With the function table the values are the same as those of the
-calls for one x, to the last bit.
+neighbouring arguments there instead, so that every register is full at any order. The fits with `Pack::kOrders` are
+the exception: for all orders they go through the x one by one. So do `AllN` with `ByArgument` and
+`AllNAtOrders` with every option.
+
+Arguments of one kind, for the table or for the formula for large x, are computed as they stand. Where the kinds are
+mixed, the library takes 64 arguments, sorts them by kind, and writes each value to its place.
 
 ## The fits
 
@@ -49,9 +55,10 @@ recursion with an exponential, or a fit for each order.
 
 ## Single precision
 
-On a CPU the calls for `float` compute in `double` and round once at the end. In a CUDA kernel they compute in single
+On a CPU the calls for `float` compute in `double` and round once at the end. Three corrections are enough for the
+function table then, instead of six. In a CUDA kernel they compute in single
 precision only and carry along what the last roundings leave out. The table and the fits for single precision are
-shorter. The function table needs four terms instead of seven on a GPU, and the polynomials have 4, 5 or 9
+shorter. The function table has three corrections there, too, and the polynomials have 4, 5 or 9
 coefficients for the three widths of the intervals instead of 7, 10 or 14.
 
 ## Where the code is

@@ -34,7 +34,11 @@ template <typename Method> void AddRunTime(const Work& work, std::vector<Row>& r
     }
 
     Out(work.x.size() * (boys::kMaxOrder + 1));
-    rows.push_back({"all orders, one x", -1, &work, Name<Method>(), [&work] {
+    rows.push_back({"all orders, one x",
+                    -1,
+                    &work,
+                    Name<Method>(),
+                    [&work] {
                         double* const out = Out(1);
                         std::size_t i = 0;
 
@@ -45,8 +49,13 @@ template <typename Method> void AddRunTime(const Work& work, std::vector<Row>& r
                                 boys::AllOrders<Method>(order, work.x[i], out + at);
                             }
                         }
-                    }});
-    rows.push_back({"all orders, many x", -1, &work, Name<Method>(), [&work] {
+                    },
+                    false});
+    rows.push_back({"all orders, many x",
+                    -1,
+                    &work,
+                    Name<Method>(),
+                    [&work] {
                         std::size_t begin = 0;
 
                         for (const auto& [end, order] : work.calls)
@@ -55,7 +64,8 @@ template <typename Method> void AddRunTime(const Work& work, std::vector<Row>& r
                                 order, work.x.data() + begin, Out(1), end - begin, ByOrder{});
                             begin = end;
                         }
-                    }});
+                    },
+                    !kHasAllN<Method>});
 }
 
 double NsPerArgument(const Row& row) {
@@ -112,13 +122,14 @@ void Time(std::vector<Row>& rows, double seconds) {
     for (const Row& row : rows)
     {
         const double ns = std::min(row.early, row.late);
-        std::printf("time;%s;%d;%s;%s;%.3f;%.1f\n",
+        std::printf("time;%s;%d;%s;%s;%.3f;%.1f;%d\n",
                     row.call.c_str(),
                     row.order,
                     row.work->name.c_str(),
                     row.method.c_str(),
                     ns,
-                    100.0 * std::fabs(row.early - row.late) / ns);
+                    100.0 * std::fabs(row.early - row.late) / ns,
+                    row.derived ? 1 : 0);
     }
 }
 
@@ -149,8 +160,10 @@ Work Range(const std::string& text, std::size_t count) {
     return work;
 }
 
-// "order x" on each line and an empty line after each call, as for the option probe.
+// "order x" on each line and an empty line after each call, as for the option probe. A call has one
+// order, so another one begins a new call. A line of another kind ends the program.
 Work File(const std::string& path) {
+    constexpr std::size_t kMost = std::size_t{1} << 20;
     Work work{path, {}, {}};
     std::ifstream in(path);
     int last = -1;
@@ -161,25 +174,50 @@ Work File(const std::string& path) {
         }
     };
 
-    for (std::string line; std::getline(in, line) && work.x.size() < 1u << 20;)
+    for (std::string line; std::getline(in, line);)
     {
         std::istringstream numbers(line);
+        std::string more;
         int order = 0;
         double x = 0.0;
 
-        if (numbers >> order >> x && order >= 0 && order <= boys::kMaxOrder && x >= 0.0)
+        if (!(numbers >> more))
         {
-            if (order != last)
-            {
-                end();
-            }
+            end();
+            continue;
+        }
 
-            last = order;
-            work.x.push_back(x);
-        } else
+        numbers.str(line);
+        numbers.clear();
+
+        if (!(numbers >> order >> x) || numbers >> more || order < 0 || order > boys::kMaxOrder ||
+            !(x >= 0.0))
+        {
+            std::fprintf(stderr,
+                         "%s has the line \"%s\", which is not \"order x\" with an order from 0 to "
+                         "%d and x >= 0\n",
+                         path.c_str(),
+                         line.c_str(),
+                         boys::kMaxOrder);
+            std::exit(2);
+        }
+
+        if (work.x.size() == kMost)
+        {
+            std::fprintf(stderr,
+                         "%s has more than %zu arguments; the first ones are used\n",
+                         path.c_str(),
+                         kMost);
+            break;
+        }
+
+        if (order != last)
         {
             end();
         }
+
+        last = order;
+        work.x.push_back(x);
     }
 
     end();

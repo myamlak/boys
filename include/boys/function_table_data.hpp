@@ -33,10 +33,13 @@ inline constexpr double kSeriesStep[kSeriesSteps] = {
     0.062500000000001096, 0.031249999999999448, 0.020833333314400834, 0.015625000014199374,
     0.01250048665, 0.010416261140787933};
 
-/// The same for the single-precision version on a CUDA device.
+/// The same for a result in single precision: for the arithmetic of a CUDA device in single precision, and for
+/// that of the CPU in double precision.
 inline constexpr int kSeriesStepsF32 = 3;
 inline constexpr float kSeriesStepF32[kSeriesStepsF32] = {
     0.0625f, 0.0312519893f, 0.0208320078f};
+inline constexpr double kSeriesStepShort[kSeriesStepsF32] = {
+    0.0625, 0.031251988218749999, 0.020832007938492263};
 
 alignas(64) inline constexpr double kSeriesTable[kSeriesTableSize] = {
     0.98968026736701087, 0.32715252625066793, 0.19558950841055656, 0.13942892122301864,

@@ -79,7 +79,7 @@ boys_probe --orders 0-8 --x 0-40 --write boys_own_defaults.hpp
 
 One script downloads them, measures all of them in the same loops on your machine, and writes tables of their
 times and errors: `python3 tools/compare_libraries.py --into ../boys-comparison`.
-→ [Comparing with other libraries](docs/comparing.md)
+It needs Linux or WSL on x86-64. → [Comparing with other libraries](docs/comparing.md)
 
 ### Does it run on a GPU?
 

@@ -2,9 +2,9 @@
 
 ## Do I have to?
 
-No. The default is the **function table**. It is the most accurate option, and on the processors we know it is
-the fastest or nearly the fastest for most calls in double precision. Go on reading if the Boys function takes a visible part
-of your program's time, if you compute in single precision, or if you use a GPU.
+No. The default is the **function table**. Its errors are small, and on the processors we know it is
+the fastest or nearly the fastest for most calls. Go on reading if the Boys function takes a visible part
+of your program's time, or if you use a GPU.
 
 ## Let the library measure
 
@@ -112,7 +112,7 @@ If you forget the header, the compiler says which one is missing.
 
 | Setting | Choices | What it changes |
 | --- | --- | --- |
-| `Route` | `kFunctionTable` | a table of values and a short sum around the nearest one; no other setting applies |
+| `Route` | `kFunctionTable` | a table of values and a short sum around the nearest one; only `Digits` applies |
 | | `kChebyshev` | polynomials fitted to F_n |
 | | `kRational` | quotients of two shorter polynomials |
 | `Partition` | `kUniform` | narrow intervals (1/16): short polynomials, no exponential, tables of 1 MB (double) |
@@ -123,6 +123,11 @@ If you forget the header, the compiler says which one is missing.
 | | `kArguments` | it holds several x. With `kNarrow` and `kCoarsest` the highest order comes from its fit and the others from the recursion; with `kUniform` each order comes from its own fit |
 | `Division` | `kExact`, `kReciprocal`, `kRefinedReciprocal` | how the recursion divides |
 | `Exponential` | `kFast`, `kLibrary` | how exp(−x) is computed |
+| `Digits` | `kGuaranteed` | no more work than the guarantee needs |
+| | `kMost` | almost every digit the type has, for x ≥ 32 and with the function table for every x. It is never faster |
+
+`boys::MostDigits` is short for the function table with `Digits::kMost`. The probe measures it, too, so you see what the
+last digits cost.
 
 **Rules of thumb.** Small tables are good when your program fills the caches itself. `kArguments` is good for
 high orders. On GPUs in single precision the fits with a recursion are often much faster than the function

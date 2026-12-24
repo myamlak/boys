@@ -53,6 +53,7 @@ struct Row {
     const Work* work;
     std::string method;
     std::function<void()> run;
+    bool derived; // the method has no version of its own for this call
     double early = 1e300;
     double late = 1e300;
 };
@@ -70,6 +71,22 @@ template <typename Method> constexpr int HighestOrder() {
         return boys::kMaxOrder;
     }
 }
+
+// Whether a method has versions of its own for these calls, as every option has. Otherwise
+// boys/own_method.hpp makes them from AllOrders.
+template <typename Method>
+inline constexpr bool kHasSingle = boys::OptionLike<Method> || requires { Method::Single(0, 0.0); };
+
+template <typename Method>
+inline constexpr bool kHasFixedN =
+    boys::OptionLike<Method> || requires(const double* x, double* out) {
+        Method::FixedN(0, x, out, std::size_t{1}, std::size_t{1});
+    };
+
+template <typename Method>
+inline constexpr bool kHasAllN =
+    boys::OptionLike<Method> ||
+    requires(const double* x, double* out) { Method::AllN(0, x, out, std::size_t{1}, ByOrder{}); };
 
 // The results have a place of their own, which all methods share.
 inline double* Out(std::size_t count) {

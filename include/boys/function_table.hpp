@@ -2,29 +2,36 @@
 
 /// \file
 /// The arithmetic of \c Route::kFunctionTable: F_0(x)..F_nmax(x) in double precision, every
-/// order within \c kFunctionTableBound of its own value.
+/// order within the bounds in options.hpp of its own value.
 ///
 /// Below \c kSeriesEnd the argument lies in an interval of width 1/16 with centre c, and each order
 /// is a sum of its first seven Taylor terms there, F_n(c) and six corrections. Because F_n' =
 /// -F_(n+1), the derivatives of every order are the values of the orders above it, so one table row
 /// of F_0(c)..F_39(c) serves all of them. The constants of the sum are not exactly those of the
 /// Taylor series: they also carry almost all of the next two terms, and one set of constants serves
-/// every order and every interval. From \c kSeriesEnd on, F_n(x) is Gamma(n + 1/2) / (2 x^(n +
-/// 1/2)) to within 2^-55. There the kernel starts from 1/sqrt(x) in single precision, whose square
-/// is exact in double precision, and carries what that value and every later product leave out into
-/// the last addition.
+/// every order and every interval. A result in single precision needs only the first three
+/// corrections.
 ///
-/// No order is computed from another one, so no error grows with the order, and neither part calls
-/// an exponential. tools/function_table.py writes the table and proves the bound.
+/// From \c kSeriesEnd on, F_n(x) is Gamma(n + 1/2) / (2 x^(n + 1/2)) to within 2^-55. With
+/// \c Digits::kGuaranteed that is a few multiplications by powers of 1/x, whose roundings add up to
+/// less than \c kLargeArgumentBound. With \c Digits::kMost the kernel starts from 1/sqrt(x) in
+/// single precision, whose square is exact in double precision, and carries what that value and
+/// every later product leave out into the last addition.
+///
+/// No order below \c kSeriesEnd is computed from another one, so no error grows with the order, and
+/// neither part calls an exponential. tools/function_table.py writes the table and proves the
+/// bound.
 
 #include "boys/function_table_data.hpp"
+#include "boys/options.hpp"
 #include "boys/platform.hpp"
 #include "boys/vector.hpp"
 
 #include <cassert>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
-#include <cstdint>
+#include <type_traits>
 #include <utility>
 
 /// \cond
@@ -70,20 +77,37 @@ BOYS_BOTH_SIDES Cell CellAt(const double* table, double x) noexcept {
     return {table + static_cast<std::size_t>(i) * kSeriesRow, (i + 0.5) - y};
 }
 
-// The sum is F_n + s_1 (F_(n+1) + s_2 (F_(n+2) + ... + s_6 F_(n+6))) with s_k = t Step(k), where
-// Step(k) is 1 / (16 k) but for a small correction.
-BOYS_BOTH_SIDES constexpr double Step(int k) noexcept {
-    return kSeriesStep[k - 1];
+// How many corrections a result of the type T needs.
+template <typename T, Digits kDigits>
+inline constexpr int kCorrections =
+    std::same_as<T, float> && kDigits == Digits::kGuaranteed ? kSeriesStepsF32 : kSeriesSteps;
+
+// The sum is F_n + s_1 (F_(n+1) + s_2 (F_(n+2) + ... + s_m F_(n+m))) with s_k = t Step(k), where
+// Step(k) is 1 / (16 k) but for a small correction, which depends on the number m of terms.
+template <int kSteps> BOYS_BOTH_SIDES constexpr double Step(int k) noexcept {
+    static_assert(kSteps == kSeriesSteps || kSteps == kSeriesStepsF32);
+
+    if constexpr (kSteps == kSeriesSteps)
+    {
+        return kSeriesStep[k - 1];
+    } else
+    {
+        return kSeriesStepShort[k - 1];
+    }
 }
 
 // One order's series; f points at F_n(c).
-BOYS_BOTH_SIDES double Sum(const double* f, double t) noexcept {
-    double a = MulAdd(t * Step(6), f[6], f[5]);
-    a = MulAdd(a, t * Step(5), f[4]);
-    a = MulAdd(a, t * Step(4), f[3]);
-    a = MulAdd(a, t * Step(3), f[2]);
-    a = MulAdd(a, t * Step(2), f[1]);
-    return MulAdd(a, t * Step(1), f[0]);
+template <int kSteps, int... kIndex>
+BOYS_BOTH_SIDES double Sum(const double* f,
+                           double t,
+                           std::integer_sequence<int, kIndex...>) noexcept {
+    double a = f[kSteps];
+    ((a = MulAdd(a, t * Step<kSteps>(kSteps - kIndex), f[kSteps - 1 - kIndex])), ...);
+    return a;
+}
+
+template <int kSteps> BOYS_BOTH_SIDES double SumAt(const Cell& cell, int n) noexcept {
+    return Sum<kSteps>(cell.row + n, cell.t, std::make_integer_sequence<int, kSteps>{});
 }
 
 // The large-argument factors. y is 1/sqrt(x) in single precision and z = y^2 exactly, so that
@@ -203,6 +227,43 @@ BOYS_BOTH_SIDES double Scaled(double value, int n, int scale) noexcept {
     return std::ldexp(value, -scale * (2 * n + 1));
 }
 
+// The formula without the parts left out: 1/x^(n + 1/2) as 1/x^(j + 1/2), j = n % 4, and n / 4
+// factors 1/x^4.
+struct ShortPowers {
+    double root; // 1/sqrt(x)
+    double by, by2, by3, by4; // 1/x, 1/x^2, 1/x^3, 1/x^4
+};
+
+BOYS_BOTH_SIDES ShortPowers ShortPowersAt(double x) noexcept {
+#if defined(__CUDA_ARCH__)
+    // 1 - x z0 has one rounding here, and e^3 is below 2^-60.
+    const double q = static_cast<double>(rsqrtf(static_cast<float>(x)));
+    const double z0 = q * q;
+    const double e = std::fma(-x, z0, 1.0);
+    const double root = std::fma(q * e, std::fma(e, 0.375, 0.5), q);
+    const double by = std::fma(z0, std::fma(e, e, e), z0);
+#else
+    const double by = 1.0 / x;
+    const double root = std::sqrt(by);
+#endif
+    const double by2 = by * by;
+    return {root, by, by2, by2 * by, by2 * by2};
+}
+
+BOYS_BOTH_SIDES double ShortProductAt(const double* table, int n, double x) noexcept {
+    const ShortPowers w = ShortPowersAt(x);
+    const int j = n % 4;
+    double a = j == 0 ? w.root : w.root * (j == 1 ? w.by : j == 2 ? w.by2 : w.by3);
+
+    for (int k = 4; k <= n; k += 4)
+    {
+        a *= w.by4;
+    }
+
+    return a * table[kSeriesGamma + n];
+}
+
+template <Digits kDigits>
 BOYS_BOTH_SIDES double SingleFar(const double* table, int n, double x) noexcept {
     if (x >= kSeriesScaled)
     {
@@ -215,9 +276,16 @@ BOYS_BOTH_SIDES double SingleFar(const double* table, int n, double x) noexcept 
         return Scaled(ProductAt(table, n, std::ldexp(x, -2 * scale)), n, scale);
     }
 
-    return ProductAt(table, n, x);
+    if constexpr (kDigits == Digits::kMost)
+    {
+        return ProductAt(table, n, x);
+    } else
+    {
+        return ShortProductAt(table, n, x);
+    }
 }
 
+template <typename T, Digits kDigits>
 BOYS_BOTH_SIDES double Single(const double* table, int n, double x) noexcept {
     assert(n >= 0 && n < static_cast<int>(kSeriesOrders));
     assert(x >= 0.0);
@@ -225,26 +293,31 @@ BOYS_BOTH_SIDES double Single(const double* table, int n, double x) noexcept {
     if (x < kSeriesEnd)
     {
         const Cell cell = CellAt(table, x);
-        return Sum(cell.row + n, cell.t);
+        return SumAt<kCorrections<T, kDigits>>(cell, n);
     }
 
-    return SingleFar(table, n, x);
+    return SingleFar<kDigits>(table, n, x);
 }
 
 // The sum at V::kWidth neighbouring orders.
-template <typename V> struct Steps {
-    typename V::Value by[kSeriesSteps];
+template <typename V, int kSteps> struct Steps {
+    typename V::Value by[kSteps];
 };
 
-template <typename V, int... kIndex>
-BOYS_FORCE_INLINE Steps<V> StepsAt(typename V::Value t,
-                                   std::integer_sequence<int, kIndex...>) noexcept {
-    return {{V::Mul(t, V::Set(Step(kIndex + 1)))...}};
+template <typename V, int kSteps, int... kIndex>
+BOYS_FORCE_INLINE Steps<V, kSteps> StepsOf(typename V::Value t,
+                                           std::integer_sequence<int, kIndex...>) noexcept {
+    return {{V::Mul(t, V::Set(Step<kSteps>(kIndex + 1)))...}};
 }
 
-template <typename V, int kTerm, typename At>
-BOYS_FORCE_INLINE typename V::Value Sums(const At& at, const Steps<V>& s) noexcept {
-    if constexpr (kTerm == kSeriesSteps)
+template <typename V, int kSteps>
+BOYS_FORCE_INLINE Steps<V, kSteps> StepsAt(typename V::Value t) noexcept {
+    return StepsOf<V, kSteps>(t, std::make_integer_sequence<int, kSteps>{});
+}
+
+template <typename V, int kTerm = 0, int kSteps, typename At>
+BOYS_FORCE_INLINE typename V::Value Sums(const At& at, const Steps<V, kSteps>& s) noexcept {
+    if constexpr (kTerm == kSteps)
     {
         return at(kTerm);
     } else
@@ -253,36 +326,37 @@ BOYS_FORCE_INLINE typename V::Value Sums(const At& at, const Steps<V>& s) noexce
     }
 }
 
-BOYS_FORCE_INLINE void AllOrdersNear(int nmax, double x, double* out) noexcept {
+template <int kSteps, typename Out>
+BOYS_FORCE_INLINE void AllOrdersNear(int nmax, double x, Out* out) noexcept {
     using V = vec::Wide;
     const Cell cell = CellAt(kSeriesTable, x);
 
     if (nmax == 0)
     {
-        out[0] = Sum(cell.row, cell.t);
+        out[0] = static_cast<Out>(SumAt<kSteps>(cell, 0));
         return;
     }
 
-    const Steps<V> s = StepsAt<V>(V::Set(cell.t), std::make_integer_sequence<int, kSeriesSteps>{});
+    const Steps<V, kSteps> s = StepsAt<V, kSteps>(V::Set(cell.t));
     vec::StoreOrders<V>(nmax, out, [&](int n) {
-        return Sums<V, 0>([&](int k) { return V::Load(cell.row + n + k); }, s);
+        return Sums<V>([&](int k) { return V::Load(cell.row + n + k); }, s);
     });
 }
 
 // One order at V::kWidth arguments below kSeriesEnd.
-template <typename V>
+template <int kSteps, typename V>
 BOYS_FORCE_INLINE typename V::Value SingleNear(int n, typename V::Value x) noexcept {
     const typename V::Value y = V::Mul(x, V::Set(16.0));
     const typename V::Index i = V::Truncate(y);
     const typename V::Value t = V::Sub(V::Add(V::ToReal(i), V::Set(0.5)), y);
     const typename V::Index row = V::Times(i, static_cast<int>(kSeriesRow));
-    return Sums<V, 0>([&](int k) { return V::Gather(kSeriesTable + n + k, row); },
-                      StepsAt<V>(t, std::make_integer_sequence<int, kSeriesSteps>{}));
+    return Sums<V>([&](int k) { return V::Gather(kSeriesTable + n + k, row); },
+                   StepsAt<V, kSteps>(t));
 }
 
 // F_0 to F_nmax at V::kWidth arguments below kSeriesEnd; sink(n, values) gets them one order after
 // the other.
-template <typename V, typename Sink>
+template <int kSteps, typename V, typename Sink>
 BOYS_FORCE_INLINE void ArgumentsNear(int nmax, typename V::Value x, const Sink& sink) noexcept {
     const typename V::Value y = V::Mul(x, V::Set(16.0));
     const typename V::Index i = V::Truncate(y);
@@ -291,16 +365,16 @@ BOYS_FORCE_INLINE void ArgumentsNear(int nmax, typename V::Value x, const Sink& 
     static_assert(kSeriesRow % V::kWidth == 0, "whole registers stay inside a row");
     typename V::Value f[kSeriesRow];
 
-    for (int k = 0; k <= nmax + kSeriesSteps; k += V::kWidth)
+    for (int k = 0; k <= nmax + kSteps; k += V::kWidth)
     {
         V::LoadColumns(kSeriesTable + k, row, f + k);
     }
 
-    const Steps<V> s = StepsAt<V>(t, std::make_integer_sequence<int, kSeriesSteps>{});
+    const Steps<V, kSteps> s = StepsAt<V, kSteps>(t);
 
     for (int n = 0; n <= nmax; ++n)
     {
-        sink(n, Sums<V, 0>([&](int k) { return f[n + k]; }, s));
+        sink(n, Sums<V>([&](int k) { return f[n + k]; }, s));
     }
 }
 
@@ -325,13 +399,40 @@ BOYS_FORCE_INLINE typename V::Value ProductRests(typename V::Value a,
 #endif
 }
 
-// ProductAt's own steps, four orders at a time.
-BOYS_FORCE_INLINE void AllOrdersFar(int nmax, double x, double* out) noexcept {
+// ShortProductAt's own steps, four orders at a time.
+template <typename Out>
+BOYS_FORCE_INLINE void AllOrdersShort(int nmax, double x, Out* out) noexcept {
     using V = vec::Four;
 
     if (nmax == 0)
     {
-        out[0] = ProductAt(kSeriesTable, 0, x);
+        out[0] = static_cast<Out>(ShortProductAt(kSeriesTable, 0, x));
+        return;
+    }
+
+    const ShortPowers w = ShortPowersAt(x);
+    V::Value a = V::Mul(V::Set(w.root), V::Of(1.0, w.by, w.by2, w.by3));
+    const V::Value by4 = V::Set(w.by4);
+    const int last = nmax / 4 * 4;
+
+    for (int k = 0; k < last; k += 4)
+    {
+        V::Store(out + k, V::Mul(a, V::Load(kSeriesTable + kSeriesGamma + k)));
+        a = V::Mul(a, by4);
+    }
+
+    V::StoreFirst(
+        out + last, nmax + 1 - last, V::Mul(a, V::Load(kSeriesTable + kSeriesGamma + last)));
+}
+
+// ProductAt's own steps, four orders at a time.
+template <typename Out>
+BOYS_FORCE_INLINE void AllOrdersCarried(int nmax, double x, Out* out) noexcept {
+    using V = vec::Four;
+
+    if (nmax == 0)
+    {
+        out[0] = static_cast<Out>(ProductAt(kSeriesTable, 0, x));
         return;
     }
 
@@ -376,13 +477,81 @@ BOYS_FORCE_INLINE void AllOrdersFar(int nmax, double x, double* out) noexcept {
     V::StoreFirst(out + last, nmax + 1 - last, products(last));
 }
 
-// The factors of ProductAt at V::kWidth arguments from kSeriesEnd to kSeriesScaled, with its own
-// steps.
-template <typename V> class FactorsFar {
+template <Digits kDigits, typename Out>
+BOYS_FORCE_INLINE void AllOrdersFar(int nmax, double x, Out* out) noexcept {
+    if constexpr (kDigits == Digits::kMost)
+    {
+        AllOrdersCarried(nmax, x, out);
+    } else
+    {
+        AllOrdersShort(nmax, x, out);
+    }
+}
+
+// 1 - x z for z within 4e-7 of 1/x.
+template <typename V>
+BOYS_FORCE_INLINE typename V::Value LeftOf(typename V::Value x, typename V::Value z) noexcept {
+#if BOYS_FUSED
+    return V::MulAdd(V::Mul(x, V::Set(-1.0)), z, V::Set(1.0));
+#else
+    const typename V::Value one = V::Mul(x, z);
+    // 1 - one, written so that no compiler fuses it with the product above.
+    const typename V::Value left = V::MulAdd(one, V::Set(-1.0), V::Set(1.0));
+    return V::Sub(left, ProductRests<V>(x, z, one));
+#endif
+}
+
+// The factors 1/x^(n + 1/2) at V::kWidth arguments from kSeriesEnd to kSeriesScaled, without the
+// parts left out. They start from 1/sqrt(x) in single precision and correct it, which takes a
+// register less time than a division and a root in double precision. So the last digit can be
+// another than in the calls for one argument.
+template <typename V> class FactorsShort {
 public:
     using Value = typename V::Value;
 
-    BOYS_FORCE_INLINE explicit FactorsFar(Value x) noexcept : y_(V::InverseRoot(x)) {
+    BOYS_FORCE_INLINE explicit FactorsShort(Value x) noexcept {
+        const Value q = V::InverseRoot(x);
+        const Value z0 = V::Mul(q, q);
+        const Value e = LeftOf<V>(x, z0);
+        root_ = V::MulAdd(V::Mul(q, e), V::MulAdd(e, V::Set(0.375), V::Set(0.5)), q);
+        by_ = V::MulAdd(z0, V::MulAdd(e, e, e), z0);
+        by2_ = V::Mul(by_, by_);
+    }
+
+    // The factor for the order j, below 4.
+    BOYS_FORCE_INLINE void Start(int j) noexcept {
+        a_[j] = j == 0   ? root_
+                : j == 1 ? V::Mul(root_, by_)
+                : j == 2 ? V::Mul(root_, by2_)
+                         : V::Mul(root_, V::Mul(by2_, by_));
+    }
+
+    // What advances a factor by four orders.
+    BOYS_FORCE_INLINE void Prepare() noexcept {
+        by4_ = V::Mul(by2_, by2_);
+    }
+
+    BOYS_FORCE_INLINE void Advance(int j) noexcept {
+        a_[j] = V::Mul(a_[j], by4_);
+    }
+
+    // F_n, where n % 4 is j and the factor has come that far.
+    BOYS_FORCE_INLINE Value Product(int j, int n) const noexcept {
+        return V::Mul(a_[j], V::Set(kSeriesTable[static_cast<int>(kSeriesGamma) + n]));
+    }
+
+private:
+    Value root_, by_, by2_, by4_;
+    Value a_[4];
+};
+
+// The factors of ProductAt at V::kWidth arguments from kSeriesEnd to kSeriesScaled, with its own
+// steps.
+template <typename V> class FactorsCarried {
+public:
+    using Value = typename V::Value;
+
+    BOYS_FORCE_INLINE explicit FactorsCarried(Value x) noexcept : y_(V::InverseRoot(x)) {
         z_ = V::Mul(y_, y_);
         const Value one = V::Mul(x, z_);
         // 1 - one, written so that no compiler fuses it with the product above.
@@ -455,10 +624,13 @@ private:
     Value a_[4], left_[4];
 };
 
+template <Digits kDigits, typename V>
+using FactorsFar = std::conditional_t<kDigits == Digits::kMost, FactorsCarried<V>, FactorsShort<V>>;
+
 // F_0 to F_nmax at such arguments.
-template <typename V, typename Sink>
+template <Digits kDigits, typename V, typename Sink>
 BOYS_FORCE_INLINE void ArgumentsFar(int nmax, typename V::Value x, const Sink& sink) noexcept {
-    FactorsFar<V> factors(x);
+    FactorsFar<kDigits, V> factors(x);
 
     for (int j = 0; j < 4 && j <= nmax; ++j)
     {
@@ -481,9 +653,9 @@ BOYS_FORCE_INLINE void ArgumentsFar(int nmax, typename V::Value x, const Sink& s
 }
 
 // F_n at such arguments.
-template <typename V>
+template <Digits kDigits, typename V>
 BOYS_FORCE_INLINE typename V::Value SinglesFar(int n, typename V::Value x) noexcept {
-    FactorsFar<V> factors(x);
+    FactorsFar<kDigits, V> factors(x);
     factors.Start(n % 4);
 
     if (n >= 4)
@@ -500,22 +672,22 @@ BOYS_FORCE_INLINE typename V::Value SinglesFar(int n, typename V::Value x) noexc
 }
 
 // Beyond 2^31 the powers of 1/x can leave the range of a double, so each order is scaled.
-template <typename = void>
-BOYS_NOINLINE void AllOrdersScaled(int nmax, double x, double* out) noexcept {
+template <typename Out> BOYS_NOINLINE void AllOrdersScaled(int nmax, double x, Out* out) noexcept {
     for (int n = 0; n <= nmax; ++n)
     {
-        out[n] = SingleFar(kSeriesTable, n, x);
+        out[n] = static_cast<Out>(SingleFar<Digits::kMost>(kSeriesTable, n, x));
     }
 }
 
-// F_0(x) to F_nmax(x).
-BOYS_FORCE_INLINE void AllOrders(int nmax, double x, double* out) noexcept {
+// F_0(x) to F_nmax(x) as good as a result of the type T needs.
+template <typename T, Digits kDigits, typename Out>
+BOYS_FORCE_INLINE void AllOrders(int nmax, double x, Out* out) noexcept {
     if (x < kSeriesEnd)
     {
-        AllOrdersNear(nmax, x, out);
+        AllOrdersNear<kCorrections<T, kDigits>>(nmax, x, out);
     } else if (!(x >= kSeriesScaled))
     {
-        AllOrdersFar(nmax, x, out);
+        AllOrdersFar<kDigits>(nmax, x, out);
     } else
     {
         AllOrdersScaled(nmax, x, out);

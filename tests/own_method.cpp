@@ -1,5 +1,5 @@
 /// \file
-/// Methods of a user's own in every call: one with the least a method must have, and one that
+/// User-defined methods in every call: one with the least a method must have, and one that
 /// brings its own version of every call and must then be asked for it.
 
 #include "own_method.hpp"
@@ -27,8 +27,8 @@ int g_single = 0;
 int g_fixedN = 0;
 int g_byOrder = 0;
 int g_byArgument = 0;
-int g_atOrdersOrder = 0;
-int g_atOrdersArgument = 0;
+int g_atOrdersByOrder = 0;
+int g_atOrdersByArgument = 0;
 int g_deviceSingle = 0;
 bool g_noValues = true;
 bool g_belowEnd = true;
@@ -68,19 +68,19 @@ struct Most {
     template <typename T>
     static void AllNAtOrders(
         const int* n, const T* x, T* out, std::size_t count, ByOrder layout) noexcept {
-        ++g_atOrdersOrder;
+        ++g_atOrdersByOrder;
         boys::AllNAtOrders<FunctionTable>(n, x, out, count, layout);
     }
 
     template <typename T>
     static void AllNAtOrders(
         const int* n, const T* x, T* out, std::size_t count, ByArgument layout) noexcept {
-        ++g_atOrdersArgument;
+        ++g_atOrdersByArgument;
         boys::AllNAtOrders<FunctionTable>(n, x, out, count, layout);
     }
 };
 
-// A device method without a table of its own, with a version for one order.
+// A device method without a table, with a version for one order.
 struct OnDevice {
     static constexpr double kEnd = 32.0;
 
@@ -143,13 +143,10 @@ template <typename End> bool EndsAlike(const float* functionTable) {
     tables.function = functionTable;
     constexpr float kLargest = std::numeric_limits<float>::max();
     const float end = static_cast<float>(std::min(End::kValue, static_cast<double>(kLargest)));
+    const float above = std::nextafter(end, std::numeric_limits<float>::infinity());
     bool alike = true;
 
-    for (const float x : {0.0f,
-                          std::nextafter(end, 0.0f),
-                          end,
-                          std::nextafter(end, std::numeric_limits<float>::infinity()),
-                          kLargest})
+    for (const float x : {0.0f, std::nextafter(end, 0.0f), end, above, kLargest})
     {
         const bool own = static_cast<double>(x) < End::kValue;
         alike = alike && (Single<Method>(0, x) == -1.0f) == own &&
@@ -199,12 +196,13 @@ int main() {
     const accuracy::Settings few{.count = 512};
     const accuracy::Report least = accuracy::Of<own::Least, double>(few);
     std::fputs(least.Text().c_str(), stdout);
-    checks.That(least.parts.size() == 6 && least.Worst() > 0.0 && least.Worst() < 2e-15,
+    checks.That(least.parts.size() == 6 && least.Worst() > 0.0 &&
+                    least.Worst() < kLargeArgumentBound,
                 "the least a method must have");
-    checks.That(accuracy::Of<Most, double>(few).Worst() <= kFunctionTableBound, "fp64");
+    checks.That(accuracy::Of<Most, double>(few).Worst() <= kLargeArgumentBound, "fp64");
     checks.That(accuracy::Of<Most, float>(few).Worst() <= kFunctionTableBoundF32, "fp32");
     checks.That(g_single > 0 && g_fixedN > 0 && g_byOrder > 0 && g_byArgument > 0 &&
-                    g_atOrdersOrder > 0 && g_atOrdersArgument > 0,
+                    g_atOrdersByOrder > 0 && g_atOrdersByArgument > 0,
                 "a method's own versions of the calls are used");
     checks.That(accuracy::Of<Default, double>(few).Worst() <= kRelativeBound, "the default");
 
@@ -247,7 +245,9 @@ int main() {
     checks.That(out[4] == -7.0 && out[8] == -7.0 && out[7] > 0.0, "AllNAtOrders");
     checks.That(checked::Single<own::Least>(33, 1.0, out.data()) == checked::Status::kBadOrder,
                 "a checked call");
-    checks.That(NameOf<FunctionTable>() == "function table" && NameOf<Most>() == "Most", "names");
+    checks.That(NameOf<FunctionTable>() == "function table" && NameOf<Most>() == "Most" &&
+                    NameOf<MostDigits>() == "function table, most digits",
+                "names");
 
     // In a kernel, here on the processor.
     const std::vector<double> values = own::Least::DeviceValues<double>();
@@ -256,7 +256,7 @@ int main() {
     tables.fits = values.data();
     const accuracy::Report inKernel = accuracy::OfFunction<double>(
         [&](int nmax, double at, double* to) { device::AllOrders(tables, nmax, at, to); }, few);
-    checks.That(inKernel.Worst() > 0.0 && inKernel.Worst() < 2e-15, "in a kernel");
+    checks.That(inKernel.Worst() > 0.0 && inKernel.Worst() < kLargeArgumentBound, "in a kernel");
     const accuracy::Report one = accuracy::OfFunction<double>(
         [&](int nmax, double at, double* to) {
             for (int order = 0; order <= nmax; ++order)
@@ -265,7 +265,7 @@ int main() {
             }
         },
         few);
-    checks.That(one.Worst() > 0.0 && one.Worst() < 2e-15, "one order in a kernel");
+    checks.That(one.Worst() > 0.0 && one.Worst() < kLargeArgumentBound, "one order in a kernel");
     const accuracy::Report spread = accuracy::OfFunction<double>(
         [&](int nmax, double at, double* to) {
             double wide[3 * (kMaxOrder + 1)];
@@ -280,19 +280,21 @@ int main() {
             }
         },
         few);
-    checks.That(spread.Worst() > 0.0 && spread.Worst() < 2e-15, "with a stride in a kernel");
+    checks.That(spread.Worst() > 0.0 && spread.Worst() < kLargeArgumentBound,
+                "with a stride in a kernel");
 
-    // Without values of its own, and with a version for one order.
+    // Without values, and with a version for one order.
     device::Tables<double, OnDevice> bare;
     bare.function = kSeriesTable;
     const accuracy::Report without = accuracy::OfFunction<double>(
         [&](int nmax, double at, double* to) {
             device::AllOrders(bare, nmax, at, to);
             const double single = device::Single(bare, nmax, at);
-            to[nmax] = single == to[nmax] ? single : -1.0;
+            const bool alike = std::fabs(single - to[nmax]) <= 2.0 * kLargeArgumentBound * single;
+            to[nmax] = alike ? single : -1.0;
         },
         few);
-    checks.That(without.Worst() <= kFunctionTableBound, "a device method without values");
+    checks.That(without.Worst() <= kLargeArgumentBound, "a device method without values");
     checks.That(g_deviceSingle > 0 && g_noValues, "its version for one order is used");
 
     // A float next to an end that is no float: the processor and a device decide alike.
@@ -310,7 +312,7 @@ int main() {
     checks.That(EndsAlike<Tiny>(table.data()), "an end below every float but zero");
     checks.That(EndsAlike<Huge>(table.data()), "an end above every float");
 
-    checks.That(accuracy::Of<WholeArrays, double>(few).Worst() <= kFunctionTableBound, "arrays");
+    checks.That(accuracy::Of<WholeArrays, double>(few).Worst() <= kLargeArgumentBound, "arrays");
     checks.That(g_belowEnd && g_wholeArray == 512, "what a method gets");
 
     // Settings that make no sense, and fewer arguments than orders.

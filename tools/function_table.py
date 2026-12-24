@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The table behind FitRoute::kFunctionTable: write it, and prove their relative error bound.
+"""The table behind Route::kFunctionTable: write it, and prove the relative error bounds.
 
 The table (include/boys/function_table_data.hpp) holds F_0(c)..F_39(c) at the centres c of 1696
 intervals of width 1/16 over [0, 106), and the constants of the closed form above 106. Every entry is
@@ -19,6 +19,9 @@ The offset t itself is exact, because the centre and the argument are within a f
 other or the argument is below 1/16, where the subtraction rounds by less than 2^-58.
 From 106 on, it bounds the dropped part, the terms beyond the second in 1 - x y^2 (y is 1/sqrt(x) in
 single precision), the last addition, and the rounding of what is carried into it.
+
+It also bounds what Digits::kGuaranteed leaves out: from 106 on, the roundings of the plain products of
+powers of 1/x, and below, the sum with three steps that a single-precision result on the CPU gets.
 
 The same computation bounds the device's single-precision version (device.hpp): the table
 rounded to float, three steps, and that header's closed form.
@@ -64,6 +67,9 @@ TUNING_F32 = {2: 6.3623e-05}
 #: The published figures (boys::kFunctionTableRelativeBound and kFunctionTableRelativeBoundF32).
 PUBLISHED = 3.7e-16
 PUBLISHED_F32 = 1.4e-7
+#: boys::kLargeArgumentBound, and what the documentation says of single precision on the CPU.
+PUBLISHED_LARGE = 7.6e-15
+PUBLISHED_CPU_F32 = 7e-8
 
 
 def boys(x: fmpq, top: int) -> list[arb]:
@@ -172,10 +178,13 @@ inline constexpr int kSeriesSteps = {STEPS};
 inline constexpr double kSeriesStep[kSeriesSteps] = {{
 {listed(step_constants(STEPS, TUNING))}}};
 
-/// The same for the single-precision version on a CUDA device.
+/// The same for a result in single precision: for the arithmetic of a CUDA device in single precision, and for
+/// that of the CPU in double precision.
 inline constexpr int kSeriesStepsF32 = {STEPS_F32};
 inline constexpr float kSeriesStepF32[kSeriesStepsF32] = {{
 {listed_f32(step_constants(STEPS_F32, TUNING_F32))}}};
+inline constexpr double kSeriesStepShort[kSeriesStepsF32] = {{
+{listed(step_constants(STEPS_F32, TUNING_F32))}}};
 
 alignas(64) inline constexpr double kSeriesTable[kSeriesTableSize] = {{
 {listed(values + gamma + rest)}}};
@@ -310,6 +319,33 @@ def far_bound(gamma: list[float], rest: list[float]) -> list[float]:
     return worst
 
 
+def short_far_bound(gamma: list[float]) -> list[float]:
+    """Per order, the largest relative error from 106 on of the plain products of powers of 1/x."""
+    # 1/x is one rounding away. Its square root halves that and adds one, or, corrected from single
+    # precision, has one and terms of third order below 2^-60. The same holds for 1/x there.
+    by = (1 + UNIT) * (1 + arb(2) ** -59) - 1
+    root = (1 + by) * (1 + UNIT / 2) - 1
+    one = 1 + UNIT
+    worst = []
+    point = arb(END)
+    value = arb.pi().sqrt() / 2
+    # The CUDA version multiplies by 1/x once for each order, the CPU by powers of it.
+    by2 = (1 + by) ** 2 * one
+    powers = [arb(1), (1 + by) * one, by2 * one, by2 * (1 + by) * one * one]
+    by4 = by2**2 * one
+    for n in range(ORDERS):
+        if n > 0:
+            value *= fmpq(2 * n - 1, 2)
+        grouped = (1 + root) * powers[n % 4] * (by4 * one) ** (n // 4)
+        single = (1 + root) * ((1 + by) * one) ** n
+        constant = 1 + abs(arb(gamma[n]) / value - 1)
+        order = arb(fmpq(2 * n + 1, 2))
+        dropped = point.gamma_upper(order) / order.gamma()
+        worst.append(max(up((product * constant * one - 1 + dropped) / (1 - dropped))
+                         for product in (grouped, single)))
+    return worst
+
+
 def far_bound_f32() -> list[float]:
     """Per order, the largest relative error of SeriesFar32 (device.hpp).
 
@@ -367,14 +403,24 @@ def main() -> int:
     steps = array(text, "kSeriesStep")
     steps_f32 = [ctypes.c_float(v).value for v in array(text, "kSeriesStepF32")]
 
-    if arguments.check and (steps, steps_f32) != (
+    steps_short = array(text, "kSeriesStepShort")
+
+    if arguments.check and (steps, steps_f32, steps_short) != (
             step_constants(STEPS, TUNING),
-            [ctypes.c_float(v).value for v in step_constants(STEPS_F32, TUNING_F32)]):
+            [ctypes.c_float(v).value for v in step_constants(STEPS_F32, TUNING_F32)],
+            step_constants(STEPS_F32, TUNING_F32)):
         print(f"{HEADER.name} is not what --write writes", file=sys.stderr)
         return 1
 
     columns = [near_bound(values, UNIT, steps), far_bound(gamma, rest),
                near_bound(single, UNIT32, steps_f32), far_bound_f32()]
+    short_far = short_far_bound(gamma)
+
+    def rounded(column: list[float]) -> list[float]:
+        """The same after one more rounding, to single precision."""
+        return [up((1 + arb(v)) * (1 + UNIT32) - 1) for v in column]
+
+    columns += [short_far, rounded(near_bound(values, UNIT, steps_short)), rounded(short_far)]
 
     def upward(value: float) -> str:
         """Three decimals, rounded up."""
@@ -382,17 +428,19 @@ def main() -> int:
         mantissa, exponent = text.split("e")
         return text if float(text) >= value else f"{float(mantissa) + 0.001:.3f}e{exponent}"
 
-    print("        double                  float, CUDA device")
-    print("order" + "   x < 106     x >= 106 " * 2)
+    print("        double, most digits     float, CUDA device      double      float, CPU")
+    print("order" + "   x < 106     x >= 106 " * 2 + "   x >= 106 " + "   x < 106     x >= 106 ")
     for n in range(ORDERS):
         print(f"{n:5d}" + "".join(f"   {upward(column[n])}" for column in columns))
 
     failed = False
-    figures = [("double", PUBLISHED), ("float on a CUDA device", PUBLISHED_F32)]
-    for k, (name, published) in enumerate(figures):
-        worst = max(columns[2 * k] + columns[2 * k + 1])
-        print(f"largest relative error, every order 0..{ORDERS - 1} and every x >= 0, {name}: "
-              f"{upward(worst)}")
+    figures = [("double, most digits", PUBLISHED, columns[0] + columns[1]),
+               ("float on a CUDA device", PUBLISHED_F32, columns[2] + columns[3]),
+               (f"double, x >= {END}", PUBLISHED_LARGE, columns[4]),
+               ("float on the CPU", PUBLISHED_CPU_F32, columns[5] + columns[6])]
+    for name, published, column in figures:
+        worst = max(column)
+        print(f"largest relative error, every order 0..{ORDERS - 1}, {name}: {upward(worst)}")
         if arguments.check and worst > published:
             print(f"above the published {published}", file=sys.stderr)
             failed = True

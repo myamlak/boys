@@ -13,14 +13,34 @@ In the program the two numbers are `boys::kRelativeBound` and `boys::kRelativeBo
 
 ## The function table is better than that
 
-The default option, the function table, stays within 3.7·10⁻¹⁶ F_n(x) in double. That is at most
-3.4 units in the last place. In single precision on a GPU it stays within 1.4·10⁻⁷. All options use it for x ≥ 32.
+The default option, the function table, stays within 3.7·10⁻¹⁶ F_n(x) in double for x below 106. That is at most
+3.4 units in the last place. All options use it from x = 32 on, and one formula from x = 106 on.
 
-| proved bound for x < 32, relative to F_n(x) | double | float, CPU | float, GPU |
+| proved bound, relative to F_n(x) | double | float, CPU | float, GPU |
 | --- | --- | --- | --- |
-| function table | 3.7·10⁻¹⁶ | 1.4·10⁻⁷ | 1.4·10⁻⁷ |
-| fits, every order from its own (`Pack::kOrders`) | 1.9·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
-| fits, highest order and recursion (`Pack::kArguments`) | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
+| function table, x < 106 | 3.7·10⁻¹⁶ | 7·10⁻⁸ | 1.4·10⁻⁷ |
+| every option, x ≥ 106 | 7.6·10⁻¹⁵ | 6·10⁻⁸ | 6·10⁻⁸ |
+| fits, every order from its own (`Pack::kOrders`), x < 32 | 1.9·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
+| fits, highest order and recursion (`Pack::kArguments`), x < 32 | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
+
+The highest orders decide here. For the orders 0 to 8 the bound for x ≥ 106 is 2.2·10⁻¹⁵.
+
+## Can I have every digit?
+
+Yes, with the option `boys::MostDigits`. It is the function table with all its corrections in single precision, too, and
+with a formula for x ≥ 106 that carries every rounding error along:
+
+```cpp
+double f[9];
+boys::AllOrders<8, boys::MostDigits>(250.0, f);
+```
+
+| proved bound for every x, relative to F_n(x) | double | float, CPU |
+| --- | --- | --- |
+| `boys::MostDigits` | 3.7·10⁻¹⁶ | 6·10⁻⁸ |
+
+It takes several times as long for x ≥ 106, and in single precision about twice as long for smaller x. In double
+precision it is the same as the default below 106.
 
 ## How do you know?
 
@@ -38,7 +58,7 @@ You can do the same with any option, or with [a method of your own](your-own-met
 
 const boys::accuracy::Report report = boys::accuracy::Of<boys::FunctionTable, double>();
 std::printf("%s", report.Text().c_str());
-if (report.Worst() > boys::kFunctionTableBound) return 1;
+if (report.Worst() > boys::kRelativeBound) return 1;
 ```
 
 ## What about compiler options?
@@ -56,4 +76,4 @@ holds in both cases.
 
 That depends on what happens after the call. In recursions such as the one of McMurchie and Davidson the
 errors of neighbouring orders can partly cancel or add up. If your integrals need many digits at high angular
-momenta, take the function table, whose errors are the smallest.
+momenta, take `boys::MostDigits`, whose errors are the smallest.

@@ -6,6 +6,7 @@
 #include "probe.hpp"
 
 #include <algorithm>
+#include <boys/every_option.hpp>
 #include <boys/version.hpp>
 #include <chrono>
 #include <cmath>
@@ -578,11 +579,16 @@ std::vector<Result> Measure(const std::vector<Candidate>& candidates,
     return results;
 }
 
+// Whether it is the function table with its default settings.
+bool IsTable(const Candidate& c) {
+    return c.code == boys::CodeOf<boys::FunctionTable>();
+}
+
 // The option to use for one kind of call, from its results in the sequence of their times. A time
 // that changes while it is measured has to be better by more than it changes.
 const Result& Choose(const std::vector<Result>& sorted, double margin) {
     const auto table = std::find_if(
-        sorted.begin(), sorted.end(), [](const Result& r) { return r.candidate->header.empty(); });
+        sorted.begin(), sorted.end(), [](const Result& r) { return IsTable(*r.candidate); });
 
     const Result& fastest = sorted.front();
 
@@ -649,7 +655,7 @@ std::vector<Choice> Report(const std::vector<Result>& results, const Settings& s
             });
             const Result& chosen = Choose(sorted, s.margin);
             const auto table = std::find_if(sorted.begin(), sorted.end(), [](const Result& r) {
-                return r.candidate->header.empty();
+                return IsTable(*r.candidate);
             });
             choices.push_back({kind, fp64, chosen, table->Ns()});
 
@@ -765,14 +771,18 @@ void WriteDefaults(const std::vector<Choice>& choices, const Settings& s) {
         const Candidate& c = *choice.result.candidate;
         const std::string real = choice.fp64 ? "double" : "float";
 
-        if (c.header.empty())
+        if (IsTable(c))
         {
             body +=
                 "\n// " + std::string(choice.kind.text) + ", " + real + ": the function table\n";
             continue;
         }
 
-        headers.push_back("#include \"" + c.header + "\"\n");
+        if (!c.header.empty())
+        {
+            headers.push_back("#include \"" + c.header + "\"\n");
+        }
+
         std::string code = c.code;
 
         // One setting a line.

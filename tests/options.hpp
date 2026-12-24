@@ -35,19 +35,23 @@
 namespace options {
 
 /// The bound the library states for an option at arguments from \p from on. The function table has
-/// a smaller one, and from 32 on every option uses it. A method of a test's own is held to the
-/// bound of an option.
+/// a smaller one, and from 32 on every option uses it, or the formula for x >= 106. A method of a
+/// test's own is held to the bound of an option.
 template <typename Option, typename T> double Bound(double from) {
     bool table = from >= 106.0;
+    bool most = false;
 
     if constexpr (boys::OptionLike<Option>)
     {
         table = Option::kRoute == boys::Route::kFunctionTable || from >= 32.0;
+        most = Option::kDigits == boys::Digits::kMost;
     }
 
     if constexpr (sizeof(T) == sizeof(double))
     {
-        return table ? boys::kFunctionTableBound : boys::kRelativeBound;
+        return !table                   ? boys::kRelativeBound
+               : from >= 106.0 && !most ? boys::kLargeArgumentBound
+                                        : boys::kFunctionTableBound;
     } else
     {
         return table ? boys::kFunctionTableBoundF32 : boys::kRelativeBoundF32;

@@ -22,7 +22,7 @@ namespace boys {
 template <OptionLike Option> std::string NameOf() {
     if constexpr (Option::kRoute == Route::kFunctionTable)
     {
-        return "function table";
+        return Option::kDigits == Digits::kMost ? "function table, most digits" : "function table";
     } else
     {
         std::string s = Option::kPartition == Partition::kUniform  ? "uniform"
@@ -45,6 +45,11 @@ template <OptionLike Option> std::string NameOf() {
             s += Option::kExponential == Exponential::kLibrary ? " library-exp" : " fast-exp";
         }
 
+        if constexpr (Option::kDigits == Digits::kMost)
+        {
+            s += " most-digits";
+        }
+
         return s;
     }
 }
@@ -60,7 +65,7 @@ std::string NameOf() {
 template <OptionLike Option> std::string CodeOf() {
     if constexpr (Option::kRoute == Route::kFunctionTable)
     {
-        return "boys::FunctionTable";
+        return Option::kDigits == Digits::kMost ? "boys::MostDigits" : "boys::FunctionTable";
     } else
     {
         std::string s = "boys::Option<boys::Route::";
@@ -78,7 +83,8 @@ template <OptionLike Option> std::string CodeOf() {
              : Option::kDivision == Division::kReciprocal ? "kReciprocal"
                                                           : "kRefinedReciprocal";
         s += ", boys::Exponential::";
-        s += Option::kExponential == Exponential::kLibrary ? "kLibrary>" : "kFast>";
+        s += Option::kExponential == Exponential::kLibrary ? "kLibrary" : "kFast";
+        s += Option::kDigits == Digits::kMost ? ", boys::Digits::kMost>" : ">";
         return s;
     }
 }
@@ -155,7 +161,8 @@ void ForEachPartition(Visit&& visit) {
 /// \endcond
 
 /// Calls `visit.template operator()<Option>()` for each option that is computed in a way of its
-/// own. Settings that change nothing are left at their defaults.
+/// own. Settings that change nothing are left at their defaults, and \c Digits::kMost is visited
+/// with the function table alone.
 ///
 /// \tparam Real    \c double or \c float
 /// \tparam kTarget where the calls run
@@ -164,6 +171,12 @@ void ForEachPartition(Visit&& visit) {
 template <Value Real, Target kTarget, Call kCall = Call::kAllN, typename Visit>
 void ForEachOption(Visit&& visit) {
     visit.template operator()<FunctionTable>();
+
+    if constexpr (std::same_as<Real, double> || kTarget == Target::kCpu)
+    {
+        visit.template operator()<MostDigits>();
+    }
+
     detail::ForEachPartition<Real, kTarget, kCall, Route::kChebyshev, Scheme::kHorner>(visit);
     detail::ForEachPartition<Real, kTarget, kCall, Route::kChebyshev, Scheme::kSplitClenshaw>(
         visit);

@@ -35,8 +35,11 @@ allocation or a table to set up, and with the headers no function call. An optio
 inside the library, and compare.
 
 **Does the order of x matter?** A little. For x ≥ 106 there is a separate formula. If large and small x follow each
-other at random in calls for one x, the processor guesses wrong now and then. The calls for many x put the small and
-the large ones together themselves, so there is no need to sort.
+other at random in calls for one x, the processor guesses wrong now and then. `FixedN`, and `AllN` with `ByOrder`, put
+the small and the large ones together themselves, so there is no need to sort.
+
+**Does the accuracy cost time?** The guarantee costs little: the function table does the work that it needs and no
+more. The last digits cost more, and only `boys::MostDigits` computes them ([Accuracy](accuracy.md)).
 
 **Why does compiling take so long?** The tables are large. Include only the header of the option you use.
 `boys/all_options.hpp` is for programs that compare them all.

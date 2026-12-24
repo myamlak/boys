@@ -9,6 +9,7 @@
 /// is a version of the first one (benchmark/quick/vsr_boys.h) for the orders to 12.
 
 #include <boys/own_method.hpp>
+#include <cassert>
 #include <cstddef>
 
 #if defined(__CUDACC__)
@@ -35,16 +36,21 @@ template <int kTop> struct VikhamarRepisky {
 
 namespace compare {
 
-/// What the two have in common. \p Library has a function `Boys<kTop>(d, x)`.
+/// What the two have in common. \p Library has a function `Boys<kTop>(d, x)`. The comparison calls
+/// them with exactly this highest order, and they take no other.
 template <typename Library, int kTop> struct Published {
     static constexpr int kHighestOrder = kTop;
 
-    static BOYS_FORCE_INLINE void AllOrders(int, double x, double* out) noexcept {
+    static BOYS_FORCE_INLINE void AllOrders(int nmax, double x, double* out) noexcept {
+        assert(nmax == kTop);
+        static_cast<void>(nmax);
         Vectors(hwy::HWY_NAMESPACE::CappedTag<double, 1>(), &x, out, 1);
     }
 
     static BOYS_FORCE_INLINE void AllN(
-        int, const double* x, double* out, std::size_t count, boys::ByOrder) noexcept {
+        int nmax, const double* x, double* out, std::size_t count, boys::ByOrder) noexcept {
+        assert(nmax == kTop);
+        static_cast<void>(nmax);
         Vectors(hwy::HWY_NAMESPACE::ScalableTag<double>(), x, out, count);
     }
 

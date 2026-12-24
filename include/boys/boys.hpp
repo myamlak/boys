@@ -94,29 +94,20 @@ template <typename Option, typename T> consteval void Check() noexcept {
 template <typename Option>
 inline constexpr double kNearEnd = kTableRoute<Option> ? kSeriesEnd : fits::kFitEnd;
 
-// F_0(x) to F_nmax(x) from the function table or, from kSeriesEnd on, from its closed form.
-template <typename T> BOYS_FORCE_INLINE void TableOrders(int nmax, double x, T* out) noexcept {
-    if constexpr (std::same_as<T, double>)
+// How many digits the function table gives with this choice. For a method of a user's own it
+// computes the x that the method leaves to the library.
+template <typename Option> consteval Digits DigitsOf() {
+    if constexpr (OptionLike<Option>)
     {
-        table::AllOrders(nmax, x, out);
+        return Option::kDigits;
     } else
     {
-        double row[kSeriesRow];
-        table::AllOrders(nmax, x, row);
-
-        if (nmax + 1 < vec::Wide::kWidth)
-        {
-            for (int n = 0; n <= nmax; ++n)
-            {
-                out[n] = static_cast<T>(row[n]);
-            }
-
-            return;
-        }
-
-        vec::StoreOrders<vec::Wide>(nmax, out, [&](int n) { return vec::Wide::Load(row + n); });
+        return Digits::kGuaranteed;
     }
 }
+
+template <typename Option, typename T>
+inline constexpr int kCorrections = table::kCorrections<T, DigitsOf<Option>()>;
 
 // Compiled into its callers, so that an order known when compiling is a constant here.
 template <typename Option, typename T, typename Out = T>
@@ -150,7 +141,7 @@ BOYS_FORCE_INLINE void AllOrdersAt(int nmax, T argument, Out* out) noexcept {
         }
     }
 
-    TableOrders(nmax, x, out);
+    table::AllOrders<T, DigitsOf<Option>()>(nmax, x, out);
 }
 
 template <typename Option, typename T> BOYS_FORCE_INLINE T SingleAt(int n, T argument) noexcept {
@@ -181,7 +172,7 @@ template <typename Option, typename T> BOYS_FORCE_INLINE T SingleAt(int n, T arg
         }
     }
 
-    return static_cast<T>(table::Single(kSeriesTable, n, x));
+    return static_cast<T>(table::Single<T, DigitsOf<Option>()>(kSeriesTable, n, x));
 }
 
 // Stores one value for each of V::kWidth arguments, whose places in the array are at.
@@ -423,7 +414,10 @@ BOYS_FORCE_INLINE void FixedNAt(
     {
         const auto near = [&](auto registers, const std::size_t* at, const T* arguments) {
             using V = decltype(registers);
-            Scatter<V>(out, at, stride, table::SingleNear<V>(n, V::Load(arguments)));
+            Scatter<V>(out,
+                       at,
+                       stride,
+                       table::SingleNear<kCorrections<Option, T>, V>(n, V::Load(arguments)));
         };
         InGroups<vec::Wide>(
             x,
@@ -446,7 +440,10 @@ BOYS_FORCE_INLINE void FixedNAt(
             near,
             [&](auto registers, const std::size_t* at, const T* arguments) {
                 using V = decltype(registers);
-                Scatter<V>(out, at, stride, table::SinglesFar<V>(n, V::Load(arguments)));
+                Scatter<V>(out,
+                           at,
+                           stride,
+                           table::SinglesFar<DigitsOf<Option>(), V>(n, V::Load(arguments)));
             },
             [&](std::size_t i, T argument) { out[i * stride] = SingleAt<Option, T>(n, argument); });
     }
@@ -540,7 +537,8 @@ BOYS_FORCE_INLINE void AllNByOrder(int nmax, const T* x, T* out, std::size_t cou
         };
         const auto near = [&](auto registers, const std::size_t* at, const T* arguments) {
             using V = decltype(registers);
-            table::ArgumentsNear<V>(nmax, V::Load(arguments), sink(registers, at));
+            table::ArgumentsNear<kCorrections<Option, T>, V>(
+                nmax, V::Load(arguments), sink(registers, at));
         };
         InGroups<vec::Wide>(
             x,
@@ -564,7 +562,8 @@ BOYS_FORCE_INLINE void AllNByOrder(int nmax, const T* x, T* out, std::size_t cou
             near,
             [&](auto registers, const std::size_t* at, const T* arguments) {
                 using V = decltype(registers);
-                table::ArgumentsFar<V>(nmax, V::Load(arguments), sink(registers, at));
+                table::ArgumentsFar<DigitsOf<Option>(), V>(
+                    nmax, V::Load(arguments), sink(registers, at));
             },
             one);
     }
@@ -574,8 +573,7 @@ template <typename Option, typename T>
 inline void AllNAtOrdersByOrder(const int* n, const T* x, T* out, std::size_t count) noexcept {
     Check<Option, T>();
 
-    if constexpr (OwnMethod<Option, T> &&
-                  requires { Option::AllNAtOrders(n, x, out, count, ByOrder{}); })
+    if constexpr (requires { Option::AllNAtOrders(n, x, out, count, ByOrder{}); })
     {
         Option::AllNAtOrders(n, x, out, count, ByOrder{});
     } else
@@ -598,8 +596,7 @@ inline void AllNAtOrdersByArgument(
     const int* n, const T* x, T* out, std::size_t count, std::size_t stride) noexcept {
     Check<Option, T>();
 
-    if constexpr (OwnMethod<Option, T> &&
-                  requires { Option::AllNAtOrders(n, x, out, count, ByArgument{stride}); })
+    if constexpr (requires { Option::AllNAtOrders(n, x, out, count, ByArgument{stride}); })
     {
         Option::AllNAtOrders(n, x, out, count, ByArgument{stride});
     } else

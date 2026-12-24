@@ -14,10 +14,10 @@ template <int kOrder, typename Method> void AddKnown(const Work& work, std::vect
     const double* const x = work.x.data();
     const std::size_t count = work.x.size();
     Out(count * (boys::kMaxOrder + 1));
-    const auto add = [&](const char* call, std::function<void()> run) {
-        rows.push_back({call, kOrder, &work, Name<Method>(), std::move(run)});
+    const auto add = [&](const char* call, bool own, std::function<void()> run) {
+        rows.push_back({call, kOrder, &work, Name<Method>(), std::move(run), !own});
     };
-    add("one order, one x", [=] {
+    add("one order, one x", kHasSingle<Method>, [=] {
         double* const out = Out(count);
 
         for (std::size_t i = 0; i < count; ++i)
@@ -25,7 +25,7 @@ template <int kOrder, typename Method> void AddKnown(const Work& work, std::vect
             out[i] = boys::Single<kOrder, Method>(x[i]);
         }
     });
-    add("all orders, one x", [=] {
+    add("all orders, one x", true, [=] {
         double* const out = Out(count);
 
         for (std::size_t i = 0; i < count; ++i)
@@ -33,8 +33,12 @@ template <int kOrder, typename Method> void AddKnown(const Work& work, std::vect
             boys::AllOrders<kOrder, Method>(x[i], out + i * (kOrder + 1));
         }
     });
-    add("one order, many x", [=] { boys::FixedN<kOrder, Method>(x, Out(count), count); });
-    add("all orders, many x", [=] { boys::AllN<kOrder, Method>(x, Out(count), count, ByOrder{}); });
+    add("one order, many x", kHasFixedN<Method>, [=] {
+        boys::FixedN<kOrder, Method>(x, Out(count), count);
+    });
+    add("all orders, many x", kHasAllN<Method>, [=] {
+        boys::AllN<kOrder, Method>(x, Out(count), count, ByOrder{});
+    });
 }
 
 // The largest errors of F_0 to F_kOrder in both calls for all orders: relative to F_n(x), which is

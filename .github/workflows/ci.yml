@@ -105,6 +105,10 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_BUILD_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75
       - name: Build
         run: cmake --build build --parallel 4 --target cuda_0 cuda_1 cuda_2 example_in_a_kernel example_potential_on_a_device boys_probe_cuda
+      - name: Comparison without the other libraries
+        run: |
+          python3 tools/compare_libraries.py --into "$RUNNER_TEMP/comparison" --cuda --libraries "" --orders 4 \
+            --cuda-flags=-arch=sm_75 --build-only
 
   # The error bounds are proved from the committed tables, and the tables computed again.
   proof:

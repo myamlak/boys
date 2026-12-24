@@ -9,13 +9,14 @@ python3 tools/compare_libraries.py --into ../boys-comparison
 ```
 
 It needs Linux or WSL on x86-64, Python 3, git and GCC. The first run takes about ten minutes, most of it for
-compiling. Let nothing else run at that time. The result is `report.md` in that folder, with one table for each kind
+compiling, which needs up to 2.5 GB of memory for each file (`--jobs 2` compiles two at a time). Let nothing else run
+while it measures. The result is `report.md` in that folder, with one table for each kind
 of call and each range of x, and two files for a spreadsheet, `times.csv` and `errors.csv`.
 
-On a CUDA device, with nvcc on the path:
+On a CUDA device:
 
 ```
-python3 tools/compare_libraries.py --into ../boys-comparison --cuda
+python3 tools/compare_libraries.py --into ../boys-comparison --cuda --nvcc /usr/local/cuda/bin/nvcc
 ```
 
 This writes `report-cuda.md` and so on into the same folder.
@@ -26,7 +27,7 @@ This writes `report-cuda.md` and so on into the same folder.
 | --- | --- | --- |
 | boys, … | this library: the function table, and the fits with the default settings | 32 |
 | FABO | [FABO](https://github.com/LXYan2333/fabo), on the CPU and on CUDA devices | 24 |
-| Vikhamar-Sandberg | the method of Vikhamar-Sandberg and Repisky, J. Chem. Phys. 164, 154111 (2026), as written by the authors of FABO | 24, on CUDA 12 |
+| Vikhamar-Sandberg | the method of Vikhamar-Sandberg and Repisky, J. Chem. Phys. 164, 154111 (2026), as written by the authors of FABO | 24 on the CPU, 12 on CUDA |
 | Laikov | the method of Laikov, [J. Chem. Phys. 162 (2025)](https://doi.org/10.1063/5.0275063), as written by the authors of FABO | 24 |
 | Libint 2, Libint 2 Taylor | the two evaluators of [Libint](https://github.com/evaleev/libint); the first is its default | 32 |
 | libcint | the function `gamma_inc_like` of [libcint](https://github.com/sunqm/libcint) | 32 |
@@ -40,11 +41,16 @@ same programs. To compare a newer version, change the commit there.
 | --- | --- |
 | other highest orders | `--orders 0,4,12` |
 | other x | `--x 0-20,20-200` |
-| other numbers of x in one call | `--count 64` |
-| the calls of your own program, in a file as for the [option probe](choosing-an-option.md) | `--calls-file calls.txt` |
 | only some libraries | `--libraries fabo,libint2` |
 | more reliable times | `--seconds 600`, and `--cpu 2` to stay on one core |
-| another compiler, other options | `--cxx g++-14 --cc gcc-14 --flags "-O3 -march=x86-64-v3"` |
+| CPU: other numbers of x in one call | `--count 64` |
+| CPU: the calls of your own program | `--calls-file calls.txt` |
+| CPU: another compiler, other options | `--cxx g++-14 --cc gcc-14 --flags "-O3 -march=x86-64-v3 -maes -mpclmul"` |
+| CUDA: another compiler, other options | `--nvcc /path/to/nvcc --cuda-flags=-arch=sm_90` |
+
+The file of calls is the one of the [option probe](choosing-an-option.md) with an order on every line: `order x`, and
+an empty line after each call. Each call has one order here. FABO needs the instructions of `-maes -mpclmul`
+on the CPU, which `-march=native` includes.
 
 `--help` lists them all.
 
@@ -68,8 +74,12 @@ python3 tools/compare_libraries.py --into ../boys-comparison --mine other_librar
     --flags "-O3 -march=native -I/opt/other/include" --link "-L/opt/other/lib -lother"
 ```
 
-If the other library has a call for many x, add it as `AllN`. Otherwise its times for many x are those of a loop over
-single ones. A type with another name than `Mine` is given as `--mine other_library.hpp:TheName`. The files in
+If the other library has a call for many x, add it as `AllN`, and calls for one order as `Single` and `FixedN`. What is
+missing is made from `AllOrders`, with a loop over the x, and the report marks those times with a star. If it ends
+below order 32, say so with `static constexpr int kHighestOrder = 24;`, and it is left out above. With `--cuda` the
+type needs `DeviceAllOrders`, and `DeviceValues` for its tables ([Your own method](your-own-method.md)).
+
+A type with another name than `Mine` is given as `--mine other_library.hpp:TheName`. The files in
 `tools/compare/` are examples. `libcint.hpp` is the shortest one.
 
 ## Reading the report

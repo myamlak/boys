@@ -96,6 +96,16 @@ template <typename Method> std::string Name() {
     return boys::OptionLike<Method> ? "boys, " + boys::NameOf<Method>() : boys::NameOf<Method>();
 }
 
+template <typename Method> constexpr int HighestOrder() {
+    if constexpr (requires { Method::kHighestOrder; })
+    {
+        return Method::kHighestOrder;
+    } else
+    {
+        return boys::kMaxOrder;
+    }
+}
+
 // The shortest of the times of launches, in ns for each argument, and how far the first and the
 // second half of them are apart in percent.
 template <typename Launch> void Time(const char* what, const Launch& launch, double seconds) {
@@ -194,8 +204,12 @@ void AtOrder(const std::string& range,
              const Array& out,
              double seconds) {
     Own::ForEach([&]<typename Method>() { One<kOrder, Method>(range, expected, x, out, seconds); });
-    compare::Others<kOrder>::ForEach(
-        [&]<typename Method>() { One<kOrder, Method>(range, expected, x, out, seconds); });
+    compare::Others<kOrder>::ForEach([&]<typename Method>() {
+        if constexpr (HighestOrder<Method>() >= kOrder)
+        {
+            One<kOrder, Method>(range, expected, x, out, seconds);
+        }
+    });
 }
 
 template <int... kOrders, typename Visit>

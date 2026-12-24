@@ -106,13 +106,28 @@ template <typename Real> BOYS_BOTH_SIDES Real TableSum(const Real* f, const Real
 }
 
 // F_0(x)..F_nmax(x) from the closed form, for x >= kSeriesEnd, each handed to \p sink(n, value).
-template <typename Sink>
+template <Digits kDigits, typename Sink>
 BOYS_BOTH_SIDES void TableFar(const double* values, int nmax, double x, const Sink& sink) {
     if (x >= table::kSeriesScaled)
     {
         for (int n = 0; n <= nmax; ++n)
         {
-            sink(n, table::SingleFar(values, n, x));
+            sink(n, table::SingleFar<Digits::kMost>(values, n, x));
+        }
+
+        return;
+    }
+
+    if constexpr (kDigits == Digits::kGuaranteed)
+    {
+        const table::ShortPowers powers = table::ShortPowersAt(x);
+        double a = powers.root;
+        sink(0, a * values[kSeriesGamma]);
+
+        for (int n = 1; n <= nmax; ++n)
+        {
+            a *= powers.by;
+            sink(n, a * values[kSeriesGamma + n]);
         }
 
         return;
@@ -142,11 +157,11 @@ BOYS_BOTH_SIDES void TableFar(const double* values, int nmax, double x, const Si
     }
 }
 
-// The closed form for fp32, for x >= kSeriesEnd: F_0(x) = sqrt(pi) / (2 sqrt(x)) and
-// F_(n+1)(x) = F_n(x) (n + 1/2) / x. Every factor is kept as a rounded value and what the rounding
-// left out, so the errors of the steps do not add up. The values carry a factor 2^60 until the
-// end, which keeps the second parts normal numbers.
-template <typename Sink>
+// The closed form for fp32, which has one choice of digits, for x >= kSeriesEnd: F_0(x) = sqrt(pi)
+// / (2 sqrt(x)) and F_(n+1)(x) = F_n(x) (n + 1/2) / x. Every factor is kept as a rounded value and
+// what the rounding left out, so the errors of the steps do not add up. The values carry a factor
+// 2^60 until the end, which keeps the second parts normal numbers.
+template <Digits, typename Sink>
 BOYS_BOTH_SIDES void TableFar(const float*, int nmax, float x, const Sink& sink) {
     if (x > 3.4028235e38f)
     {
@@ -196,13 +211,13 @@ BOYS_BOTH_SIDES void TableFar(const float*, int nmax, float x, const Sink& sink)
 // F_0(x) to F_nmax(x) from the function table, each handed to sink(n, value). kOrder is nmax where
 // it is known when compiling, and -1 elsewhere. Two neighbouring orders share all table values but
 // one, so every value is read once.
-template <int kOrder, typename Real, typename Sink>
+template <int kOrder, Digits kDigits, typename Real, typename Sink>
 BOYS_BOTH_SIDES void TableOrders(const Real* values, int known, Real x, const Sink& sink) noexcept {
     const int nmax = kOrder >= 0 ? kOrder : known;
 
     if (!(x < static_cast<Real>(kSeriesEnd)))
     {
-        TableFar(values, nmax, x, sink);
+        TableFar<kDigits>(values, nmax, x, sink);
         return;
     }
 
@@ -250,7 +265,7 @@ BOYS_BOTH_SIDES void TableOrders(const Real* values, int known, Real x, const Si
     }
 }
 
-template <typename Real>
+template <Digits kDigits, typename Real>
 BOYS_BOTH_SIDES Real TableSingle(const Real* values, int n, Real x) noexcept {
     if (x < static_cast<Real>(kSeriesEnd))
     {
@@ -261,11 +276,11 @@ BOYS_BOTH_SIDES Real TableSingle(const Real* values, int n, Real x) noexcept {
 
     if constexpr (std::is_same_v<Real, double>)
     {
-        return table::SingleFar(values, n, x);
+        return table::SingleFar<kDigits>(values, n, x);
     } else
     {
         Real value = Real(0);
-        TableFar(values, n, x, [&](int, Real v) { value = v; });
+        TableFar<kDigits>(values, n, x, [&](int, Real v) { value = v; });
         return value;
     }
 }
@@ -520,6 +535,17 @@ template <typename Option> consteval bool IsFitted() {
     }
 }
 
+// The digits the function table gives with an option or for a method of a user's own.
+template <typename Option> consteval Digits DigitsOf() {
+    if constexpr (OptionLike<Option>)
+    {
+        return Option::kDigits;
+    } else
+    {
+        return Digits::kGuaranteed;
+    }
+}
+
 // Hands F_0(x) to F_nmax(x) to sink(n, value), in no particular order.
 template <int kOrder, typename T, typename Sink>
 BOYS_BOTH_SIDES void Orders(const T& tables,
@@ -535,7 +561,7 @@ BOYS_BOTH_SIDES void Orders(const T& tables,
         }
     }
 
-    TableOrders<kOrder>(tables.function, nmax, x, sink);
+    TableOrders<kOrder, DigitsOf<typename T::Option>()>(tables.function, nmax, x, sink);
 }
 
 #undef BOYS_UNROLL
@@ -572,7 +598,7 @@ BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
         }
     }
 
-    return detail::TableSingle(tables.function, n, x);
+    return detail::TableSingle<detail::DigitsOf<Option>()>(tables.function, n, x);
 }
 
 /// F_n(x) at an order known when compiling.
