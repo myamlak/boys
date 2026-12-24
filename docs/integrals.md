@@ -115,7 +115,7 @@ double power = std::sqrt(scale);
 
 for (int n = 0; n <= 4; ++n)
 {
-    longRange[n] = power * f[2 * n + 1];              // in the place of F_n(alpha square)
+    longRange[n] = power * f[2 * n + 1];              // instead of F_n(alpha square)
     power *= scale;                                   // from (-2 alpha)^n to (-2 alpha_omega)^n
 }
 

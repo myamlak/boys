@@ -65,5 +65,9 @@ if (boys::checked::Single(40, 1.0, &value) != boys::checked::Status::kBadOrder) 
 - x = 0 gives 1 / (2n + 1), and an infinite x gives 0.
 - Where F_n(x) is smaller than the smallest normal number, the result is about zero, and the
   [accuracy](accuracy.md) is not stated.
+- The type of the results is the precision. An x of the type `double` for results in `float` is rounded to `float`
+  first.
+- The last digit of a value can depend on the call and on how many x come together. The [bound](accuracy.md) holds
+  always.
 - The arrays must not overlap. They need no alignment.
 - The calls keep nothing between them, so any number of threads can use them at the same time.

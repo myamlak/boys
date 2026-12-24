@@ -48,13 +48,13 @@ same programs. To compare a newer version, change the commit there.
 | CPU: another compiler, other options | `--cxx g++-14 --cc gcc-14 --flags "-O3 -march=x86-64-v3 -maes -mpclmul"` |
 | CUDA: another compiler, other options | `--nvcc /path/to/nvcc --cuda-flags=-arch=sm_90` |
 
-The file of calls is the one of the [option probe](choosing-an-option.md) with an order on every line: `order x`, and
+The file of calls is the one of the [option probe](measuring.md#the-calls-of-your-program) with an order on every line: `order x`, and
 an empty line after each call. Each call has one order here. FABO needs the instructions of `-maes -mpclmul`
 on the CPU, which `-march=native` includes.
 
 `--help` lists them all.
 
-## Adding a library, or your own method
+## Adding a library or your own method
 
 Write a type as in [Your own method](your-own-method.md) that calls the other library, and name its header:
 
@@ -85,8 +85,8 @@ A type with another name than `Mine` is given as `--mine other_library.hpp:TheNa
 ## Reading the report
 
 - **A time is for one x**, with all the orders that the call computes. It is the shortest of many runs, which take
-  turns, so that a change of the clock speed meets all methods. The report says by how much the two halves of the
-  measurement differ. Differences below that mean nothing.
+  turns, so that a change of the clock speed meets all methods. The report says by how much two
+  separate sets of these runs differ. Differences below that mean nothing.
 - **Look at the call that you make.** A method can be the fastest for many x at once and slow for a single one, or
   the other way round.
 - **Look at the errors beside the times.** This library promises a small *relative* error for every order. Some of

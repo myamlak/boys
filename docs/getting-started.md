@@ -10,7 +10,7 @@ The library is the folder `include/boys`. Any of these ways is fine.
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_TAG v6.0.0)
+FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.0.0)
 FetchContent_MakeAvailable(boys)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
@@ -40,6 +40,9 @@ Tell your project where it is: `cmake -S . -B build -DCMAKE_PREFIX_PATH=/where/y
 
 The library works without these options, only slower. The accuracy is the same.
 
+**Do you ship one program to many different machines?** Then link [the compiled library](compiled.md) instead. It
+contains the code for several instruction sets and chooses at run time.
+
 ## 3. Compute
 
 ```cpp
@@ -63,4 +66,5 @@ int main() {
 
 - [Which call fits](calls.md), and how the results lie in memory
 - [Integrals, recipe by recipe](integrals.md)
-- [Choosing an option](choosing-an-option.md), when speed matters
+- [Measuring](measuring.md), when speed matters
+- [Everything at a glance](overview.md): all headers, settings and limits

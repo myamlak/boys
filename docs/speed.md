@@ -21,15 +21,15 @@ Go through this list from the top. The first points matter most.
 6. **Are the arrays too large?** Calls for about 50 to 500 arguments stay in the fastest cache. A million at once
    goes through main memory.
 
-7. **Is another option faster?** [Measure](choosing-an-option.md).
+7. **Is another option faster?** [Measure](measuring.md).
 
-8. **Do you use `boys::compiled` or the C interface?** They cannot be compiled into your loop. Use the calls for
+8. **Do you use [`boys::compiled`](compiled.md) or the C interface?** They cannot be compiled into your loop. Use the calls for
    many arguments there.
 
 ## Questions about time
 
-**Does a call cost something besides the arithmetic?** No. In a release build there is no check, and there is never an
-allocation or a table to set up, and with the headers no function call. An option is chosen by the compiler.
+**Is there anything to pay besides the arithmetic?** No. A release build checks nothing. No call allocates memory or
+sets up a table, and with the headers there is not even a function call. The compiler chooses the option.
 
 **Is AVX-512 always better?** Not on every processor. Define `BOYS_NO_AVX512` for the whole program to use AVX2
 inside the library, and compare.

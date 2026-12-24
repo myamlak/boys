@@ -85,7 +85,7 @@ cmake --build build --target boys_probe
 build/probe/boys_probe --all
 ```
 
-The probe measures it beside all options, with all the settings of [Choosing an option](choosing-an-option.md). If it
+The probe measures it beside all options, with all the settings of [Measuring](measuring.md). If it
 wins, `--write` makes it the default. For that the header has to include `boys/own_method.hpp` and not
 `boys/boys.hpp`, and has to be on your include path.
 

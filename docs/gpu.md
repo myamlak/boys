@@ -3,7 +3,7 @@
 The library runs in CUDA kernels, with the same options and the same guarantee as on the CPU. Single precision
 uses only single-precision arithmetic, so it does not depend on how fast the card's double precision is.
 
-## In a kernel of your own
+## In your own kernel
 
 ```cpp
 #include <boys/cuda.hpp>
@@ -60,16 +60,8 @@ With Visual Studio as the host compiler add `-Xcompiler=/Zc:preprocessor`. Do no
 
 ## Which option?
 
-It depends on the card more than on a CPU. Measure on the card you compute on:
-
-```
-cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_BUILD_CUDA=ON -DBOYS_PROBE_ORDER=4
-cmake --build build --target boys_probe_cuda
-build/probe/boys_probe_cuda --write boys_own_defaults.hpp
-```
-
-`--other-data` makes the kernels for `single` and `all-orders` read data of their own as well, as yours do.
-[Choosing an option](choosing-an-option.md) has the rest.
+It depends on the card more than on a CPU, so measure on the card you compute on. `boys_probe_cuda` does it in half a
+minute and writes the defaults: [Measuring on a GPU](measuring.md#on-a-gpu).
 
 To name an option yourself: `boys::cuda::Memory<float, Mine>`. `boys::cuda::MemoryFor<double, boys::Call::kSingle>`
 takes your build's default for one kind of call.
@@ -82,6 +74,7 @@ where it is, and `Bytes()` how much device memory its tables take.
 ## Is it correct on my card?
 
 ```
+cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_BUILD_CUDA=ON
 cmake --build build --target cuda_0 cuda_1 cuda_2
 ctest --test-dir build -R cuda_ --output-on-failure
 ```

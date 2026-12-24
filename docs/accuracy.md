@@ -51,15 +51,7 @@ the tables as they are in the headers.
 **By tests.** `tests/accuracy.cpp` compares every option in every call and layout with values of 28 digits, on
 every platform on every change. The largest errors it meets are well below the bounds.
 
-You can do the same with any option, or with [a method of your own](your-own-method.md):
-
-```cpp
-#include <boys/accuracy.hpp>
-
-const boys::accuracy::Report report = boys::accuracy::Of<boys::FunctionTable, double>();
-std::printf("%s", report.Text().c_str());
-if (report.Worst() > boys::kRelativeBound) return 1;
-```
+You can do the same on your machine: [Measuring errors](measuring.md#errors).
 
 ## What about compiler options?
 
@@ -69,8 +61,8 @@ them, because the compiler may then change the arithmetic. In CUDA kernels do no
 
 ## Will I get the same digits everywhere?
 
-Not the last one. A processor with a fused multiply-add rounds once where another one rounds twice. The bound
-holds in both cases.
+Not the last one. A processor with a fused multiply-add rounds once where another one rounds twice, and calls for many
+x add up in another sequence than calls for one x. The bound always holds.
 
 ## How accurate is my integral?
 

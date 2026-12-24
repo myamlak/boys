@@ -7,13 +7,14 @@ series around a point c needs nothing but the values of higher orders there:
 
 F_n(c + t) = F_n(c) − t F_(n+1)(c) + t²/2 · F_(n+2)(c) − …
 
-The library keeps F_0 to F_39 in the middle of each of 1696 intervals of width 1/16, from 0 to 106. The nearest middle is
-never farther away than 1/32, so seven terms are enough: the value itself and six corrections. The factors 1, 1/2, 1/6, … are changed a little, so that they
-also carry most of the next two terms. One set of factors serves all orders and all intervals.
+The library keeps F_0 to F_39 in the middle of each of 1696 intervals of width 1/16, from 0 to 106. The nearest middle
+is never farther away than 1/32, so seven terms are enough: the value itself and six corrections. The factors 1, 1/2,
+1/6, … are changed a little, so that they also carry most of the next two terms. One set of factors serves all orders
+and all intervals.
 
 This is accurate because nothing is large: the first term is almost the whole value, and what follows is small. No
-order is computed from another one, and there is no exponential. A processor can compute four or eight orders
-at the same time, because they do the same steps with neighbouring numbers of the table.
+order is computed from another one, and there is no exponential. A processor can compute four or eight orders at the
+same time, because they do the same steps with neighbouring numbers of the table.
 
 ## Large x
 
@@ -32,8 +33,8 @@ several times as long.
 
 A call for one x puts neighbouring orders into a vector register. The calls `FixedN` and `AllN` with `ByOrder` put
 neighbouring arguments there instead, so that every register is full at any order. The fits with `Pack::kOrders` are
-the exception: for all orders they go through the x one by one. So do `AllN` with `ByArgument` and
-`AllNAtOrders` with every option.
+the exception: for all orders they go through the x one by one. So do `AllN` with `ByArgument` and `AllNAtOrders` with
+every option.
 
 Arguments of one kind, for the table or for the formula for large x, are computed as they stand. Where the kinds are
 mixed, the library takes 64 arguments, sorts them by kind, and writes each value to its place.
@@ -56,10 +57,10 @@ recursion with an exponential, or a fit for each order.
 ## Single precision
 
 On a CPU the calls for `float` compute in `double` and round once at the end. Three corrections are enough for the
-function table then, instead of six. In a CUDA kernel they compute in single
-precision only and carry along what the last roundings leave out. The table and the fits for single precision are
-shorter. The function table has three corrections there, too, and the polynomials have 4, 5 or 9
-coefficients for the three widths of the intervals instead of 7, 10 or 14.
+function table then, instead of six. In a CUDA kernel they compute in single precision only and carry along what the
+last roundings leave out. The table and the fits for single precision are shorter. The function table has three
+corrections there, too, and the polynomials have 4, 5 or 9 coefficients for the three widths of the intervals instead
+of 7, 10 or 14.
 
 ## Where the code is
 

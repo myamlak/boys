@@ -44,7 +44,7 @@ jobs:
       # A test that the runner's processor cannot run (AVX-512 on some of them) is listed as skipped.
       - name: Test
         run: ctest --test-dir build -C ${{ matrix.type }} --output-on-failure --parallel 4
-      # The library as an installed package, in a project of its own.
+      # The library as an installed package, in a separate project.
       - name: Install and use
         shell: bash
         run: |
@@ -53,7 +53,7 @@ jobs:
             -DCMAKE_PREFIX_PATH="$PWD/installed"
           cmake --build build-package --config ${{ matrix.type }}
       # The same with a file of defaults, which is installed with the library.
-      - name: Install and use with defaults of one's own
+      - name: Install and use with other defaults
         shell: bash
         run: |
           cmake -S . -B build-own -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DBOYS_BUILD_TESTS=OFF \
@@ -148,7 +148,7 @@ jobs:
       - name: Every pull request raises the version
         if: github.event_name == 'pull_request'
         run: python3 tools/check_version.py "origin/${{ github.base_ref }}"
-      - name: The code in the documentation compiles and runs
+      - name: The code and the links in the documentation
         run: python3 tools/check_documentation.py
       - name: The example in Python
         run: |
