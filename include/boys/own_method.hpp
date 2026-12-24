@@ -25,6 +25,9 @@
 ///   from \c kEnd on.
 /// - `AllN(int nmax, const T* x, T* out, std::size_t count, ByOrder)`: the same, and
 ///   `AllN(..., ByArgument)`, whose layout names its stride.
+/// - `AllNAtOrders(const int* n, const T* x, T* out, std::size_t count, ByOrder)`: an order for
+///   each argument, also those from \c kEnd on, and `AllNAtOrders(..., ByArgument)`, whose layout
+///   names its stride.
 /// - `DeviceAllOrders(const T* values, int nmax, T x, T* out, std::size_t stride)`: the method in a
 ///   CUDA kernel, a `__device__` function.
 /// - `DeviceSingle(const T* values, int n, T x)`: one order there.

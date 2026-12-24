@@ -103,6 +103,17 @@ template <typename T> BOYS_FORCE_INLINE void TableOrders(int nmax, double x, T* 
     {
         double row[kSeriesRow];
         table::AllOrders(nmax, x, row);
+
+        if (nmax + 1 < vec::Wide::kWidth)
+        {
+            for (int n = 0; n <= nmax; ++n)
+            {
+                out[n] = static_cast<T>(row[n]);
+            }
+
+            return;
+        }
+
         vec::StoreOrders<vec::Wide>(nmax, out, [&](int n) { return vec::Wide::Load(row + n); });
     }
 }
@@ -447,12 +458,12 @@ BOYS_FORCE_INLINE void AllNByArgument(
     if constexpr (requires { Option::AllN(nmax, x, out, count, ByArgument{stride}); })
     {
         Option::AllN(nmax, x, out, count, ByArgument{stride});
-        return;
-    }
-
-    for (std::size_t i = 0; i < count; ++i)
+    } else
     {
-        AllOrdersAt<Option, T>(nmax, x[i], out + i * stride);
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            AllOrdersAt<Option, T>(nmax, x[i], out + i * stride);
+        }
     }
 }
 
@@ -561,14 +572,42 @@ BOYS_FORCE_INLINE void AllNByOrder(int nmax, const T* x, T* out, std::size_t cou
 
 template <typename Option, typename T>
 inline void AllNAtOrdersByOrder(const int* n, const T* x, T* out, std::size_t count) noexcept {
-    for (std::size_t i = 0; i < count; ++i)
-    {
-        T row[kSeriesRow];
-        AllOrdersAt<Option, T>(n[i], x[i], row);
+    Check<Option, T>();
 
-        for (int k = 0; k <= n[i]; ++k)
+    if constexpr (OwnMethod<Option, T> &&
+                  requires { Option::AllNAtOrders(n, x, out, count, ByOrder{}); })
+    {
+        Option::AllNAtOrders(n, x, out, count, ByOrder{});
+    } else
+    {
+        for (std::size_t i = 0; i < count; ++i)
         {
-            out[static_cast<std::size_t>(k) * count + i] = row[k];
+            T row[kSeriesRow];
+            AllOrdersAt<Option, T>(n[i], x[i], row);
+
+            for (int k = 0; k <= n[i]; ++k)
+            {
+                out[static_cast<std::size_t>(k) * count + i] = row[k];
+            }
+        }
+    }
+}
+
+template <typename Option, typename T>
+inline void AllNAtOrdersByArgument(
+    const int* n, const T* x, T* out, std::size_t count, std::size_t stride) noexcept {
+    Check<Option, T>();
+
+    if constexpr (OwnMethod<Option, T> &&
+                  requires { Option::AllNAtOrders(n, x, out, count, ByArgument{stride}); })
+    {
+        Option::AllNAtOrders(n, x, out, count, ByArgument{stride});
+    } else
+    {
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            assert(static_cast<std::size_t>(n[i]) < stride);
+            AllOrdersAt<Option, T>(n[i], x[i], out + i * stride);
         }
     }
 }
@@ -738,12 +777,8 @@ inline void AllNAtOrders(const int* n, const T* x, T* out, std::size_t count, By
 template <typename Choice = Default, Value T>
 inline void AllNAtOrders(
     const int* n, const T* x, T* out, std::size_t count, ByArgument layout) noexcept {
-    for (std::size_t i = 0; i < count; ++i)
-    {
-        assert(static_cast<std::size_t>(n[i]) < layout.stride);
-        calls::AllOrdersAt<typename calls::Resolve<Choice, T, Call::kAllNAtOrders>::Type, T>(
-            n[i], x[i], out + i * layout.stride);
-    }
+    calls::AllNAtOrdersByArgument<typename calls::Resolve<Choice, T, Call::kAllNAtOrders>::Type, T>(
+        n, x, out, count, layout.stride);
 }
 
 } // namespace BOYS_ISA

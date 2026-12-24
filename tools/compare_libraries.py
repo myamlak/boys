@@ -99,11 +99,12 @@ def prepare(libraries, into, cuda):
                     (laikov / "source" / "z1nm4.c", [])]
         link += ["-lmvec", "-lquadmath"]
     if "libint2" in folders:
-        # Two headers that Libint's own build would write. Its Boys function needs nothing from them.
+        # Three headers that Libint's own build would write. Its Boys function needs nothing from them.
         stub = made / "include" / "libint2"
         stub.mkdir(exist_ok=True)
         (stub / "config.h").write_text("#pragma once\n#define LIBINT2_REALTYPE double\n", encoding="utf-8")
         (stub / "initialize.h").write_text("#pragma once\n", encoding="utf-8")
+        (stub / "libint2_params.h").write_text("#pragma once\n", encoding="utf-8")
         include.append(folders["libint2"] / "include")
     if "libcint" in folders:
         source = folders["libcint"]

@@ -27,6 +27,8 @@ int g_single = 0;
 int g_fixedN = 0;
 int g_byOrder = 0;
 int g_byArgument = 0;
+int g_atOrdersOrder = 0;
+int g_atOrdersArgument = 0;
 int g_deviceSingle = 0;
 bool g_noValues = true;
 bool g_belowEnd = true;
@@ -61,6 +63,20 @@ struct Most {
     static void AllN(int nmax, const T* x, T* out, std::size_t count, ByArgument layout) noexcept {
         ++g_byArgument;
         boys::AllN<FunctionTable>(nmax, x, out, count, layout);
+    }
+
+    template <typename T>
+    static void AllNAtOrders(
+        const int* n, const T* x, T* out, std::size_t count, ByOrder layout) noexcept {
+        ++g_atOrdersOrder;
+        boys::AllNAtOrders<FunctionTable>(n, x, out, count, layout);
+    }
+
+    template <typename T>
+    static void AllNAtOrders(
+        const int* n, const T* x, T* out, std::size_t count, ByArgument layout) noexcept {
+        ++g_atOrdersArgument;
+        boys::AllNAtOrders<FunctionTable>(n, x, out, count, layout);
     }
 };
 
@@ -129,9 +145,11 @@ template <typename End> bool EndsAlike(const float* functionTable) {
     const float end = static_cast<float>(std::min(End::kValue, static_cast<double>(kLargest)));
     bool alike = true;
 
-    for (const float x :
-         {0.0f, std::nextafter(end, 0.0f), end,
-          std::nextafter(end, std::numeric_limits<float>::infinity()), kLargest})
+    for (const float x : {0.0f,
+                          std::nextafter(end, 0.0f),
+                          end,
+                          std::nextafter(end, std::numeric_limits<float>::infinity()),
+                          kLargest})
     {
         const bool own = static_cast<double>(x) < End::kValue;
         alike = alike && (Single<Method>(0, x) == -1.0f) == own &&
@@ -185,7 +203,8 @@ int main() {
                 "the least a method must have");
     checks.That(accuracy::Of<Most, double>(few).Worst() <= kFunctionTableBound, "fp64");
     checks.That(accuracy::Of<Most, float>(few).Worst() <= kFunctionTableBoundF32, "fp32");
-    checks.That(g_single > 0 && g_fixedN > 0 && g_byOrder > 0 && g_byArgument > 0,
+    checks.That(g_single > 0 && g_fixedN > 0 && g_byOrder > 0 && g_byArgument > 0 &&
+                    g_atOrdersOrder > 0 && g_atOrdersArgument > 0,
                 "a method's own versions of the calls are used");
     checks.That(accuracy::Of<Default, double>(few).Worst() <= kRelativeBound, "the default");
 
