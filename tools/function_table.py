@@ -65,11 +65,11 @@ TUNING = {1: 1.7608e-14, 3: -9.0876e-10, 5: 3.8932e-05}
 TUNING_F32 = {2: 6.3623e-05}
 
 #: The published figures (boys::kFunctionTableBound and kFunctionTableBoundF32).
-PUBLISHED = 3.7e-16
+PUBLISHED = 3.6e-16
 PUBLISHED_F32 = 1.4e-7
 #: boys::kLargeArgumentBound, and what the documentation says of single precision on the CPU.
-PUBLISHED_LARGE = 7.6e-15
-PUBLISHED_CPU_F32 = 7e-8
+PUBLISHED_LARGE = 7.5e-15
+PUBLISHED_CPU_F32 = 6.9e-8
 
 
 def boys(x: fmpq, top: int) -> list[arb]:
@@ -377,6 +377,30 @@ def far_bound_f32() -> list[float]:
     return worst
 
 
+def bounds(text: str) -> dict[str, list[float]]:
+    """The largest relative errors for each order, from the numbers in the header's text."""
+    values = array(text, "kSeriesTable")
+    cut = INTERVALS * ROW
+    values, gamma, rest = values[:cut], values[cut:cut + ROW], values[cut + ROW:]
+    single = [float(ctypes.c_float(v).value) for v in values]
+    steps = array(text, "kSeriesStep")
+    steps_f32 = [ctypes.c_float(v).value for v in array(text, "kSeriesStepF32")]
+    steps_short = array(text, "kSeriesStepShort")
+    short_far = short_far_bound(gamma)
+
+    def rounded(column: list[float]) -> list[float]:
+        """The same after one more rounding, to single precision."""
+        return [up((1 + arb(v)) * (1 + UNIT32) - 1) for v in column]
+
+    return {"most digits, x < 106": near_bound(values, UNIT, steps),
+            "most digits, x >= 106": far_bound(gamma, rest),
+            "device float, x < 106": near_bound(single, UNIT32, steps_f32),
+            "device float, x >= 106": far_bound_f32(),
+            "double, x >= 106": short_far,
+            "float, x < 106": rounded(near_bound(values, UNIT, steps_short)),
+            "float, x >= 106": rounded(short_far)}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -399,10 +423,8 @@ def main() -> int:
         print(f"{HEADER.name} is not what --write writes", file=sys.stderr)
         return 1
 
-    single = [float(ctypes.c_float(v).value) for v in values]
     steps = array(text, "kSeriesStep")
     steps_f32 = [ctypes.c_float(v).value for v in array(text, "kSeriesStepF32")]
-
     steps_short = array(text, "kSeriesStepShort")
 
     if arguments.check and (steps, steps_f32, steps_short) != (
@@ -412,15 +434,7 @@ def main() -> int:
         print(f"{HEADER.name} is not what --write writes", file=sys.stderr)
         return 1
 
-    columns = [near_bound(values, UNIT, steps), far_bound(gamma, rest),
-               near_bound(single, UNIT32, steps_f32), far_bound_f32()]
-    short_far = short_far_bound(gamma)
-
-    def rounded(column: list[float]) -> list[float]:
-        """The same after one more rounding, to single precision."""
-        return [up((1 + arb(v)) * (1 + UNIT32) - 1) for v in column]
-
-    columns += [short_far, rounded(near_bound(values, UNIT, steps_short)), rounded(short_far)]
+    columns = list(bounds(text).values())
 
     def upward(value: float) -> str:
         """Three decimals, rounded up."""

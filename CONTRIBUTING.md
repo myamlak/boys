@@ -62,8 +62,11 @@ ctest --test-dir build -R "calls_avx2_0|accuracy_avx2_0" --output-on-failure
    ```
    python3 tools/function_table.py --check
    python3 tools/fits.py --check
-   python3 tools/fit_bounds.py
+   python3 tools/published_bounds.py
    ```
+
+   The last one fails if a proved bound differs from the published one. If the change is wanted, `--write` updates the tables
+   in the README and in `docs/accuracy.md` and the bounds in the tests; commit them with the change.
 
 4. If the speed changed, the request says by how much, with times from `boys_probe` before and after
    ([Measuring](docs/measuring.md)).
@@ -105,7 +108,7 @@ to measure its errors and to compare its speed with every option.
 2. Write the arithmetic in `fits.hpp` or `function_table.hpp` for one value and for `V::kWidth` values, and in
    `device.hpp`.
 3. Prove its bound in `tools/fit_bounds.py` or `tools/function_table.py`.
-4. Describe it in `docs/choosing-an-option.md` and `docs/accuracy.md`.
+4. Describe it in `docs/choosing-an-option.md`, and add its line to the tables of `tools/published_bounds.py`.
 
 **An instruction set.** Add a type with the functions of `vec::Four` to `vector.hpp`, choose it in `platform.hpp`, and
 add its name to the sets in `CMakeLists.txt`, `tests/CMakeLists.txt` and `src/processor.hpp`.

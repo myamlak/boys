@@ -30,31 +30,58 @@
 #include <boys/fit_tables/fp64_uniform_quotient.hpp>
 #endif
 
+#include "option_bounds.hpp"
+
+#include <algorithm>
 #include <boys/every_option.hpp>
+#include <cstddef>
 
 namespace options {
 
-/// The bound the library states for an option at arguments from \p from on. The function table has
-/// a smaller one, and from 32 on every option uses it, or the formula for x >= 106. A method of a
-/// test's own is held to the bound of an option.
-template <typename Option, typename T> double Bound(double from) {
-    bool table = from >= 106.0;
-    bool most = false;
-
-    if constexpr (boys::OptionLike<Option>)
-    {
-        table = Option::kRoute == boys::Route::kFunctionTable || from >= 32.0;
-        most = Option::kDigits == boys::Digits::kMost;
-    }
+/// The proved bound of a fitted option for x < 32, on the CPU and on a CUDA device.
+template <typename Option, typename T> constexpr double FitBound() {
+    const auto partition = static_cast<std::size_t>(Option::kPartition);
+    const std::size_t family = Option::kRoute == boys::Route::kRational          ? 2
+                               : Option::kScheme == boys::Scheme::kSplitClenshaw ? 1
+                                                                                 : 0;
 
     if constexpr (sizeof(T) == sizeof(double))
     {
-        return !table                   ? boys::kRelativeBound
-               : from >= 106.0 && !most ? boys::kLargeArgumentBound
-                                        : boys::kFunctionTableBound;
+        const std::size_t way = Option::kPack == boys::Pack::kOrders
+                                    ? 0
+                                    : 1 + static_cast<std::size_t>(Option::kDivision);
+        return kFitBounds[partition][family]
+                         [2 * way + static_cast<std::size_t>(Option::kExponential)];
     } else
     {
-        return table ? boys::kFunctionTableBoundF32 : boys::kRelativeBoundF32;
+        return (std::max)(kFitBoundsF32[partition][family], kFitBoundsDevice[partition][family]);
+    }
+}
+
+/// The bound of an option at arguments from \p from on. The function table has one of its own, and
+/// from 32 on every option uses it, or the formula for x >= 106. A method of a test's own is held
+/// to the guarantee of the library.
+template <typename Option, typename T> double Bound(double from) {
+    if constexpr (boys::OptionLike<Option>)
+    {
+        const bool table = Option::kRoute == boys::Route::kFunctionTable || from >= 32.0;
+        const bool most = Option::kDigits == boys::Digits::kMost;
+
+        if (!table)
+        {
+            return FitBound<Option, T>();
+        }
+
+        if constexpr (sizeof(T) == sizeof(double))
+        {
+            return from >= 106.0 && !most ? boys::kLargeArgumentBound : boys::kFunctionTableBound;
+        } else
+        {
+            return boys::kFunctionTableBoundF32;
+        }
+    } else
+    {
+        return sizeof(T) == sizeof(double) ? boys::kRelativeBound : boys::kRelativeBoundF32;
     }
 }
 

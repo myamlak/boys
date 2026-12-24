@@ -43,6 +43,24 @@ boys::AllN<4>(x, out, 256, boys::ByOrder{});              // out[n * 256 + i] = 
 The precision follows from the type of the output, `double` or `float`. Orders known only at run time are passed as the first
 argument: `boys::Single(n, x)`. The same functions are available [in CUDA kernels and for device arrays](docs/gpu.md).
 
+## Accuracy
+
+<!-- bounds: written by tools/published_bounds.py -->
+
+| Proved bound, relative to F_n(x) | double | float, CPU | float, CUDA |
+| --- | --- | --- | --- |
+| function table (default), x < 106 | 3.6·10⁻¹⁶ | 6.9·10⁻⁸ | 1.4·10⁻⁷ |
+| every option, x ≥ 106 | 7.5·10⁻¹⁵ | 6.0·10⁻⁸ | 6.0·10⁻⁸ |
+| fits, each order from its own (`Pack::kOrders`), x < 32 | 1.9·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
+| fits, highest order and recursion (`Pack::kArguments`), x < 32 | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
+| `boys::MostDigits`, every x | 3.6·10⁻¹⁶ | 6.0·10⁻⁸ | 1.4·10⁻⁷ |
+
+<!-- end of bounds -->
+
+The bounds are proved for all orders from 0 to 32. CI proves them again on every change and fails if this table is out of
+date. The page [Accuracy](docs/accuracy.md) gives the bound of every single option, explains
+[how the accuracy is determined](docs/accuracy.md#how-the-accuracy-is-determined), and lists the largest errors found in tests.
+
 ## Installation
 
 With CMake and FetchContent:

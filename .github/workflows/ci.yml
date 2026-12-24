@@ -127,8 +127,9 @@ jobs:
         run: .venv/bin/python tools/function_table.py --check
       - name: The coefficients of the fits
         run: .venv/bin/python tools/fits.py --check
-      - name: The bound of every fitted option
-        run: .venv/bin/python tools/fit_bounds.py
+      # Fails if a bound is above the guarantee, or if the README, docs/accuracy.md or the tests state another one.
+      - name: The bound of every option, as published
+        run: .venv/bin/python tools/published_bounds.py
 
   source:
     name: source

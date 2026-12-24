@@ -23,10 +23,10 @@ From x = 106 on, exp(−x) is so small that
 F_n(x) = Γ(n + ½) / (2 x^(n+½))
 
 is right to more digits than a double has. So this is a root, a division and a few multiplications: the library makes
-the powers of 1/x four orders at a time. Their roundings add up to less than 7.6·10⁻¹⁵ at order 32 and 2.2·10⁻¹⁵ at
+the powers of 1/x four orders at a time. Their roundings add up to less than 7.5·10⁻¹⁵ at order 32 and 2.1·10⁻¹⁵ at
 order 8. All options do this.
 
-With `Digits::kMost` it carries along what each rounding leaves out. That keeps every x within 3.7·10⁻¹⁶ and takes
+With `Digits::kMost` it carries along what each rounding leaves out. That keeps every x within 3.6·10⁻¹⁶ and takes
 several times as long.
 
 ## Vectorization over arguments

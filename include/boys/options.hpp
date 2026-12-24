@@ -24,14 +24,14 @@ inline constexpr double kRelativeBoundF32 = 3e-7;
 
 /// The bounds of \c Route::kFunctionTable, which are smaller, and which tools/function_table.py
 /// proves: for x < 106 in double precision, and with \c Digits::kMost for every x.
-inline constexpr double kFunctionTableBound = 3.7e-16;
+inline constexpr double kFunctionTableBound = 3.6e-16;
 
 /// For x >= 106 in double precision with \c Digits::kGuaranteed. Every option computes these x in
 /// the same way.
-inline constexpr double kLargeArgumentBound = 7.6e-15;
+inline constexpr double kLargeArgumentBound = 7.5e-15;
 
 /// In single precision. On the CPU, where the arithmetic is that of double precision, the bound is
-/// 7e-8.
+/// 6.9e-8.
 inline constexpr double kFunctionTableBoundF32 = 1.4e-7;
 
 /// Where a value comes from.

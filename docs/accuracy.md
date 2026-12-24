@@ -13,43 +13,122 @@ In the program the two numbers are `boys::kRelativeBound` and `boys::kRelativeBo
 
 ## Bounds of the individual options
 
-The default option, the function table, is accurate to 3.7·10⁻¹⁶ F_n(x) in double for x below 106. That is at most
-3.4 units in the last place. All options use it from x = 32 on, and one formula from x = 106 on.
+The default option, the function table, is accurate to 3.6·10⁻¹⁶ F_n(x) in double for x below 106. That is at most
+3.2 units in the last place. All options use it from x = 32 on, and one formula from x = 106 on.
 
-| proved bound, relative to F_n(x) | double | float, CPU | float, GPU |
+<!-- bounds: written by tools/published_bounds.py -->
+
+| Proved bound, relative to F_n(x) | double | float, CPU | float, CUDA |
 | --- | --- | --- | --- |
-| function table, x < 106 | 3.7·10⁻¹⁶ | 7·10⁻⁸ | 1.4·10⁻⁷ |
-| every option, x ≥ 106 | 7.6·10⁻¹⁵ | 6·10⁻⁸ | 6·10⁻⁸ |
-| fits, every order from its own (`Pack::kOrders`), x < 32 | 1.9·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
+| function table (default), x < 106 | 3.6·10⁻¹⁶ | 6.9·10⁻⁸ | 1.4·10⁻⁷ |
+| every option, x ≥ 106 | 7.5·10⁻¹⁵ | 6.0·10⁻⁸ | 6.0·10⁻⁸ |
+| fits, each order from its own (`Pack::kOrders`), x < 32 | 1.9·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
 | fits, highest order and recursion (`Pack::kArguments`), x < 32 | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
+| `boys::MostDigits`, every x | 3.6·10⁻¹⁶ | 6.0·10⁻⁸ | 1.4·10⁻⁷ |
 
-The highest orders decide here. For the orders 0 to 8 the bound for x ≥ 106 is 2.2·10⁻¹⁵.
+<!-- end of bounds -->
+
+The highest orders decide here. For the orders 0 to 8 the bound for x ≥ 106 is 2.1·10⁻¹⁵.
+
+### Every fitted option
+
+The proved bounds for x < 32, the range in which the fitted options have methods of their own. They hold for all orders from
+0 to 32. The columns and names are the [settings](choosing-an-option.md#settings) of an option. From x = 32 on every option
+has the bounds of the function table and of the line x ≥ 106 above.
+
+<!-- bounds of every fit: written by tools/published_bounds.py -->
+
+Double precision:
+
+| `Partition` | `Route`, `Scheme` | `Exponential` | `kOrders` | `kArguments`, `kExact` | `kArguments`, `kReciprocal` | `kArguments`, `kRefinedReciprocal` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `kUniform` | `kChebyshev`, `kHorner` | not used | 9.2·10⁻¹⁶ | 9.2·10⁻¹⁶ | 9.2·10⁻¹⁶ | 9.2·10⁻¹⁶ |
+| `kUniform` | `kChebyshev`, `kSplitClenshaw` | not used | 1.1·10⁻¹⁵ | 1.1·10⁻¹⁵ | 1.1·10⁻¹⁵ | 1.1·10⁻¹⁵ |
+| `kUniform` | `kRational` | not used | 7.8·10⁻¹⁶ | 7.8·10⁻¹⁶ | 7.8·10⁻¹⁶ | 7.8·10⁻¹⁶ |
+| `kNarrow` | `kChebyshev`, `kHorner` | `kFast` | 1.2·10⁻¹⁵ | 6.5·10⁻¹⁵ | 7.1·10⁻¹⁵ | 6.5·10⁻¹⁵ |
+| `kNarrow` | `kChebyshev`, `kHorner` | `kLibrary` | 8.6·10⁻¹⁶ | 6.2·10⁻¹⁵ | 6.7·10⁻¹⁵ | 6.2·10⁻¹⁵ |
+| `kNarrow` | `kChebyshev`, `kSplitClenshaw` | `kFast` | 1.4·10⁻¹⁵ | 6.6·10⁻¹⁵ | 7.2·10⁻¹⁵ | 6.6·10⁻¹⁵ |
+| `kNarrow` | `kChebyshev`, `kSplitClenshaw` | `kLibrary` | 1.1·10⁻¹⁵ | 6.3·10⁻¹⁵ | 6.9·10⁻¹⁵ | 6.3·10⁻¹⁵ |
+| `kNarrow` | `kRational` | `kFast` | 1.5·10⁻¹⁵ | 6.7·10⁻¹⁵ | 7.3·10⁻¹⁵ | 6.7·10⁻¹⁵ |
+| `kNarrow` | `kRational` | `kLibrary` | 1.1·10⁻¹⁵ | 6.4·10⁻¹⁵ | 7.0·10⁻¹⁵ | 6.4·10⁻¹⁵ |
+| `kCoarsest` | `kChebyshev`, `kHorner` | `kFast` | 1.4·10⁻¹⁵ | 6.5·10⁻¹⁵ | 7.1·10⁻¹⁵ | 6.5·10⁻¹⁵ |
+| `kCoarsest` | `kChebyshev`, `kHorner` | `kLibrary` | 1.1·10⁻¹⁵ | 6.2·10⁻¹⁵ | 6.8·10⁻¹⁵ | 6.2·10⁻¹⁵ |
+| `kCoarsest` | `kChebyshev`, `kSplitClenshaw` | `kFast` | 1.9·10⁻¹⁵ | 7.0·10⁻¹⁵ | 7.6·10⁻¹⁵ | 7.0·10⁻¹⁵ |
+| `kCoarsest` | `kChebyshev`, `kSplitClenshaw` | `kLibrary` | 1.6·10⁻¹⁵ | 6.7·10⁻¹⁵ | 7.3·10⁻¹⁵ | 6.7·10⁻¹⁵ |
+| `kCoarsest` | `kRational` | `kFast` | 1.5·10⁻¹⁵ | 6.7·10⁻¹⁵ | 7.3·10⁻¹⁵ | 6.7·10⁻¹⁵ |
+| `kCoarsest` | `kRational` | `kLibrary` | 1.2·10⁻¹⁵ | 6.4·10⁻¹⁵ | 7.0·10⁻¹⁵ | 6.4·10⁻¹⁵ |
+
+Single precision. `Pack`, `Division` and `Exponential` do not change these digits.
+
+| `Partition` | `Route`, `Scheme` | CPU | CUDA |
+| --- | --- | --- | --- |
+| `kUniform` | `kChebyshev`, `kHorner` | 1.4·10⁻⁷ | 1.4·10⁻⁷ |
+| `kUniform` | `kChebyshev`, `kSplitClenshaw` | 1.4·10⁻⁷ | 1.4·10⁻⁷ |
+| `kUniform` | `kRational` | 1.3·10⁻⁷ | 1.3·10⁻⁷ |
+| `kNarrow` | `kChebyshev`, `kHorner` | 1.8·10⁻⁷ | 2.4·10⁻⁷ |
+| `kNarrow` | `kChebyshev`, `kSplitClenshaw` | 2.1·10⁻⁷ | 2.2·10⁻⁷ |
+| `kNarrow` | `kRational` | 1.3·10⁻⁷ | 1.8·10⁻⁷ |
+| `kCoarsest` | `kChebyshev`, `kHorner` | 1.6·10⁻⁷ | 2.5·10⁻⁷ |
+| `kCoarsest` | `kChebyshev`, `kSplitClenshaw` | 1.8·10⁻⁷ | 2.5·10⁻⁷ |
+| `kCoarsest` | `kRational` | 1.4·10⁻⁷ | 2.0·10⁻⁷ |
+
+<!-- end of bounds of every fit -->
 
 ## Maximum accuracy
 
-The option `boys::MostDigits` computes almost every digit of the type. It is the function table with all its corrections in single precision, too, and
-with a formula for x ≥ 106 that carries every rounding error along:
+The option `boys::MostDigits` computes almost every digit of the type. It is the function table with all its corrections in
+single precision, too, and with a formula for x ≥ 106 that carries every rounding error along:
 
 ```cpp
 double f[9];
 boys::AllOrders<8, boys::MostDigits>(250.0, f);
 ```
 
-| proved bound for every x, relative to F_n(x) | double | float, CPU |
-| --- | --- | --- |
-| `boys::MostDigits` | 3.7·10⁻¹⁶ | 6·10⁻⁸ |
-
-It takes several times as long for x ≥ 106, and in single precision about twice as long for smaller x. In double
+Its bound is the last line of the first table on this page. It takes several times as long for x ≥ 106, and in single precision about twice as long for smaller x. In double
 precision it is the same as the default below 106.
 
-## Proof and tests
+## How the accuracy is determined
 
-**Proof.** `tools/function_table.py` and `tools/fit_bounds.py` go through every interval and every order.
-They bound the error of the method and of each rounding with interval arithmetic of 60 digits, from
-the tables as they are in the headers.
+Two numbers belong to every option, and they come from independent sources:
 
-**Tests.** `tests/accuracy.cpp` compares every option in every call and layout with values of 28 digits, on
-every platform on every change. The largest errors it meets are well below the bounds.
+| | Proved bound | Largest error found |
+| --- | --- | --- |
+| Source | a calculation from the coefficients in the headers | calls of the compiled library |
+| Covers | every x and every order | the arguments that were tried |
+| Meaning | no error can be larger | shows that the program does what the proof assumes |
+| Depends on the machine | no | slightly |
+
+**Proof.** `tools/function_table.py` and `tools/fit_bounds.py` go through every interval and every order. They read the
+coefficients from the headers and add up the error of the approximation, of the stored numbers and of every rounding, in
+interval arithmetic of 60 digits. The result holds for every x and not only for samples.
+
+**Published bounds.** `tools/published_bounds.py --write` proves all bounds and writes them into the tables of this page
+and of the README and into `tests/option_bounds.hpp`. CI proves them again on every pull request and fails if a published
+number differs. A change that makes an option less accurate is therefore visible in the pull request, even if the option
+still satisfies the guarantee.
+
+**Tests.** `tests/accuracy.cpp` calls every option in every kind of call and layout and compares the results with values of
+28 digits. The arguments are the ends of the intervals with their neighbouring numbers and random numbers, 4096 in each of
+six ranges of x. Every option is held to its own proved bound. CI runs the tests on x86-64 and ARM with GCC, Clang and Visual
+C++; `tests/accuracy_cuda.cu` does the same on a CUDA device.
+
+**Largest errors found.** For x < 32 with 20000 arguments, on an Intel Xeon processor with GCC 13 and AVX2:
+
+| `Partition` | `Route`, `Scheme` | double, `kOrders` | double, `kArguments` | float |
+| --- | --- | --- | --- | --- |
+| function table | | 2.9·10⁻¹⁶ | 2.9·10⁻¹⁶ | 6.5·10⁻⁸ |
+| `kUniform` | `kChebyshev`, `kHorner` | 2.8·10⁻¹⁶ | 2.8·10⁻¹⁶ | 1.2·10⁻⁷ |
+| `kUniform` | `kChebyshev`, `kSplitClenshaw` | 3.7·10⁻¹⁶ | 3.7·10⁻¹⁶ | 1.2·10⁻⁷ |
+| `kUniform` | `kRational` | 4.2·10⁻¹⁶ | 4.2·10⁻¹⁶ | 1.2·10⁻⁷ |
+| `kNarrow` | `kChebyshev`, `kHorner` | 7.4·10⁻¹⁶ | 1.6·10⁻¹⁵ | 1.4·10⁻⁷ |
+| `kNarrow` | `kChebyshev`, `kSplitClenshaw` | 8.1·10⁻¹⁶ | 1.6·10⁻¹⁵ | 1.6·10⁻⁷ |
+| `kNarrow` | `kRational` | 8.9·10⁻¹⁶ | 1.6·10⁻¹⁵ | 1.1·10⁻⁷ |
+| `kCoarsest` | `kChebyshev`, `kHorner` | 7.4·10⁻¹⁶ | 1.6·10⁻¹⁵ | 1.4·10⁻⁷ |
+| `kCoarsest` | `kChebyshev`, `kSplitClenshaw` | 8.4·10⁻¹⁶ | 1.6·10⁻¹⁵ | 1.5·10⁻⁷ |
+| `kCoarsest` | `kRational` | 8.9·10⁻¹⁶ | 1.6·10⁻¹⁵ | 1.3·10⁻⁷ |
+
+For x ≥ 106 the largest error found is 5.7·10⁻¹⁵ in double and 5.9·10⁻⁸ in single precision. These numbers can differ a little
+on other processors and with other compilers. They are examples, and the proved bounds are the guarantee.
 
 The same measurement can be made on any machine: [Measuring errors](measuring.md#errors).
 

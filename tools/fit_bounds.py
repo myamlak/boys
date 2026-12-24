@@ -357,12 +357,9 @@ TABLES = {(kind, name, family): Table(kind, name, family)
 EXP = {DOUBLE: exponential(DOUBLE), FLOAT: exponential(FLOAT)}
 
 
-def main() -> int:
-    options = (INCLUDE / "options.hpp").read_text(encoding="utf-8")
-    bounds = {"fp64": float(re.search(r"kRelativeBound = ([0-9.e-]+);", options)[1]),
-              "fp32": float(re.search(r"kRelativeBoundF32 = ([0-9.e-]+);", options)[1])}
-    print(f"exp(-x): fp64 {EXP[DOUBLE]:.2e}, fp32 on a device {EXP[FLOAT]:.2e}")
-    failed = False
+def bounds() -> dict[tuple[str, str, str, str, str, str], float]:
+    """The bound of every option: {(partition, arithmetic, family, pack, division, exponential): bound}."""
+    found: dict = {}
     with ProcessPoolExecutor() as pool:
         for name in PARTITIONS:
             count = {"coarsest": 16, "narrow": 64, "uniform": 512}[name]
@@ -371,10 +368,21 @@ def main() -> int:
                 for key, value in part.items():
                     total[key] = max(total.get(key, 0.0), value)
             for (arithmetic, family, pack, exp_name, division), value in sorted(total.items()):
-                bound = bounds["fp64" if arithmetic == "fp64" else "fp32"]
-                failed |= not value <= bound
-                print(f"{name:8s} {arithmetic:6s} {family:9s} {pack:9s} {division:10s} {exp_name:7s} "
-                      f"{value:.2e}{'' if value <= bound else '  ABOVE ' + str(bound)}")
+                found[name, arithmetic, family, pack, division, exp_name] = value
+    return found
+
+
+def main() -> int:
+    options = (INCLUDE / "options.hpp").read_text(encoding="utf-8")
+    allowed = {"fp64": float(re.search(r"kRelativeBound = ([0-9.e-]+);", options)[1]),
+               "fp32": float(re.search(r"kRelativeBoundF32 = ([0-9.e-]+);", options)[1])}
+    print(f"exp(-x): fp64 {EXP[DOUBLE]:.2e}, fp32 on a device {EXP[FLOAT]:.2e}")
+    failed = False
+    for (name, arithmetic, family, pack, division, exp_name), value in bounds().items():
+        bound = allowed["fp64" if arithmetic == "fp64" else "fp32"]
+        failed |= not value <= bound
+        print(f"{name:8s} {arithmetic:6s} {family:9s} {pack:9s} {division:10s} {exp_name:7s} "
+              f"{value:.2e}{'' if value <= bound else '  ABOVE ' + str(bound)}")
     return 1 if failed else 0
 
 

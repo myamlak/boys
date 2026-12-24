@@ -7,6 +7,8 @@ A new library under the old name. Programs that used version 5 have to be change
 - One guarantee for everything: a relative error of at most 1e-14 in double and 3e-7 in single precision, for
   every option, order and argument where F_n(x) is a normal number, on the CPU and on CUDA devices. Version 5
   stated its bounds relative to F_0(x), so high orders could be far less accurate.
+- The proved bound of every option is published in `docs/accuracy.md`, and a summary in the README. CI proves the bounds
+  again and fails if a published one differs (`tools/published_bounds.py`), and the tests hold every option to its own.
 - A function table is the new default. The fitted options are computed anew: high orders are fitted as exp(x)
   F_n(x), and orders that come from a recursion start from a fit at the highest one.
 - Headers only. An order known when compiling is a template argument, and a call is compiled into the caller's
