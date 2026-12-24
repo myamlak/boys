@@ -73,14 +73,18 @@
 #define BOYS_FUSED 0
 #endif
 
-// The code for each instruction set has names of its own, so that one program can contain files
-// compiled with and without AVX2.
+// The code for each instruction set has different names, so that one program can contain files
+// compiled for different processors, and the linker does not mix them.
 #if BOYS_AVX512
 #define BOYS_ISA isa_avx512
+#elif BOYS_AVX2 && defined(__AVX512F__)
+#define BOYS_ISA isa_avx2_in_avx512
 #elif BOYS_AVX2
 #define BOYS_ISA isa_avx2
 #elif BOYS_FUSED
 #define BOYS_ISA isa_fused
+#elif defined(__AVX__)
+#define BOYS_ISA isa_avx
 #else
 #define BOYS_ISA isa_baseline
 #endif

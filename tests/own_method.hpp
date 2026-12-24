@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// Methods of a user's own, for the tests: the plain Taylor sum in the library's function table.
+/// User-defined methods for the tests: the plain Taylor sum in the library's function table.
 
 #include <boys/own_method.hpp>
 #include <iterator>

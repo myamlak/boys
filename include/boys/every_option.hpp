@@ -54,7 +54,7 @@ template <OptionLike Option> std::string NameOf() {
     }
 }
 
-/// The name of a method of your own (boys/own_method.hpp).
+/// The name of your own method (boys/own_method.hpp).
 template <typename Method>
     requires(!OptionLike<Method>)
 std::string NameOf() {

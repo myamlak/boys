@@ -224,7 +224,7 @@ BOYS_FORCE_INLINE typename V::Value ExpMinusAll(typename V::Value x) noexcept {
         const typename V::Value r =
             V::MulAdd(minus, V::Set(kLn2Tail), V::MulAdd(minus, V::Set(kLn2Head), x));
         const typename V::Value p = Horner<V, 0, 10>([](int j) { return V::Set(ExpTerm(j)); }, r);
-        return V::Mul(p, V::Gather(kPowersOfTwo, k));
+        return V::Mul(p, V::Gather(kPowersOfTwo, V::TakeApart(k)));
     } else
     {
         double v[V::kWidth];
@@ -393,12 +393,17 @@ BOYS_FORCE_INLINE typename V::Value PlacesOf(typename V::Value x,
     return V::Sub(V::Add(within, within), V::Set(1.0));
 }
 
+// Where the coefficients of V::kWidth intervals start.
+template <typename Table, typename V>
+BOYS_FORCE_INLINE typename V::Apart RowsOf(typename V::Index interval) noexcept {
+    return V::TakeApart(V::Times(interval, Table::kTerms * Table::kRow));
+}
+
 // The fits of order n at V::kWidth arguments.
 template <typename Option, typename Table, typename V>
 BOYS_FORCE_INLINE typename V::Value FitsAt(int n,
-                                           typename V::Index interval,
+                                           const typename V::Apart& row,
                                            typename V::Value t) noexcept {
-    const typename V::Index row = V::Times(interval, Table::kTerms * Table::kRow);
     return Fit<V, Option, Table>(
         [&](int k) { return V::Gather(Table::kValues + n + k * Table::kRow, row); }, t);
 }
@@ -407,14 +412,14 @@ template <typename Option, typename Table, typename V>
 BOYS_FORCE_INLINE typename V::Value SinglesNear(int n, typename V::Value x) noexcept {
     typename V::Index interval;
     const typename V::Value t = PlacesOf<Table, V>(x, interval);
-    const typename V::Value f = FitsAt<Option, Table, V>(n, interval, t);
+    const typename V::Value f = FitsAt<Option, Table, V>(n, RowsOf<Table, V>(interval), t);
 
     if constexpr (Table::kSomeScaled)
     {
         return V::Mul(f,
                       V::Choose(n,
                                 Table::kFirstScaled,
-                                interval,
+                                V::TakeApart(interval),
                                 V::Set(1.0),
                                 ExpMinusAll<V, Option::kExponential>(x)));
     } else
@@ -428,17 +433,19 @@ template <typename Option, typename Table, typename V, typename Store>
 BOYS_FORCE_INLINE void Arguments(int nmax, typename V::Value x, const Store& store) noexcept {
     typename V::Index interval;
     const typename V::Value t = PlacesOf<Table, V>(x, interval);
+    const typename V::Apart row = RowsOf<Table, V>(interval);
 
     if constexpr (kDownwards<Option, Table>)
     {
+        const typename V::Apart places = V::TakeApart(interval);
         const typename V::Value e = ExpMinusAll<V, Option::kExponential>(x);
         const typename V::Value half = V::Mul(e, V::Set(0.5));
         typename V::Value f = e;
         GoDown(
             nmax,
             [&](int n) {
-                f = V::Mul(FitsAt<Option, Table, V>(n, interval, t),
-                           V::Choose(n, Table::kFirstScaled, interval, V::Set(1.0), e));
+                f = V::Mul(FitsAt<Option, Table, V>(n, row, t),
+                           V::Choose(n, Table::kFirstScaled, places, V::Set(1.0), e));
                 store(n, f);
             },
             [&](int l) {
@@ -447,9 +454,23 @@ BOYS_FORCE_INLINE void Arguments(int nmax, typename V::Value x, const Store& sto
             });
     } else
     {
-        for (int n = 0; n <= nmax; ++n)
+        // The coefficients of neighbouring orders stand together, so they are read V::kWidth at a
+        // time. The last group reaches back where the row ends.
+        typename V::Value c[Table::kTerms][V::kWidth];
+
+        for (int first = 0; first <= nmax; first += V::kWidth)
         {
-            store(n, FitsAt<Option, Table, V>(n, interval, t));
+            const int from = first + V::kWidth <= Table::kRow ? first : Table::kRow - V::kWidth;
+
+            for (int k = 0; k < Table::kTerms; ++k)
+            {
+                V::LoadColumns(Table::kValues + k * Table::kRow + from, row, c[k]);
+            }
+
+            for (int n = first; n <= nmax && n < first + V::kWidth; ++n)
+            {
+                store(n, Fit<V, Option, Table>([&](int k) { return c[k][n - from]; }, t));
+            }
         }
     }
 }

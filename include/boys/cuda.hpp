@@ -7,7 +7,7 @@
 /// boys::cuda::Memory<double> memory;  // once for each device
 /// boys::cuda::AllN<8>(memory, x, out, count, boys::ByOrder{});  // x, out: device pointers
 /// \endcode
-/// A kernel of your own calls the functions of boys/device.hpp with `memory.Tables()`.
+/// Your own kernel calls the functions of boys/device.hpp with `memory.Tables()`.
 ///
 /// The array calls return as soon as the kernel is started, like any CUDA launch, and take a stream
 /// as their last parameter.
@@ -95,8 +95,7 @@ private:
     std::size_t bytes_ = 0;
 };
 
-// The part of the function table a device reads: without the constants of the closed form in single
-// precision, which has them in the code.
+// The function table in device memory, in the precision of the calls.
 template <typename Real> Buffer FunctionTableOnDevice() {
     if constexpr (std::same_as<Real, double>)
     {
@@ -132,7 +131,7 @@ inline int CurrentDevice() {
 /// all orders at many arguments; \c MemoryFor names the default of another kind of call.
 ///
 /// \tparam Real   \c double or \c float
-/// \tparam Option an option, with its header of boys/fit_tables/ included, or a method of your own
+/// \tparam Option an option, with its header of boys/fit_tables/ included, or your own method
 template <typename Real,
           typename Option = typename DefaultOption<Target::kCuda, Real, Call::kAllN>::Type>
 class Memory {
@@ -423,7 +422,7 @@ void FixedN(const Memory<Real, Option>& memory,
     detail::StartFixedN<-1>(memory, n, x, out, count, stride, stream);
 }
 
-/// All orders at many arguments, each up to an order of its own, `out[k * count + i] = F_k(x[i])`
+/// All orders at many arguments, each up to its own highest order, `out[k * count + i] = F_k(x[i])`
 /// for k from 0 to `n[i]`. Places above `n[i]` are not touched. \p n is in device memory, too.
 template <typename Real, typename Option>
 void AllNAtOrders(const Memory<Real, Option>& memory,

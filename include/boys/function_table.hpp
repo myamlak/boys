@@ -173,8 +173,9 @@ BOYS_BOTH_SIDES Factor Advance(const Factor& f, const Fourth& by) noexcept {
 
 // F_n(x) from the factor and Gamma(n + 1/2) / 2.
 BOYS_BOTH_SIDES double Product(const double* table, const Factor& f, int n) noexcept {
-    const double gamma = table[kSeriesGamma + n];
-    const double rest = gamma * MulAdd(f.a, table[kSeriesGammaRest + n], f.left);
+    const double* const gammas = table + kSeriesGamma;
+    const double gamma = gammas[n];
+    const double rest = gamma * MulAdd(f.a, (table + kSeriesGammaRest)[n], f.left);
 #if BOYS_FUSED
     return std::fma(f.a, gamma, rest);
 #else
@@ -216,7 +217,7 @@ BOYS_BOTH_SIDES double ProductAt(const double* table, int n, double x) noexcept 
 // argument is scaled down by a power of four and the values by the matching powers of two.
 inline constexpr double kSeriesScaled = 2147483648.0; // 2^31
 
-/// The largest finite double; only infinity is above it.
+// The largest finite double; only infinity is above it.
 inline constexpr double kSeriesLargest = 0x1.fffffffffffffp1023;
 
 BOYS_BOTH_SIDES int ScaleOf(double x) noexcept {
@@ -260,7 +261,7 @@ BOYS_BOTH_SIDES double ShortProductAt(const double* table, int n, double x) noex
         a *= w.by4;
     }
 
-    return a * table[kSeriesGamma + n];
+    return a * (table + kSeriesGamma)[n];
 }
 
 template <Digits kDigits>
@@ -301,7 +302,7 @@ BOYS_BOTH_SIDES double Single(const double* table, int n, double x) noexcept {
 
 // The sum at V::kWidth neighbouring orders.
 template <typename V, int kSteps> struct Steps {
-    typename V::Value by[kSteps];
+    typename V::Value by[static_cast<std::size_t>(kSteps)];
 };
 
 template <typename V, int kSteps, int... kIndex>
@@ -349,9 +350,17 @@ BOYS_FORCE_INLINE typename V::Value SingleNear(int n, typename V::Value x) noexc
     const typename V::Value y = V::Mul(x, V::Set(16.0));
     const typename V::Index i = V::Truncate(y);
     const typename V::Value t = V::Sub(V::Add(V::ToReal(i), V::Set(0.5)), y);
-    const typename V::Index row = V::Times(i, static_cast<int>(kSeriesRow));
-    return Sums<V>([&](int k) { return V::Gather(kSeriesTable + n + k, row); },
-                   StepsAt<V, kSteps>(t));
+    const typename V::Apart row = V::TakeApart(V::Times(i, static_cast<int>(kSeriesRow)));
+    static_assert(kMaxOrder + (kSteps / V::kWidth + 1) * V::kWidth <= static_cast<int>(kSeriesRow),
+                  "whole registers stay inside a row");
+    typename V::Value f[(kSteps / V::kWidth + 1) * V::kWidth];
+
+    for (int k = 0; k <= kSteps; k += V::kWidth)
+    {
+        V::LoadColumns(kSeriesTable + n + k, row, f + k);
+    }
+
+    return Sums<V>([&](int k) { return f[k]; }, StepsAt<V, kSteps>(t));
 }
 
 // F_0 to F_nmax at V::kWidth arguments below kSeriesEnd; sink(n, values) gets them one order after
@@ -361,7 +370,7 @@ BOYS_FORCE_INLINE void ArgumentsNear(int nmax, typename V::Value x, const Sink& 
     const typename V::Value y = V::Mul(x, V::Set(16.0));
     const typename V::Index i = V::Truncate(y);
     const typename V::Value t = V::Sub(V::Add(V::ToReal(i), V::Set(0.5)), y);
-    const typename V::Index row = V::Times(i, static_cast<int>(kSeriesRow));
+    const typename V::Apart row = V::TakeApart(V::Times(i, static_cast<int>(kSeriesRow)));
     static_assert(kSeriesRow % V::kWidth == 0, "whole registers stay inside a row");
     typename V::Value f[kSeriesRow];
 
@@ -399,7 +408,7 @@ BOYS_FORCE_INLINE typename V::Value ProductRests(typename V::Value a,
 #endif
 }
 
-// ShortProductAt's own steps, four orders at a time.
+// The steps of ShortProductAt, four orders at a time.
 template <typename Out>
 BOYS_FORCE_INLINE void AllOrdersShort(int nmax, double x, Out* out) noexcept {
     using V = vec::Four;
@@ -425,7 +434,7 @@ BOYS_FORCE_INLINE void AllOrdersShort(int nmax, double x, Out* out) noexcept {
         out + last, nmax + 1 - last, V::Mul(a, V::Load(kSeriesTable + kSeriesGamma + last)));
 }
 
-// ProductAt's own steps, four orders at a time.
+// The steps of ProductAt, four orders at a time.
 template <typename Out>
 BOYS_FORCE_INLINE void AllOrdersCarried(int nmax, double x, Out* out) noexcept {
     using V = vec::Four;
@@ -503,8 +512,8 @@ BOYS_FORCE_INLINE typename V::Value LeftOf(typename V::Value x, typename V::Valu
 
 // The factors 1/x^(n + 1/2) at V::kWidth arguments from kSeriesEnd to kSeriesScaled, without the
 // parts left out. They start from 1/sqrt(x) in single precision and correct it, which takes a
-// register less time than a division and a root in double precision. So the last digit can be
-// another than in the calls for one argument.
+// register less time than a division and a root in double precision. The last digit can therefore
+// differ from that of the calls for one argument.
 template <typename V> class FactorsShort {
 public:
     using Value = typename V::Value;
@@ -545,8 +554,7 @@ private:
     Value a_[4];
 };
 
-// The factors of ProductAt at V::kWidth arguments from kSeriesEnd to kSeriesScaled, with its own
-// steps.
+// The factors and steps of ProductAt at V::kWidth arguments from kSeriesEnd to kSeriesScaled.
 template <typename V> class FactorsCarried {
 public:
     using Value = typename V::Value;

@@ -29,7 +29,7 @@ foreach(set IN LISTS sets)
   endforeach()
 endforeach()
 
-# A method of a user's own in the place of an option.
+# A user-defined method in the place of an option.
 if(boys_x64)
   boys_test(own_method own_method.cpp avx2)
 else()
@@ -56,6 +56,9 @@ foreach(family RANGE 2)
     boys_test(device_${family} device.cpp baseline BOYS_TEST_FAMILY=${family})
   endif()
 endforeach()
+
+# The headers after <windows.h>, which defines macros such as near, far, min and max.
+boys_test(windows_macros windows_macros.cpp baseline)
 
 if(NOT BOYS_OWN_DEFAULTS)
   boys_test(own_defaults own_defaults.cpp baseline BOYS_OWN_DEFAULTS=1)

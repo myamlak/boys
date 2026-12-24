@@ -281,6 +281,8 @@ template <typename T> void Checked() {
     const T notANumber[2] = {T(1), std::numeric_limits<T>::quiet_NaN()};
     const int n[2] = {3, 5};
     const int badOrder[2] = {3, 33};
+    // The compiler must not know this one, or GCC warns of the reads that the check prevents.
+    volatile T negative = T(-1);
     T out[2 * (kMaxOrder + 1)];
 
     for (T& each : out)
@@ -290,7 +292,8 @@ template <typename T> void Checked() {
 
     g_checks.That(checked::Single(33, T(1), out) == Status::kBadOrder, "an order above 32");
     g_checks.That(checked::AllOrders(-1, T(1), out) == Status::kBadOrder, "an order below 0");
-    g_checks.That(checked::Single(3, T(-1), out) == Status::kBadArgument, "a negative argument");
+    g_checks.That(checked::Single(3, T(negative), out) == Status::kBadArgument,
+                  "a negative argument");
     g_checks.That(checked::FixedN(3, notANumber, out, 2) == Status::kBadArgument, "a NaN");
     g_checks.That(checked::FixedN(3, x, out, 2, 0) == Status::kBadStride, "a stride of 0");
     g_checks.That(checked::AllN(3, bad, out, 2, ByOrder{}) == Status::kBadArgument, "a bad array");
@@ -317,8 +320,8 @@ template <typename T> void Checked() {
                       checked::AllN(3, x, missing, 2, ByArgument{}) == Status::kBadArray &&
                       checked::AllNAtOrders(n, x, missing, 2, ByOrder{}) == Status::kBadArray,
                   "nowhere to write");
-    g_checks.That(checked::Single<3>(T(-1), out) == Status::kBadArgument &&
-                      checked::AllOrders<3>(T(-1), out) == Status::kBadArgument &&
+    g_checks.That(checked::Single<3>(T(negative), out) == Status::kBadArgument &&
+                      checked::AllOrders<3>(T(negative), out) == Status::kBadArgument &&
                       checked::FixedN<3>(bad, out, 2) == Status::kBadArgument &&
                       checked::FixedN<3>(x, out, 2, 0) == Status::kBadStride &&
                       checked::AllN<3>(bad, out, 2, ByOrder{}) == Status::kBadArgument &&
@@ -374,7 +377,7 @@ template <typename T, typename Option> void Everything() {
     SpecialArguments<T, Option>();
 }
 
-// Orders below, in and above one vector register, for an option of its own shape.
+// Orders below, in and above one vector register, for one shape of option.
 template <typename T, typename Option> void Shapes() {
     OneOrder<T, Option, 0>();
     OneOrder<T, Option, 5>();

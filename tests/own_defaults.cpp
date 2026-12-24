@@ -1,5 +1,5 @@
 /// \file
-/// A program built with a file of defaults of its own, tests/boys_own_defaults.hpp: the call that
+/// A program built with its own file of defaults, tests/boys_own_defaults.hpp: the call that
 /// the file names takes the file's option, and the others stay as they are.
 
 #include "support.hpp"

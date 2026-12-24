@@ -45,7 +45,7 @@ template <typename Real_, typename Option_> struct Tables {
     using Real = Real_; ///< the precision
     using Option = Option_; ///< the option
     const Real* function = nullptr; ///< the function table, which every option needs for large x
-    const Real* fits = nullptr; ///< the coefficients of a fitted option or a method of your own
+    const Real* fits = nullptr; ///< the coefficients of a fitted option or of your own method
     const int* firstScaled = nullptr; ///< kFirstScaled of the same coefficients
 };
 
@@ -114,11 +114,7 @@ BOYS_BOTH_SIDES void TableFar(const double* values, int nmax, double x, const Si
         {
             sink(n, table::SingleFar<Digits::kMost>(values, n, x));
         }
-
-        return;
-    }
-
-    if constexpr (kDigits == Digits::kGuaranteed)
+    } else if constexpr (kDigits == Digits::kGuaranteed)
     {
         const table::ShortPowers powers = table::ShortPowersAt(x);
         double a = powers.root;
@@ -129,31 +125,30 @@ BOYS_BOTH_SIDES void TableFar(const double* values, int nmax, double x, const Si
             a *= powers.by;
             sink(n, a * values[kSeriesGamma + n]);
         }
-
-        return;
-    }
-
-    const table::Powers w = table::PowersAt(x);
-    const table::Fourth by = nmax < 4 ? table::Fourth{} : table::FourthAt(w);
-    table::Factor f[4];
-
-    for (int n = 0; n <= nmax; ++n)
+    } else
     {
-        const int j = n % 4;
+        const table::Powers w = table::PowersAt(x);
+        const table::Fourth by = nmax < 4 ? table::Fourth{} : table::FourthAt(w);
+        table::Factor f[4];
 
-        if (n < 4)
+        for (int n = 0; n <= nmax; ++n)
         {
-            const double first = j + 0.5;
-            const double beyond = table::Beyond(w.e, first, 0.5 * first * (first + 1.0));
-            const double p = j == 0 ? 1.0 : j == 1 ? w.z : j == 2 ? w.z2 : w.z3;
-            const double rest = j == 2 ? w.rest2 : j == 3 ? w.rest3 : 0.0;
-            f[j] = table::FactorAt(w.y, p, rest, beyond);
-        } else
-        {
-            f[j] = table::Advance(f[j], by);
+            const int j = n % 4;
+
+            if (n < 4)
+            {
+                const double first = j + 0.5;
+                const double beyond = table::Beyond(w.e, first, 0.5 * first * (first + 1.0));
+                const double p = j == 0 ? 1.0 : j == 1 ? w.z : j == 2 ? w.z2 : w.z3;
+                const double rest = j == 2 ? w.rest2 : j == 3 ? w.rest3 : 0.0;
+                f[j] = table::FactorAt(w.y, p, rest, beyond);
+            } else
+            {
+                f[j] = table::Advance(f[j], by);
+            }
+
+            sink(n, table::Product(values, f[j], n));
         }
-
-        sink(n, table::Product(values, f[j], n));
     }
 }
 
@@ -531,11 +526,11 @@ template <typename Option> consteval bool IsFitted() {
         return Option::kRoute != Route::kFunctionTable;
     } else
     {
-        return false; // a method of a user's own
+        return false; // a user-defined method
     }
 }
 
-// The digits the function table gives with an option or for a method of a user's own.
+// The digits the function table gives with an option or for a user-defined method.
 template <typename Option> consteval Digits DigitsOf() {
     if constexpr (OptionLike<Option>)
     {

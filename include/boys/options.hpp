@@ -4,7 +4,7 @@
 /// The options: how the library computes a value. Every option gives every order with a relative
 /// error of at most \c kRelativeBound (double) or \c kRelativeBoundF32 (float). They differ in
 /// speed and in the size of their tables, and which one is fastest depends on the processor and on
-/// the program. The option probe measures them all (docs/choosing-an-option.md).
+/// the program. The option probe measures them all (docs/measuring.md).
 
 #include <concepts>
 #include <cstddef>
@@ -227,7 +227,7 @@ using WithDigits = Option<Base::kRoute,
                           Base::kExponential,
                           kNew>;
 
-/// The kinds of call. Each has a default option of its own (boys/defaults.hpp).
+/// The kinds of call. Each has its own default option (boys/defaults.hpp).
 enum class Call : std::uint8_t {
     kSingle, ///< one order at one argument
     kAllOrders, ///< all orders at one argument
@@ -257,7 +257,8 @@ enum class Target : std::uint8_t { kCpu, kCuda };
 
 /// The default option for one kind of call, where boys/defaults.hpp names none: the function table.
 template <Target kTarget, typename Real, Call kCall> struct DefaultOption {
-    using Type = FunctionTable; ///< the option
+    /// The option.
+    using Type = FunctionTable;
 };
 
 } // namespace boys

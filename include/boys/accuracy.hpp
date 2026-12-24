@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// Measures how accurate a method is, one of the library's options or one of your own:
+/// Measures how accurate a method is, one of the library's options or your own:
 /// \code
 /// const auto report = boys::accuracy::Of<Mine, double>();
 /// std::fputs(report.Text().c_str(), stdout);   // the largest error for each range of x
@@ -49,19 +49,18 @@ template <typename T> struct Samples {
     std::vector<reference::Pair> f; ///< f[i * kRow + n] = F_n(x[i])
 };
 
-/// \p count arguments: random ones, and in the first half the ends of the intervals of every
-/// option, each with its neighbours in
-/// the range.
+/// \p count arguments. In the first half are the ends of the intervals of every option, each with
+/// its two neighbours in the range, as far as they fit; the others are random.
 template <typename T> std::vector<T> Arguments(Range range, std::size_t count) {
     std::mt19937_64 random(20261224);
-    const bool far = range.from >= 106.0;
-    std::uniform_real_distribution<double> any(far ? std::log(range.from) : range.from,
-                                               far ? std::log(range.to) : range.to);
+    const bool decades = range.from >= 106.0;
+    std::uniform_real_distribution<double> any(decades ? std::log(range.from) : range.from,
+                                               decades ? std::log(range.to) : range.to);
     std::vector<T> x(count);
 
     for (T& each : x)
     {
-        each = static_cast<T>(far ? std::exp(any(random)) : any(random));
+        each = static_cast<T>(decades ? std::exp(any(random)) : any(random));
 
         if (static_cast<double>(each) >= range.to && range.from < range.to)
         {
@@ -76,14 +75,14 @@ template <typename T> std::vector<T> Arguments(Range range, std::size_t count) {
     {
         const T e = static_cast<T>(edge);
         const T below = edge > range.from ? std::nextafter(e, T(0)) : e;
-        const T above = e > T(0) ? std::nextafter(e, std::numeric_limits<T>::max())
+        const T above = e > T(0) ? std::nextafter(e, (std::numeric_limits<T>::max)())
                                  : std::numeric_limits<T>::denorm_min();
         const bool last = edge >= range.to && range.from < range.to;
         x[at++] = below;
         x[at++] = last ? below : e;
         x[at++] = last ? below : above;
         // Every sixteenth where there are intervals, and every power of two beyond.
-        edge = far ? std::exp2(std::floor(std::log2(edge)) + 1.0) : edge + 1.0 / 16.0;
+        edge = decades ? std::exp2(std::floor(std::log2(edge)) + 1.0) : edge + 1.0 / 16.0;
     }
 
     return x;
@@ -112,10 +111,10 @@ public:
 
     /// Looks at one value.
     void See(T value, reference::Pair f) {
-        if (f.high >= static_cast<double>(std::numeric_limits<T>::min()))
+        if (f.high >= static_cast<double>((std::numeric_limits<T>::min)()))
         {
             const double error = reference::Error(static_cast<double>(value), f);
-            worst_ = std::max(worst_, error);
+            worst_ = (std::max)(worst_, error);
             good_ = good_ && error <= bound_; // false for a NaN, too
         }
     }
@@ -155,7 +154,7 @@ struct Report {
 
         for (const Part& part : parts)
         {
-            worst = std::max(worst, part.error);
+            worst = (std::max)(worst, part.error);
         }
 
         return worst;
@@ -202,7 +201,7 @@ template <typename T> void Require(const Settings& settings) {
     for (const Range& range : settings.ranges)
     {
         good = good && range.from >= 0.0 && range.from <= range.to &&
-               range.to <= static_cast<double>(std::numeric_limits<T>::max());
+               range.to <= static_cast<double>((std::numeric_limits<T>::max)());
     }
 
     if (!good)
@@ -219,7 +218,7 @@ void Note(
     Report::Part& part, T value, const Samples<T>& s, std::size_t i, int n, const char* call) {
     const reference::Pair f = s.f[i * kRow + static_cast<std::size_t>(n)];
 
-    if (f.high < static_cast<double>(std::numeric_limits<T>::min()))
+    if (f.high < static_cast<double>((std::numeric_limits<T>::min)()))
     {
         return;
     }
@@ -254,7 +253,7 @@ Report OfFunction(const Function& function, const Settings& settings = {}) {
         const Samples<T> s = Make<T>(range, settings.count);
         Report::Part part{range, 0.0, 0, range.from, ""};
 
-        for (std::size_t call = 0; call < std::max(s.x.size(), orders); ++call)
+        for (std::size_t call = 0; call < (std::max)(s.x.size(), orders); ++call)
         {
             const std::size_t i = call % s.x.size();
             const int nmax = static_cast<int>(call % orders);
@@ -273,8 +272,8 @@ Report OfFunction(const Function& function, const Settings& settings = {}) {
     return report;
 }
 
-/// The errors of every kind of call of boys/boys.hpp, in both layouts, with an option or a method
-/// of your own. The orders are given at run time. For a method in a CUDA kernel see
+/// The errors of every kind of call of boys/boys.hpp, in both layouts, with an option or your
+/// own method. The orders are given at run time. For a method in a CUDA kernel see
 /// docs/your-own-method.md.
 template <typename Choice, Value T> Report Of(const Settings& settings = {}) {
     Report report = OfFunction<T>(

@@ -114,9 +114,11 @@ write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/boysConfigVersion.
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/boysConfigVersion.cmake"
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/boys)
 
-find_package(Doxygen QUIET)
+if(PROJECT_IS_TOP_LEVEL)
+  find_package(Doxygen QUIET)
+endif()
 
-if(DOXYGEN_FOUND)
+if(PROJECT_IS_TOP_LEVEL AND DOXYGEN_FOUND)
   add_custom_target(boys_docs
     COMMAND "${CMAKE_COMMAND}" -E make_directory build/doxygen
     COMMAND "${DOXYGEN_EXECUTABLE}" Doxyfile

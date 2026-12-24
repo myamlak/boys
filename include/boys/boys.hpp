@@ -10,7 +10,7 @@
 /// boys::AllOrders<4>(x, f);           // f[n] = F_n(x), the highest order known when compiling
 /// boys::AllOrders(nmax, x, f);        // the same with an order known only at run time
 /// boys::AllOrders<4, MyOption>(x, f); // with another option (boys/options.hpp)
-/// boys::AllOrders<4, MyMethod>(x, f); // with a method of your own (boys/own_method.hpp)
+/// boys::AllOrders<4, MyMethod>(x, f); // with your own method (boys/own_method.hpp)
 /// \endcode
 ///
 /// Write the order in the angle brackets wherever your program knows it. The call is then compiled
@@ -90,11 +90,11 @@ template <typename Option, typename T> consteval void Check() noexcept {
     }
 }
 
-// Below this argument the option has an arithmetic of its own; from there on all options share one.
+// Below this argument each option has its own arithmetic; from there on all share one.
 template <typename Option>
 inline constexpr double kNearEnd = kTableRoute<Option> ? kSeriesEnd : fits::kFitEnd;
 
-// How many digits the function table gives with this choice. For a method of a user's own it
+// How many digits the function table gives with this choice. For a user-defined method it
 // computes the x that the method leaves to the library.
 template <typename Option> consteval Digits DigitsOf() {
     if constexpr (OptionLike<Option>)
@@ -189,7 +189,7 @@ BOYS_FORCE_INLINE void Scatter(T* out,
         return;
     }
 
-    double value[kWidth];
+    double value[V::kWidth];
     V::Store(value, v);
 
     for (int j = 0; j < kWidth; ++j)
@@ -247,14 +247,14 @@ template <typename V, typename T> struct Held {
 // Computes the next V::kWidth arguments at once if they are all of one kind, and returns whether
 // they were. The last register reaches back over arguments that are done, as long as nothing was
 // put aside. Computing them twice gives the same values.
-template <typename V, typename T, typename Own, typename Far>
+template <typename V, typename T, typename Own, typename Large>
 BOYS_FORCE_INLINE bool Neighbours(const T* x,
                                   std::size_t count,
                                   double end,
                                   bool aside,
                                   std::size_t& i,
                                   const Own& own,
-                                  const Far& far) noexcept {
+                                  const Large& large) noexcept {
     constexpr std::size_t kWidth = V::kWidth;
 
     if (i + kWidth > count && (i == count || aside || count < kWidth))
@@ -283,7 +283,7 @@ BOYS_FORCE_INLINE bool Neighbours(const T* x,
         own(V{}, places, x + from);
     } else
     {
-        far(V{}, places, x + from);
+        large(V{}, places, x + from);
     }
 
     i = from + kWidth;
@@ -292,14 +292,14 @@ BOYS_FORCE_INLINE bool Neighbours(const T* x,
 
 // Puts arguments of one kind together, V::kWidth at a time: those below end, which the option
 // computes itself; those from there to kSeriesEnd; and those from kSeriesEnd to kSeriesScaled. Runs
-// own, near and far (V{}, places, arguments) for them, and one(place, argument) for the others.
-template <typename V, typename T, typename Own, typename Near, typename Far, typename One>
+// own, middle and large (V{}, places, arguments) for them, and one(place, argument) for the others.
+template <typename V, typename T, typename Own, typename Middle, typename Large, typename One>
 BOYS_FORCE_INLINE void InGroups(const T* x,
                                 std::size_t count,
                                 double end,
                                 const Own& own,
-                                const Near& near,
-                                const Far& far,
+                                const Middle& middle,
+                                const Large& large,
                                 const One& one) noexcept {
     std::size_t i = 0;
 
@@ -307,7 +307,7 @@ BOYS_FORCE_INLINE void InGroups(const T* x,
     {
         if constexpr (V::kWidth > vec::Four::kWidth)
         {
-            while (Neighbours<vec::Four>(x, count, end, false, i, own, far))
+            while (Neighbours<vec::Four>(x, count, end, false, i, own, large))
             {
             }
         }
@@ -325,7 +325,7 @@ BOYS_FORCE_INLINE void InGroups(const T* x,
 
     for (bool last = false; !last;)
     {
-        while (Neighbours<V>(x, count, end, aside, i, own, far))
+        while (Neighbours<V>(x, count, end, aside, i, own, large))
         {
         }
 
@@ -378,10 +378,10 @@ BOYS_FORCE_INLINE void InGroups(const T* x,
         // The function table has no arguments of the second kind.
         if (end < kSeriesEnd)
         {
-            held[1].Run(near);
+            held[1].Run(middle);
         }
 
-        held[2].Run(far);
+        held[2].Run(large);
     }
 
     for (const Held<V, T>& left : held)
@@ -412,7 +412,7 @@ BOYS_FORCE_INLINE void FixedNAt(
         }
     } else
     {
-        const auto near = [&](auto registers, const std::size_t* at, const T* arguments) {
+        const auto middle = [&](auto registers, const std::size_t* at, const T* arguments) {
             using V = decltype(registers);
             Scatter<V>(out,
                        at,
@@ -427,7 +427,7 @@ BOYS_FORCE_INLINE void FixedNAt(
                 using V = decltype(registers);
                 if constexpr (kTableRoute<Option>)
                 {
-                    near(registers, at, arguments);
+                    middle(registers, at, arguments);
                 } else
                 {
                     using Table = fit_tables::For<T, Option>;
@@ -437,7 +437,7 @@ BOYS_FORCE_INLINE void FixedNAt(
                                fits::SinglesNear<Option, Table, V>(n, V::Load(arguments)));
                 }
             },
-            near,
+            middle,
             [&](auto registers, const std::size_t* at, const T* arguments) {
                 using V = decltype(registers);
                 Scatter<V>(out,
@@ -535,7 +535,7 @@ BOYS_FORCE_INLINE void AllNByOrder(int nmax, const T* x, T* out, std::size_t cou
                 Scatter<V>(out + static_cast<std::size_t>(n) * count, at, 1, v);
             };
         };
-        const auto near = [&](auto registers, const std::size_t* at, const T* arguments) {
+        const auto middle = [&](auto registers, const std::size_t* at, const T* arguments) {
             using V = decltype(registers);
             table::ArgumentsNear<kCorrections<Option, T>, V>(
                 nmax, V::Load(arguments), sink(registers, at));
@@ -548,7 +548,7 @@ BOYS_FORCE_INLINE void AllNByOrder(int nmax, const T* x, T* out, std::size_t cou
                 using V = decltype(registers);
                 if constexpr (kTableRoute<Option>)
                 {
-                    near(registers, at, arguments);
+                    middle(registers, at, arguments);
                 } else if constexpr (IsVectorOfArguments<Option>())
                 {
                     using Table = fit_tables::For<T, Option>;
@@ -559,7 +559,7 @@ BOYS_FORCE_INLINE void AllNByOrder(int nmax, const T* x, T* out, std::size_t cou
                     OrdersToColumns<Option, V>(nmax, at, arguments, out, count);
                 }
             },
-            near,
+            middle,
             [&](auto registers, const std::size_t* at, const T* arguments) {
                 using V = decltype(registers);
                 table::ArgumentsFar<DigitsOf<Option>(), V>(
@@ -749,8 +749,9 @@ inline void AllN(int nmax, const T* x, T* out, std::size_t count, ByOrder) noexc
         nmax, x, out, count);
 }
 
-/// All orders at many arguments, each up to an order of its own, the values of one order together:
-/// `out[k * count + i] = F_k(x[i])` for k from 0 to `n[i]`. Places above `n[i]` are not touched.
+/// All orders at many arguments, each up to its own highest order, the values of one order
+/// together: `out[k * count + i] = F_k(x[i])` for k from 0 to `n[i]`. Places above `n[i]` are not
+/// touched.
 ///
 /// \tparam Choice the option to use; the build's default where it is left out
 /// \param n       the highest order of each argument, each from 0 to \c kMaxOrder

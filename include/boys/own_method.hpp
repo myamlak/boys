@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// A method of your own in the place of an option. Write a type with one function,
+/// Your own method instead of an option. Write a type with one function,
 /// \code
 /// struct Mine {
 ///     static constexpr const char* kName = "Mine";  // the type's name in C++, for the reports
@@ -16,7 +16,7 @@
 ///
 /// The library's guarantee covers its own options and not a method like this one.
 ///
-/// What a method may have besides:
+/// What a method may also have:
 ///
 /// - `AllOrders(int, float, float*)`: the method in single precision.
 /// - `kEnd`: the method gets only x below it. Without it, it gets every x.
@@ -52,11 +52,11 @@
 
 namespace boys {
 
-/// A type with a method of its own for the CPU in the precision \p T.
+/// A type that brings a method for the CPU in the precision \p T.
 template <typename Method, typename T>
 concept OwnMethod = !OptionLike<Method> && requires(T x, T* out) { Method::AllOrders(0, x, out); };
 
-/// A type with a method of its own for a CUDA device in the precision \p T.
+/// A type that brings a method for a CUDA device in the precision \p T.
 template <typename Method, typename T>
 concept OwnDeviceMethod = !OptionLike<Method> && requires(const T* values, T x, T* out) {
     Method::DeviceAllOrders(values, 0, x, out, std::size_t{1});
@@ -69,7 +69,7 @@ template <typename Method, typename Real> consteval Real FirstNotTaken() {
     constexpr double kEnd = Method::kEnd;
     static_assert(kEnd >= 0.0, "kEnd is not negative");
 
-    if (kEnd > static_cast<double>(std::numeric_limits<Real>::max()))
+    if (kEnd > static_cast<double>((std::numeric_limits<Real>::max)()))
     {
         return std::numeric_limits<Real>::infinity();
     }
@@ -111,14 +111,14 @@ template <typename... Method> struct Methods {
 
 inline namespace BOYS_ISA {
 
-/// Parts of the library for a method of your own.
+/// Parts of the library that your method can use.
 namespace parts {
 
 /// The registers with the most values this program is compiled for: eight doubles with AVX-512 and
 /// four elsewhere. `Wide::Value` is the type and `Wide::kWidth` the number. The functions are
-/// `Set(a)`, `Load(p)`, `Store(p, a)`, `StoreFirst(p, count, a)`, `Add(a, b)`, `Sub(a, b)`, `Mul(a,
-/// b)`, `Div(a, b)` and `MulAdd(a, b, c)` = a b + c. `Load` and `Store` also take floats and
-/// convert.
+/// `Set(a)`, `Load(p)`, `Store(p, a)`, `Add(a, b)`, `Sub(a, b)`, `Mul(a, b)`, `Div(a, b)` and
+/// `MulAdd(a, b, c)` = a b + c. `StoreFirst(p, count, a)` stores the first \p count values, from 1
+/// to \c kWidth. Loading and storing also take floats and convert.
 using Wide = vec::Wide;
 
 /// exp(-x) for x from 0 to 32, within 8e-16 of itself, without a call the compiler cannot inline.

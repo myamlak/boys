@@ -14,7 +14,7 @@
 namespace boys::checked {
 
 /// What a check found.
-enum class Status : int {
+enum class [[nodiscard]] Status : int {
     kOk = 0, ///< the values are written
     kBadOrder = 1, ///< an order is below 0 or above \c kMaxOrder
     kBadArgument = 2, ///< an argument is negative or not a number

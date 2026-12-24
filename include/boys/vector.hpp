@@ -308,6 +308,12 @@ struct Four {
         return {{i.v[0] * by, i.v[1] * by, i.v[2] * by, i.v[3] * by}};
     }
 
+    using Apart = Index;
+
+    static BOYS_FORCE_INLINE Apart TakeApart(Index i) noexcept {
+        return i;
+    }
+
     template <typename T> static BOYS_FORCE_INLINE Value Gather(const T* p, Index i) noexcept {
         const double v[4] = {static_cast<double>(p[i.v[0]]),
                              static_cast<double>(p[i.v[1]]),
@@ -351,7 +357,8 @@ struct Four {
     }
 
     // Four neighbouring numbers of each of four rows, p + i, turned: out[k] has p[i + k].
-    static BOYS_FORCE_INLINE void LoadColumns(const double* p, Index i, Value* out) noexcept {
+    template <typename T>
+    static BOYS_FORCE_INLINE void LoadColumns(const T* p, Index i, Value* out) noexcept {
         out[0] = Load(p + i.v[0]);
         out[1] = Load(p + i.v[1]);
         out[2] = Load(p + i.v[2]);
@@ -395,18 +402,21 @@ struct Four {
     static BOYS_FORCE_INLINE void StoreFirst(double* p, int count, Value a) noexcept {
         const __m128d low = _mm256_castpd256_pd128(a);
 
-        if (count == 4)
+        switch (count)
         {
-            _mm256_storeu_pd(p, a);
-        } else if (count == 3)
-        {
+        case 1:
+            _mm_store_sd(p, low);
+            break;
+        case 2:
+            _mm_storeu_pd(p, low);
+            break;
+        case 3:
             _mm_storeu_pd(p, low);
             _mm_store_sd(p + 2, _mm256_extractf128_pd(a, 1));
-        } else if (count == 2)
-        {
-            _mm_storeu_pd(p, low);
-        } else if (count == 1)
-        { _mm_store_sd(p, low); }
+            break;
+        default:
+            _mm256_storeu_pd(p, a);
+        }
     }
 
     static BOYS_FORCE_INLINE void StoreFirst(float* p, int count, Value a) noexcept {
@@ -464,17 +474,38 @@ struct Four {
         return _mm_mullo_epi32(i, _mm_set1_epi32(by));
     }
 
-    static BOYS_FORCE_INLINE Value Gather(const double* p, Index i) noexcept {
-        return _mm256_i32gather_pd(p, i, 8);
+    // The four numbers of an index in registers of the processor's integer part.
+    struct Apart {
+        std::int64_t v[4];
+    };
+
+    static BOYS_FORCE_INLINE Apart TakeApart(Index i) noexcept {
+        const std::int64_t low = _mm_cvtsi128_si64(i);
+        const std::int64_t high = _mm_extract_epi64(i, 1);
+        return {{static_cast<std::int32_t>(low),
+                 low >> 32,
+                 static_cast<std::int32_t>(high),
+                 high >> 32}};
     }
 
-    static BOYS_FORCE_INLINE Value Gather(const float* p, Index i) noexcept {
-        return _mm256_cvtps_pd(_mm_i32gather_ps(p, i, 4));
+    // One load for each value. The gather instruction does the same, but on many processors with
+    // AVX2 it takes far longer than these loads.
+    static BOYS_FORCE_INLINE Value Gather(const double* p, const Apart& i) noexcept {
+        const __m128d low = _mm_loadh_pd(_mm_load_sd(p + i.v[0]), p + i.v[1]);
+        const __m128d high = _mm_loadh_pd(_mm_load_sd(p + i.v[2]), p + i.v[3]);
+        return _mm256_insertf128_pd(_mm256_castpd128_pd256(low), high, 1);
     }
 
+    static BOYS_FORCE_INLINE Value Gather(const float* p, const Apart& i) noexcept {
+        return _mm256_cvtps_pd(_mm_setr_ps(p[i.v[0]], p[i.v[1]], p[i.v[2]], p[i.v[3]]));
+    }
+
+    // a where n < first[i], and b elsewhere.
     static BOYS_FORCE_INLINE Value
-    Choose(int n, const int* first, Index i, Value a, Value b) noexcept {
-        const __m128i below = _mm_cmpgt_epi32(_mm_i32gather_epi32(first, i, 4), _mm_set1_epi32(n));
+    Choose(int n, const int* first, const Apart& i, Value a, Value b) noexcept {
+        const __m128i limits =
+            _mm_setr_epi32(first[i.v[0]], first[i.v[1]], first[i.v[2]], first[i.v[3]]);
+        const __m128i below = _mm_cmpgt_epi32(limits, _mm_set1_epi32(n));
         return _mm256_blendv_pd(b, a, _mm256_castsi256_pd(_mm256_cvtepi32_epi64(below)));
     }
 
@@ -498,22 +529,30 @@ struct Four {
     }
 
     // Four neighbouring numbers of each of four rows, p + i, turned: out[k] has p[i + k].
-    static BOYS_FORCE_INLINE void LoadColumns(const double* p, Index i, Value* out) noexcept {
-        alignas(16) int at[4];
-        _mm_store_si128(reinterpret_cast<__m128i*>(at), i);
-        const auto two = [&](int first, int second, int from) {
-            return _mm256_insertf128_pd(_mm256_castpd128_pd256(_mm_loadu_pd(p + at[first] + from)),
-                                        _mm_loadu_pd(p + at[second] + from),
-                                        1);
+    static BOYS_FORCE_INLINE void LoadColumns(const double* p,
+                                              const Apart& i,
+                                              Value* out) noexcept {
+        const auto two = [&](const double* first, const double* second) {
+            return _mm256_insertf128_pd(
+                _mm256_castpd128_pd256(_mm_loadu_pd(first)), _mm_loadu_pd(second), 1);
         };
-        const __m256d ac0 = two(0, 2, 0);
-        const __m256d bd0 = two(1, 3, 0);
-        const __m256d ac2 = two(0, 2, 2);
-        const __m256d bd2 = two(1, 3, 2);
+        const __m256d ac0 = two(p + i.v[0], p + i.v[2]);
+        const __m256d bd0 = two(p + i.v[1], p + i.v[3]);
+        const __m256d ac2 = two(p + i.v[0] + 2, p + i.v[2] + 2);
+        const __m256d bd2 = two(p + i.v[1] + 2, p + i.v[3] + 2);
         out[0] = _mm256_unpacklo_pd(ac0, bd0);
         out[1] = _mm256_unpackhi_pd(ac0, bd0);
         out[2] = _mm256_unpacklo_pd(ac2, bd2);
         out[3] = _mm256_unpackhi_pd(ac2, bd2);
+    }
+
+    static BOYS_FORCE_INLINE void LoadColumns(const float* p, const Apart& i, Value* out) noexcept {
+        for (int j = 0; j < 4; ++j)
+        {
+            out[j] = Load(p + i.v[j]);
+        }
+
+        Transpose(out[0], out[1], out[2], out[3]);
     }
 };
 
@@ -600,6 +639,13 @@ struct Eight {
         return _mm256_mullo_epi32(i, _mm256_set1_epi32(by));
     }
 
+    using Apart = Index;
+
+    static BOYS_FORCE_INLINE Apart TakeApart(Index i) noexcept {
+        return i;
+    }
+
+    // With eight values the instruction is faster than separate loads.
     static BOYS_FORCE_INLINE Value Gather(const double* p, Index i) noexcept {
         return _mm512_i32gather_pd(i, p, 8);
     }
@@ -608,6 +654,7 @@ struct Eight {
         return _mm512_cvtps_pd(_mm256_i32gather_ps(p, i, 4));
     }
 
+    // a where n < first[i], and b elsewhere.
     static BOYS_FORCE_INLINE Value
     Choose(int n, const int* first, Index i, Value a, Value b) noexcept {
         const __mmask8 below =
@@ -624,17 +671,15 @@ struct Eight {
     }
 
     // Eight neighbouring numbers of each of eight rows, p + i, turned: out[k] has p[i + k].
-    static BOYS_FORCE_INLINE void LoadColumns(const double* p, Index i, Value* out) noexcept {
+    template <typename T>
+    static BOYS_FORCE_INLINE void LoadColumns(const T* p, Index i, Value* out) noexcept {
         alignas(32) int at[8];
         _mm256_store_si256(reinterpret_cast<__m256i*>(at), i);
 
         for (int from = 0; from < 8; from += 4)
         {
             const auto two = [&](int first, int second) {
-                return _mm512_insertf64x4(
-                    _mm512_castpd256_pd512(_mm256_loadu_pd(p + at[first] + from)),
-                    _mm256_loadu_pd(p + at[second] + from),
-                    1);
+                return Join(Four::Load(p + at[first] + from), Four::Load(p + at[second] + from));
             };
             const __m512d ae = two(0, 4);
             const __m512d bf = two(1, 5);
@@ -651,6 +696,11 @@ struct Eight {
             out[from + 2] = _mm512_permutex2var_pd(ab0, high, cd0);
             out[from + 3] = _mm512_permutex2var_pd(ab1, high, cd1);
         }
+    }
+
+private:
+    static BOYS_FORCE_INLINE Value Join(__m256d low, __m256d high) noexcept {
+        return _mm512_insertf64x4(_mm512_castpd256_pd512(low), high, 1);
     }
 };
 
