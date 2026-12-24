@@ -14,7 +14,27 @@
 #include <initializer_list>
 #include <iterator>
 #include <limits>
+#include <stdexcept>
 #include <vector>
+
+namespace own {
+
+/// The same method for the device alone, as most users write theirs.
+struct OnlyThere {
+    static constexpr const char* kName = "own::OnlyThere";
+    static constexpr double kEnd = Least::kEnd;
+
+    static __device__ void DeviceAllOrders(
+        const double* values, int nmax, double x, double* out, std::size_t stride) {
+        Taylor(values, nmax, x, out, stride);
+    }
+
+    template <typename T> static std::vector<T> DeviceValues() {
+        return Least::DeviceValues<T>();
+    }
+};
+
+} // namespace own
 
 namespace {
 
@@ -162,11 +182,11 @@ public:
             [](std::size_t, int n) { return n <= 6; });
         Launch([&] { cuda::FixedN<7>(memory_, x, out, count_, 3); });
         See([](std::size_t i, int) { return i * 3; }, [](std::size_t, int n) { return n == 7; });
-        const auto own = [&](std::size_t i, int n) { return n <= expected_.n[i]; };
+        const auto needed = [&](std::size_t i, int n) { return n <= expected_.n[i]; };
         Launch([&] { cuda::AllNAtOrders(memory_, n_.data, x, out, count_, ByOrder{}); });
-        See([&](std::size_t i, int n) { return n * count_ + i; }, own);
+        See([&](std::size_t i, int n) { return n * count_ + i; }, needed);
         Launch([&] { cuda::AllNAtOrders(memory_, n_.data, x, out, count_, ByArgument{kRow}); });
-        See([](std::size_t i, int n) { return i * kRow + n; }, own);
+        See([](std::size_t i, int n) { return i * kRow + n; }, needed);
 
         const T infinity = std::numeric_limits<T>::infinity();
         const OnDevice<T> end(std::vector<T>{infinity});
@@ -225,6 +245,54 @@ private:
     bool clean_ = true;
 };
 
+// Whether a call throws the exception for wrong parameters.
+template <typename Call> bool Refuses(const Call& call) {
+    try
+    { call(); } catch (const std::invalid_argument&)
+    { return true; }
+
+    return false;
+}
+
+// What the array calls do with parameters that do not fit, and with no arguments at all.
+template <typename T> bool Parameters(int devices) {
+    using namespace boys;
+    const cuda::Memory<T> memory;
+    const OnDevice<T> x(std::vector<T>{T(1), T(2)});
+    const OnDevice<int> n(std::vector<int>{3, 5});
+    const std::vector<T> before(2 * kRow, T(-7));
+    const OnDevice<T> out(before);
+    bool good = memory.Device() == 0;
+
+    good = good && Refuses([&] { cuda::AllN(memory, 33, x.data, out.data, 2, ByOrder{}); });
+    good = good && Refuses([&] { cuda::AllN(memory, -1, x.data, out.data, 2, ByArgument{}); });
+    good = good && Refuses([&] { cuda::AllN<5>(memory, x.data, out.data, 2, ByArgument{5}); });
+    good = good && Refuses([&] { cuda::FixedN(memory, 33, x.data, out.data, 2); });
+    good = good && Refuses([&] { cuda::FixedN<5>(memory, x.data, out.data, 2, 0); });
+    good = good &&
+           Refuses([&] { cuda::AllNAtOrders(memory, n.data, x.data, out.data, 2, ByArgument{}); });
+
+    cuda::AllN<5>(memory, x.data, out.data, 0, ByOrder{});
+    cuda::AllN(memory, 5, x.data, out.data, 0, ByArgument{});
+    cuda::FixedN<5>(memory, x.data, out.data, 0, 0);
+    cuda::AllNAtOrders(memory, n.data, x.data, out.data, 0, ByOrder{});
+    cuda::AllNAtOrders(memory, n.data, x.data, out.data, 0, ByArgument{});
+    Require(cudaDeviceSynchronize());
+    std::vector<T> after(before.size());
+    out.To(after);
+    good = good && after == before;
+
+    if (devices > 1)
+    {
+        Require(cudaSetDevice(1));
+        good = good && Refuses([&] { cuda::AllN<5>(memory, x.data, out.data, 2, ByOrder{}); });
+        Require(cudaSetDevice(0));
+    }
+
+    std::printf("parameters that do not fit, and no arguments: %s\n", good ? "right" : "WRONG");
+    return good;
+}
+
 template <typename T> bool Run() {
     const Expected<T> expected = Make<T>();
     const OnDevice<T> x(expected.x);
@@ -279,9 +347,10 @@ template <typename T> bool Run() {
         check.template operator()<boys::cuda::Memory<T>, Option>("the default");
     }
 
-    if constexpr (BOYS_TEST_FAMILY == 0 && boys::OwnDeviceMethod<own::Least, T>)
+    if constexpr (BOYS_TEST_FAMILY == 0 && boys::OwnDeviceMethod<own::OnlyThere, T>)
     {
-        check.template operator()<boys::cuda::Memory<T, own::Least>, own::Least>("own::Least");
+        check.template operator()<boys::cuda::Memory<T, own::OnlyThere>, own::OnlyThere>(
+            own::OnlyThere::kName);
     }
 
     boys::ForEachOption<T, boys::Target::kCuda>([&]<typename Option>() {
@@ -307,10 +376,11 @@ int main() {
         cudaDeviceProp device{};
         Require(cudaGetDeviceProperties(&device, 0));
         std::printf("%s\n", device.name);
+        const bool parameters = Parameters<double>(devices) && Parameters<float>(devices);
         const bool fp64 = Run<double>();
         const bool fp32 = Run<float>();
-        std::puts(fp64 && fp32 ? "PASS" : "FAIL");
-        return fp64 && fp32 ? 0 : 1;
+        std::puts(parameters && fp64 && fp32 ? "PASS" : "FAIL");
+        return parameters && fp64 && fp32 ? 0 : 1;
     } catch (const std::exception& error)
     {
         std::printf("%s\nFAIL\n", error.what());

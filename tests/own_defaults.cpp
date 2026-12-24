@@ -34,5 +34,15 @@ int main() {
         checks.That(byDefault[i] == byName[i], "the call takes the option of the file");
     }
 
+    // The other precision, at one argument.
+    using Single32 = DefaultOption<Target::kCpu, float, Call::kSingle>::Type;
+    static_assert(Single32::kRoute == Route::kRational);
+
+    for (const double each : x)
+    {
+        const float f = static_cast<float>(each);
+        checks.That(Single<3>(f) == Single<3, Single32>(f), "single precision");
+    }
+
     return checks.Report();
 }

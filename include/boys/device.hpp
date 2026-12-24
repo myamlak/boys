@@ -513,7 +513,7 @@ template <typename Option> consteval bool IsFitted() {
         return Option::kRoute != Route::kFunctionTable;
     } else
     {
-        return false;
+        return false; // a method of a user's own
     }
 }
 
@@ -542,6 +542,7 @@ BOYS_BOTH_SIDES void Orders(const T& tables,
 /// \endcond
 
 /// F_n(x) at an order known only at run time.
+BOYS_CALLS_A_USER
 template <typename Real, typename Option>
 BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
                             int n,
@@ -560,7 +561,7 @@ BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
                 return all[n];
             }
         }
-    } else if constexpr (Option::kRoute != Route::kFunctionTable)
+    } else if constexpr (detail::IsFitted<Option>())
     {
         if (x < static_cast<Real>(fits::kFitEnd))
         {
@@ -572,6 +573,7 @@ BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
 }
 
 /// F_n(x) at an order known when compiling.
+BOYS_CALLS_A_USER
 template <int kOrder, typename Real, typename Option>
 BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
                             std::type_identity_t<Real> x) noexcept {
@@ -587,6 +589,7 @@ BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
 /// \param x      the argument
 /// \param out    receives `kOrder + 1` values
 /// \param stride the distance between two orders in \p out
+BOYS_CALLS_A_USER
 template <int kOrder, typename Real, typename Option>
 BOYS_BOTH_SIDES void AllOrders(const Tables<Real, Option>& tables,
                                std::type_identity_t<Real> x,
@@ -608,6 +611,7 @@ BOYS_BOTH_SIDES void AllOrders(const Tables<Real, Option>& tables,
 }
 
 /// The same at an order known only at run time.
+BOYS_CALLS_A_USER
 template <typename Real, typename Option>
 BOYS_BOTH_SIDES void AllOrders(const Tables<Real, Option>& tables,
                                int nmax,

@@ -47,12 +47,13 @@ ByArgument    F0(x0) F1(x0) F2(x0) | F0(x1) F1(x1) F2(x1) | F0(x2) F1(x2) F2(x2)
 
 Take `ByOrder` if your next loop runs over the arguments, which compilers can put into vector registers.
 Take `ByArgument` if you work on one argument after the other. `ByArgument{stride}` leaves a gap after each
-argument, so that every row can start on a cache line.
+argument, so that every row can start on a cache line. `AllNAtOrders` always needs the stride, at least the largest
+order plus one, because its orders stand in an array.
 
 ## Rules
 
 - n is from 0 to 32, and x is not negative and not NaN. The calls do not check this in a release build.
-  `boys/checked.hpp` has the same calls with a check. They return a status:
+  `boys/checked.hpp` has the same calls with a check, also for an order known when compiling. They return a status:
 
 ```cpp
 #include <boys/checked.hpp>

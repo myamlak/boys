@@ -19,6 +19,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <tuple>
 
 namespace {
 
@@ -32,11 +33,14 @@ All options have the same accuracy, so this is about time alone.
 
 What your program does. A file of its own calls gives the best answer:
   --calls-file FILE  one "order x" on each line, or x alone. An empty line stands between two calls.
-                     A CUDA device gets all arguments of one order together.
+                     Without empty lines the file is one call, or calls of --count arguments. A
+                     CUDA device gets all arguments of one order together.
 or describe it:
   --orders LIST      the highest orders of the calls: 8, or 0-4, or with weights 0:10,2:30,4:5
-                     (default 0-8)
+                     (default 0-32)
   --x FROM-TO        arguments between two numbers, evenly spread (default 0-60)
+  --x-log FROM-TO    the same with the logarithm evenly spread, for programs with many small
+                     arguments, such as 0.001-40
   --count N          arguments in one call (default 64 on the CPU, 65536 on a CUDA device)
 and for both:
   --other-data N     KiB of other data your program reads between two calls (default 0). It pushes
@@ -82,6 +86,7 @@ struct Settings {
     bool ordersGiven = false;
     double from = 0.0;
     double to = 60.0;
+    bool logarithmic = false; // the spread of the arguments
     std::string callsFile;
     std::size_t count = 0;
     std::size_t otherData = 0;
@@ -106,12 +111,26 @@ double Number(std::string_view text) {
     std::istringstream in{std::string(text)};
     in >> value;
 
-    if (!in || !in.eof() || !(value >= 0.0))
+    if (!in || !in.eof() || !(value >= 0.0) || !std::isfinite(value))
     {
         Refuse("\"" + std::string(text) + "\" is not a number from 0 on");
     }
 
     return value;
+}
+
+// A whole number of things from the smallest to the largest there may be.
+std::size_t Whole(std::string_view text, std::size_t smallest, std::size_t largest) {
+    const double value = Number(text);
+
+    if (value < static_cast<double>(smallest) || value > static_cast<double>(largest) ||
+        value != std::floor(value))
+    {
+        Refuse("\"" + std::string(text) + "\" is not a whole number from " +
+               std::to_string(smallest) + " to " + std::to_string(largest));
+    }
+
+    return static_cast<std::size_t>(value);
 }
 
 int Order(std::string_view text) {
@@ -128,26 +147,37 @@ int Order(std::string_view text) {
 
 std::vector<std::string> Split(const std::string& text, char at) {
     std::vector<std::string> parts;
-    std::istringstream in(text);
+    std::size_t begin = 0;
 
-    for (std::string part; std::getline(in, part, at);)
+    for (std::size_t end = text.find(at); end != std::string::npos; end = text.find(at, begin))
     {
-        parts.push_back(part);
+        parts.push_back(text.substr(begin, end - begin));
+        begin = end + 1;
     }
 
+    parts.push_back(text.substr(begin));
     return parts;
 }
 
 std::vector<std::pair<int, double>> Orders(const std::string& list) {
     std::vector<std::pair<int, double>> orders;
+    double sum = 0.0;
 
     for (const std::string& part : Split(list, ','))
     {
         const std::vector<std::string> weighted = Split(part, ':');
+        const std::vector<std::string> ends = Split(weighted[0], '-');
+
+        if (weighted.size() > 2 || ends.size() > 2)
+        {
+            Refuse("\"" + part +
+                   "\" is not an order, such as 8 or 0-4, or one with a weight, 0-4:10");
+        }
+
         const double weight = weighted.size() > 1 ? Number(weighted[1]) : 1.0;
-        const std::vector<std::string> ends = Split(weighted.at(0), '-');
-        const int first = Order(ends.at(0));
+        const int first = Order(ends[0]);
         const int last = Order(ends.back());
+        sum += weight * std::max(0, last - first + 1);
 
         for (int n = first; n <= last; ++n)
         {
@@ -155,19 +185,43 @@ std::vector<std::pair<int, double>> Orders(const std::string& list) {
         }
     }
 
-    if (orders.empty())
+    if (!(sum > 0.0) || !std::isfinite(sum))
     {
-        Refuse("--orders needs at least one order");
+        Refuse("--orders needs at least one order with a weight above 0");
     }
 
     return orders;
 }
 
+// Two numbers with a minus sign between them. One after an e belongs to a number, as in 1e-3-40.
+std::pair<double, double> FromTo(const std::string& text) {
+    std::size_t at = text.find('-');
+
+    while (at != std::string::npos && at > 0 && (text[at - 1] == 'e' || text[at - 1] == 'E'))
+    {
+        at = text.find('-', at + 1);
+    }
+
+    if (at == std::string::npos)
+    {
+        Refuse("\"" + text + "\" is not two numbers, such as 0-60");
+    }
+
+    const std::pair<double, double> ends{Number(text.substr(0, at)), Number(text.substr(at + 1))};
+
+    if (!(ends.first < ends.second))
+    {
+        Refuse("in \"" + text + "\" the second number has to be the larger one");
+    }
+
+    return ends;
+}
+
 Settings Read(const std::vector<std::string>& arguments) {
     Settings s;
-    s.orders = Orders("0-8");
+    s.orders = Orders("0-32");
 
-    if (probe::kKnownOrder >= 0)
+    if constexpr (probe::kKnownOrder >= 0)
     {
         s.orders = {{probe::kKnownOrder, 1.0}};
     }
@@ -193,7 +247,7 @@ Settings Read(const std::vector<std::string>& arguments) {
 
         if (name == "--orders")
         {
-            if (probe::kKnownOrder >= 0)
+            if constexpr (probe::kKnownOrder >= 0)
             {
                 Refuse("this probe is built for order " + std::to_string(probe::kKnownOrder) +
                        " alone (BOYS_PROBE_ORDER)");
@@ -201,26 +255,24 @@ Settings Read(const std::vector<std::string>& arguments) {
 
             s.orders = Orders(value);
             s.ordersGiven = true;
-        } else if (name == "--x")
+        } else if (name == "--x" || name == "--x-log")
         {
-            const std::vector<std::string> ends = Split(value, '-');
+            std::tie(s.from, s.to) = FromTo(value);
+            s.logarithmic = name == "--x-log";
 
-            if (ends.size() != 2 || !(Number(ends[0]) < Number(ends[1])))
+            if (s.logarithmic && !(s.from > 0.0))
             {
-                Refuse("--x needs two numbers, such as 0-60");
+                Refuse("--x-log needs a first number above 0, such as 0.001-40");
             }
-
-            s.from = Number(ends[0]);
-            s.to = Number(ends[1]);
         } else if (name == "--calls-file")
         {
             s.callsFile = value;
         } else if (name == "--count")
         {
-            s.count = static_cast<std::size_t>(Number(value));
+            s.count = Whole(value, 1, std::size_t{1} << 20);
         } else if (name == "--other-data")
         {
-            s.otherData = static_cast<std::size_t>(Number(value) * 1024.0);
+            s.otherData = Whole(value, 0, std::size_t{1} << 20) * 1024;
         } else if (name == "--layout" && (value == "order" || value == "argument"))
         {
             s.byArgument = value == "argument";
@@ -288,8 +340,8 @@ private:
 };
 
 // Reads "x" or "order x" on each line. An empty line ends a call: ends gets the number of arguments
-// so far.
-void ReadFile(const std::string& path, Work& work, std::vector<std::size_t>& ends) {
+// so far. A file without empty lines is one call if oneCall is set.
+void ReadFile(const std::string& path, Work& work, std::vector<std::size_t>& ends, bool oneCall) {
     constexpr std::size_t kMost = std::size_t{1} << 20;
     std::ifstream in(path);
 
@@ -298,11 +350,12 @@ void ReadFile(const std::string& path, Work& work, std::vector<std::size_t>& end
         Refuse("cannot open " + path);
     }
 
-    for (std::string line; std::getline(in, line) && work.x.size() < kMost;)
+    for (std::string line; std::getline(in, line);)
     {
         std::istringstream numbers(line);
         std::string first;
         std::string second;
+        std::string more;
 
         if (!(numbers >> first))
         {
@@ -310,8 +363,20 @@ void ReadFile(const std::string& path, Work& work, std::vector<std::size_t>& end
             continue;
         }
 
+        if (work.x.size() == kMost)
+        {
+            std::printf(
+                "%s has more than %zu arguments; the first ones are used\n", path.c_str(), kMost);
+            break;
+        }
+
         if (numbers >> second)
         {
+            if (numbers >> more)
+            {
+                Refuse(path + " has the line \"" + line + "\", which is more than \"order x\"");
+            }
+
             work.order.push_back(Order(first));
             first = second;
         }
@@ -324,7 +389,7 @@ void ReadFile(const std::string& path, Work& work, std::vector<std::size_t>& end
         Refuse(path + " needs one number on each line, or \"order x\" on each line");
     }
 
-    if (!ends.empty())
+    if (!ends.empty() || oneCall)
     {
         ends.push_back(work.x.size());
     }
@@ -377,7 +442,7 @@ Work Make(const Settings& s) {
 
     if (!s.callsFile.empty())
     {
-        ReadFile(s.callsFile, work, ends);
+        ReadFile(s.callsFile, work, ends, s.count == 0);
 
         if (!work.order.empty() && (s.ordersGiven || probe::kKnownOrder >= 0))
         {
@@ -385,11 +450,14 @@ Work Make(const Settings& s) {
         }
     } else
     {
-        std::uniform_real_distribution<double> any(s.from, s.to);
+        const double from = s.logarithmic ? std::log(s.from) : s.from;
+        const double to = s.logarithmic ? std::log(s.to) : s.to;
+        std::uniform_real_distribution<double> any(from, to);
 
         for (std::size_t i = 0; i < total; ++i)
         {
-            work.x.push_back(any(random));
+            const double value = any(random);
+            work.x.push_back(s.logarithmic ? std::exp(value) : value);
         }
     }
 
@@ -472,7 +540,7 @@ std::vector<Result> Measure(const std::vector<Candidate>& candidates,
     {
         sequence[i] = i;
         const Candidate& candidate = *results[i].candidate;
-        other[{candidate.call, candidate.fp64}] = 1e300;
+        other[{candidate.call, candidate.fp64}] = 0.0;
         candidate.nsPerArgument(); // the first time brings the tables into memory
     }
 
@@ -490,7 +558,7 @@ std::vector<Result> Measure(const std::vector<Candidate>& candidates,
 
         for (auto& [key, ns] : other)
         {
-            ns = std::min(ns, probe::NsOfTheRest(work, key.first, key.second));
+            ns = probe::NsOfTheRest(work, key.first, key.second);
         }
 
         for (const std::size_t i : sequence)
@@ -516,14 +584,15 @@ const Result& Choose(const std::vector<Result>& sorted, double margin) {
     const auto table = std::find_if(
         sorted.begin(), sorted.end(), [](const Result& r) { return r.candidate->header.empty(); });
 
-    const double needed = std::max(margin, sorted.front().Unrest());
+    const Result& fastest = sorted.front();
 
-    if (table != sorted.end() && table->Ns() <= sorted.front().Ns() * (1.0 + needed / 100.0))
+    if (table == sorted.end())
     {
-        return *table;
+        return fastest;
     }
 
-    return sorted.front();
+    const double needed = std::max({margin, fastest.Unrest(), table->Unrest()});
+    return table->Ns() <= fastest.Ns() * (1.0 + needed / 100.0) ? *table : fastest;
 }
 
 struct Choice {
@@ -777,7 +846,8 @@ void Run(const Settings& s) {
         work.x.size(),
         100.0 * static_cast<double>(far) / size,
         sum / size,
-        probe::kKnownOrder >= 0 ? "known when compiling" : "known only at run time",
+        probe::kKnownOrder >= 0 ? "known when compiling (not in all-n-at-orders)"
+                                : "known only at run time",
         size / static_cast<double>(work.blocks.size()));
 
     if (s.callsFile.empty())

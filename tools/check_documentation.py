@@ -46,7 +46,7 @@ def main() -> int:
     jobs = []
     for path in [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]:
         for number, block in enumerate(re.findall(r"```cpp\n(.*?)```", path.read_text(encoding="utf-8"), re.S), 1):
-            if "#include <boys/" in block and "cuda" not in block and "compiled.hpp" not in block and "__global__" not in block:
+            if "#include <boys/" in block and not re.search(r"<boys/(cuda|compiled)\.hpp>|__(global|device)__", block):
                 jobs.append((f"{path.relative_to(ROOT)}, C++ block {number}", block))
     with ThreadPoolExecutor(4) as pool:
         failures = [text for text in pool.map(run, jobs) if text]

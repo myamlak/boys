@@ -5,13 +5,14 @@
 /// order within \c kFunctionTableBound of its own value.
 ///
 /// Below \c kSeriesEnd the argument lies in an interval of width 1/16 with centre c, and each order
-/// is a sum of its first seven Taylor terms there. Because F_n' = -F_(n+1), the derivatives of
-/// every order are the values of the orders above it, so one table row of F_0(c)..F_39(c) serves
-/// all of them. The constants of the sum are not exactly those of the Taylor series: they also
-/// carry almost all of the next two terms, and one set of constants serves every order and every
-/// interval. From \c kSeriesEnd on, F_n(x) is Gamma(n + 1/2) / (2 x^(n + 1/2)) to within 2^-55.
-/// There the kernel starts from 1/sqrt(x) in single precision, whose square is exact in double
-/// precision, and carries what that value and every later product leave out into the last addition.
+/// is a sum of its first seven Taylor terms there, F_n(c) and six corrections. Because F_n' =
+/// -F_(n+1), the derivatives of every order are the values of the orders above it, so one table row
+/// of F_0(c)..F_39(c) serves all of them. The constants of the sum are not exactly those of the
+/// Taylor series: they also carry almost all of the next two terms, and one set of constants serves
+/// every order and every interval. From \c kSeriesEnd on, F_n(x) is Gamma(n + 1/2) / (2 x^(n +
+/// 1/2)) to within 2^-55. There the kernel starts from 1/sqrt(x) in single precision, whose square
+/// is exact in double precision, and carries what that value and every later product leave out into
+/// the last addition.
 ///
 /// No order is computed from another one, so no error grows with the order, and neither part calls
 /// an exponential. tools/function_table.py writes the table and proves the bound.

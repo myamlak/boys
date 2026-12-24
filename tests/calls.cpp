@@ -1,15 +1,24 @@
 /// \file
 /// What a call writes and where: layouts, strides, orders known when compiling and at run time,
-/// special arguments, and the checked calls. The accuracy is tests/accuracy.cpp's subject.
+/// special arguments, and the checked calls. The accuracy is tests/accuracy.cpp's subject. The
+/// build defines BOYS_TEST_PART: 0 for the options that differ most, 1 for the other shapes of the
+/// code.
 
+#include "own_method.hpp"
 #include "support.hpp"
 
 #include <boys/boys.hpp>
 #include <boys/checked.hpp>
+#include <boys/fit_tables/fp32_coarsest_powers.hpp>
+#include <boys/fit_tables/fp32_narrow_chebyshev.hpp>
 #include <boys/fit_tables/fp32_narrow_powers.hpp>
 #include <boys/fit_tables/fp32_uniform_powers.hpp>
+#include <boys/fit_tables/fp32_uniform_quotient.hpp>
+#include <boys/fit_tables/fp64_coarsest_powers.hpp>
+#include <boys/fit_tables/fp64_narrow_chebyshev.hpp>
 #include <boys/fit_tables/fp64_narrow_powers.hpp>
 #include <boys/fit_tables/fp64_uniform_powers.hpp>
+#include <boys/fit_tables/fp64_uniform_quotient.hpp>
 #include <boys/own_method.hpp>
 #include <boys/reference.hpp>
 #include <cmath>
@@ -167,6 +176,9 @@ template <typename T, typename Option> void OwnOrders() {
         n[i] = static_cast<int>(i * 7 % kStride);
     }
 
+    AllNAtOrders<Option>(n.data(), x.data(), static_cast<T*>(nullptr), 0, ByOrder{});
+    AllNAtOrders<Option>(n.data(), x.data(), static_cast<T*>(nullptr), 0, ByArgument{});
+
     std::vector<T> byOrder(kCount * kStride, kUntouched<T>);
     std::vector<T> byArgument = byOrder;
     AllNAtOrders<Option>(n.data(), x.data(), byOrder.data(), kCount, ByOrder{});
@@ -232,6 +244,27 @@ template <typename T> void Checked() {
                       Status::kBadArray,
                   "a missing array");
 
+    g_checks.That(checked::AllNAtOrders(n, x, out, 2, ByArgument{}) == Status::kBadStride,
+                  "AllNAtOrders without a stride");
+    g_checks.That(checked::AllNAtOrders(static_cast<const int*>(nullptr), x, out, 2, ByOrder{}) ==
+                      Status::kBadArray,
+                  "missing orders");
+    T* const missing = nullptr;
+    g_checks.That(checked::Single(3, T(1), missing) == Status::kBadArray &&
+                      checked::AllOrders(3, T(1), missing) == Status::kBadArray &&
+                      checked::FixedN(3, x, missing, 2) == Status::kBadArray &&
+                      checked::AllN(3, x, missing, 2, ByOrder{}) == Status::kBadArray &&
+                      checked::AllN(3, x, missing, 2, ByArgument{}) == Status::kBadArray &&
+                      checked::AllNAtOrders(n, x, missing, 2, ByOrder{}) == Status::kBadArray,
+                  "nowhere to write");
+    g_checks.That(checked::Single<3>(T(-1), out) == Status::kBadArgument &&
+                      checked::AllOrders<3>(T(-1), out) == Status::kBadArgument &&
+                      checked::FixedN<3>(bad, out, 2) == Status::kBadArgument &&
+                      checked::FixedN<3>(x, out, 2, 0) == Status::kBadStride &&
+                      checked::AllN<3>(bad, out, 2, ByOrder{}) == Status::kBadArgument &&
+                      checked::AllN<3>(x, out, 2, ByArgument{3}) == Status::kBadStride,
+                  "orders known when compiling");
+
     for (const T each : out)
     {
         g_checks.That(each == kUntouched<T>, "a refused call writes nothing");
@@ -240,6 +273,25 @@ template <typename T> void Checked() {
     g_checks.That(checked::AllN(3, static_cast<const T*>(nullptr), out, 0, ByOrder{}) ==
                       Status::kOk,
                   "no arguments need no array");
+    g_checks.That(
+        checked::FixedN(3, x, missing, 0, 0) == Status::kOk &&
+            checked::AllN(3, x, missing, 0, ByArgument{1}) == Status::kOk &&
+            checked::AllNAtOrders(n, x, missing, 0, ByArgument{}) == Status::kOk &&
+            checked::AllNAtOrders(static_cast<const int*>(nullptr), x, missing, 0, ByOrder{}) ==
+                Status::kOk,
+        "no arguments need no stride and no orders");
+    g_checks.That(checked::Single<4>(T(3), out) == Status::kOk && Good(out[0], 4, T(3)),
+                  "Single, checked, order known");
+    g_checks.That(checked::AllOrders<4>(T(3), out) == Status::kOk && Good(out[2], 2, T(3)),
+                  "AllOrders, checked, order known");
+    g_checks.That(checked::FixedN<4>(x, out, 2, 3) == Status::kOk && Good(out[3], 4, x[1]),
+                  "FixedN, checked, order known");
+    g_checks.That(checked::AllN<4>(x, out, 2, ByOrder{}) == Status::kOk &&
+                      Good(out[3 * 2 + 1], 3, x[1]),
+                  "AllN by order, checked, order known");
+    g_checks.That(checked::AllN<4>(x, out, 2, ByArgument{}) == Status::kOk &&
+                      Good(out[5 + 3], 3, x[1]),
+                  "AllN by argument, checked, order known");
     g_checks.That(checked::AllNAtOrders(n, x, out, 2, ByArgument{6}) == Status::kOk &&
                       Good(out[6 + 5], 5, x[1]),
                   "AllNAtOrders, checked");
@@ -261,13 +313,72 @@ template <typename T, typename Option> void Everything() {
     SpecialArguments<T, Option>();
 }
 
+// Orders below, in and above one vector register, for an option of its own shape.
+template <typename T, typename Option> void Shapes() {
+    OneOrder<T, Option, 0>();
+    OneOrder<T, Option, 5>();
+    OneOrder<T, Option, 19>();
+    OwnOrders<T, Option>();
+    SpecialArguments<T, Option>();
+}
+
+// The store of the first numbers of a register, for each number of them.
+template <typename T> void PartOfARegister() {
+    using V = vec::Wide;
+    double from[V::kWidth];
+
+    for (int i = 0; i < V::kWidth; ++i)
+    {
+        from[i] = i + 1.5;
+    }
+
+    for (int count = 1; count <= V::kWidth; ++count)
+    {
+        T to[V::kWidth + 1];
+
+        for (T& each : to)
+        {
+            each = kUntouched<T>;
+        }
+
+        V::StoreFirst(to, count, V::Load(from));
+
+        for (int i = 0; i <= V::kWidth; ++i)
+        {
+            g_checks.That(to[i] == (i < count ? static_cast<T>(from[i]) : kUntouched<T>),
+                          "a part of a register");
+        }
+    }
+}
+
 template <typename T> void Precision() {
     using Narrow = Option<Route::kChebyshev, Partition::kNarrow, Scheme::kHorner, Pack::kArguments>;
-    Everything<T, Default>();
-    Everything<T, FunctionTable>();
-    Everything<T, Option<Route::kChebyshev>>();
-    Everything<T, Narrow>();
-    Checked<T>();
+
+    if constexpr (BOYS_TEST_PART == 0)
+    {
+        Everything<T, Default>();
+        Everything<T, FunctionTable>();
+        Everything<T, Option<Route::kChebyshev>>();
+        Everything<T, Narrow>();
+        Checked<T>();
+
+        if constexpr (OwnMethod<own::Least, T>)
+        {
+            Shapes<T, own::Least>();
+        }
+
+        PartOfARegister<T>();
+    } else
+    {
+        using Coarsest = WithPartition<Partition::kCoarsest, Narrow>;
+        Shapes<T, Option<Route::kRational>>();
+        Shapes<T, WithPack<Pack::kArguments, Option<Route::kChebyshev>>>();
+        Shapes<T, WithScheme<Scheme::kSplitClenshaw, Narrow>>();
+        Shapes<T, WithPack<Pack::kOrders, Coarsest>>();
+        Shapes<T, WithDivision<Division::kExact, Coarsest>>();
+        Shapes<T, WithDivision<Division::kRefinedReciprocal, Coarsest>>();
+        Shapes<T, WithExponential<Exponential::kLibrary, Coarsest>>();
+    }
 }
 
 } // namespace

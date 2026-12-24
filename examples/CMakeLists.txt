@@ -18,6 +18,13 @@ endif()
 option(BOYS_BUILD_FORTRAN_EXAMPLE "Build the example in Fortran" OFF)
 
 if(BOYS_BUILD_COMPILED AND BOYS_BUILD_FORTRAN_EXAMPLE)
+  include(CheckLanguage)
+  check_language(Fortran)
+
+  if(NOT CMAKE_Fortran_COMPILER)
+    message(FATAL_ERROR "BOYS_BUILD_FORTRAN_EXAMPLE needs a Fortran compiler, and CMake finds none")
+  endif()
+
   enable_language(Fortran)
   add_executable(example_from_fortran from_fortran.f90)
   target_link_libraries(example_from_fortran PRIVATE boys_compiled)

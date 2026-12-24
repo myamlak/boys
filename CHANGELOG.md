@@ -21,5 +21,7 @@ A new library under the old name. Programs that used version 5 have to be change
   own (`examples/measure_my_loop.cpp`).
 - A method of your own can stand in the place of an option (`boys/own_method.hpp`). The library makes the
   calls from one function, `boys/accuracy.hpp` measures its errors, and the probe its time.
-- `boys::compiled` chooses the instructions at run time and carries the C interface.
+- `boys::compiled` chooses the instructions at run time and carries the C interface, which now has every
+  call.
+- `boys/checked.hpp` has every call with its arguments checked.
 - Removed: half precision (fp16 and bf16).

@@ -28,6 +28,8 @@ find_package(boys 6 REQUIRED)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
 
+Tell your project where it is: `cmake -S . -B build -DCMAKE_PREFIX_PATH=/where/you/like`.
+
 ## 2. Tell the compiler what your processor can do
 
 | | for the machine you compile on | for any machine from about 2015 on |

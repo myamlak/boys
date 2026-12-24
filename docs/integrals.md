@@ -11,13 +11,16 @@ The product of two Gaussians with the exponents a and b at the points A and B is
 - its centre is P = (a A + b B) / p,
 - its factor is exp(−a b / p · |A − B|²).
 
-After that every Coulomb integral has the form *factor* · F_n(α R²), and only α and R differ:
+After that every Coulomb integral has the form *factor* · F_n(α R²):
 
 | Integral | α | R is the distance from |
 | --- | --- | --- |
 | attraction to a nucleus at C | p | P to C |
 | repulsion of two products with exponents p and q | p q / (p + q) | P to Q |
 | attraction to a nucleus of finite size with exponent z | p z / (p + z) | P to C |
+
+The nucleus of finite size is a Gaussian charge of total 1. Its factor is that of the point nucleus times
+√(z / (p + z)).
 
 ## Attraction to a nucleus
 

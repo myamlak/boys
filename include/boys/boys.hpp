@@ -541,9 +541,9 @@ inline void AllNAtOrders(const int* n, const T* x, T* out, std::size_t count, By
 template <typename Choice = Default, Value T>
 inline void AllNAtOrders(
     const int* n, const T* x, T* out, std::size_t count, ByArgument layout) noexcept {
-    assert(layout.stride > 0);
     for (std::size_t i = 0; i < count; ++i)
     {
+        assert(static_cast<std::size_t>(n[i]) < layout.stride);
         calls::AllOrdersAt<typename calls::Resolve<Choice, T, Call::kAllNAtOrders>::Type, T>(
             n[i], x[i], out + i * layout.stride);
     }

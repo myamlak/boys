@@ -16,3 +16,7 @@ Checks: >
 
 HeaderFilterRegex: '.*/(include/boys|src|tests|probe)/.*'
 FormatStyle: file
+
+CheckOptions:
+  # boys::accuracy refuses settings that make no sense. An example may end with that.
+  bugprone-exception-escape.IgnoredExceptions: 'std::invalid_argument,invalid_argument'

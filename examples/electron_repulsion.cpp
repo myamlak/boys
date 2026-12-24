@@ -188,8 +188,8 @@ std::vector<double> Repulsion(const Shell& a, const Shell& b, const Shell& c, co
     }
 
     // 2. The Boys function. The values of one quartet stand together, as step 3 wants them.
-    std::vector<double> boys(count * (kL + 1));
-    boys::AllN<kL>(x.data(), boys.data(), count, boys::ByArgument{});
+    std::vector<double> f(count * (kL + 1));
+    boys::AllN<kL>(x.data(), f.data(), count, boys::ByArgument{});
 
     // 3. The integrals.
     constexpr auto kPowersA = Powers<kA>();
@@ -197,7 +197,7 @@ std::vector<double> Repulsion(const Shell& a, const Shell& b, const Shell& c, co
     constexpr auto kPowersC = Powers<kC>();
     constexpr auto kPowersD = Powers<kD>();
     std::vector<double> out(kPowersA.size() * kPowersB.size() * kPowersC.size() * kPowersD.size());
-    const double* values = boys.data();
+    const double* values = f.data();
 
     for (const auto& bra : bras)
     {

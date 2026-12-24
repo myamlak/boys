@@ -24,7 +24,9 @@ foreach(set IN LISTS sets)
     boys_test(accuracy_${set}_${family} accuracy.cpp ${set} BOYS_TEST_FAMILY=${family})
   endforeach()
 
-  boys_test(calls_${set} calls.cpp ${set})
+  foreach(part RANGE 1)
+    boys_test(calls_${set}_${part} calls.cpp ${set} BOYS_TEST_PART=${part})
+  endforeach()
 endforeach()
 
 # A method of a user's own in the place of an option.
@@ -49,6 +51,7 @@ set_source_files_properties(fast_math_calls.cpp PROPERTIES COMPILE_OPTIONS
 foreach(family RANGE 2)
   if(boys_x64)
     boys_test(device_${family} device.cpp avx2 BOYS_TEST_FAMILY=${family})
+    boys_test(device_avx512_${family} device.cpp avx512 BOYS_TEST_FAMILY=${family})
   else()
     boys_test(device_${family} device.cpp baseline BOYS_TEST_FAMILY=${family})
   endif()

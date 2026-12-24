@@ -56,6 +56,14 @@
 #define BOYS_BOTH_SIDES BOYS_FORCE_INLINE
 #endif
 
+// Before a function for both sides that calls a user's function, which may be there for the device
+// alone. nvcc then does not warn.
+#if defined(__CUDACC__) && !defined(__clang__)
+#define BOYS_CALLS_A_USER _Pragma("nv_exec_check_disable")
+#else
+#define BOYS_CALLS_A_USER
+#endif
+
 // 1 where the processor has a multiply-add with one rounding. Elsewhere the product is rounded too;
 // the bounds hold either way.
 #if BOYS_AVX2 || defined(__FMA__) || defined(__CUDA_ARCH__) || defined(__ARM_FEATURE_FMA) ||       \

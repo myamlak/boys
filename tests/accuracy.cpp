@@ -83,6 +83,67 @@ template <typename T> bool Run() {
                         check(out[static_cast<std::size_t>(m) * count + i], i, m);
                     }
                 }
+
+                boys::AllN<Option>(n, s.x.data(), out.data(), count, boys::ByArgument{});
+
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    for (int m = 0; m <= n; ++m)
+                    {
+                        const std::size_t row = static_cast<std::size_t>(n) + 1;
+                        check(out[i * row + static_cast<std::size_t>(m)], i, m);
+                    }
+                }
+            }
+
+            // An order for each argument.
+            std::vector<int> orders(count);
+
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                orders[i] = static_cast<int>(i * 5 % kRow);
+            }
+
+            for (const bool byOrder : {true, false})
+            {
+                byOrder ? boys::AllNAtOrders<Option>(
+                              orders.data(), s.x.data(), out.data(), count, boys::ByOrder{})
+                        : boys::AllNAtOrders<Option>(
+                              orders.data(), s.x.data(), out.data(), count, boys::ByArgument{kRow});
+
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    for (int m = 0; m <= orders[i]; ++m)
+                    {
+                        const std::size_t k = static_cast<std::size_t>(m);
+                        check(out[byOrder ? k * count + i : i * kRow + k], i, m);
+                    }
+                }
+            }
+
+            // An order known when compiling, which the compiler turns into other code, and a
+            // stride.
+            constexpr int kOrder = 6;
+            boys::FixedN<kOrder, Option>(s.x.data(), out.data(), count, 3);
+
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                check(out[i * 3], i, kOrder);
+                check(boys::Single<kOrder, Option>(s.x[i]), i, kOrder);
+            }
+
+            boys::AllN<kOrder, Option>(s.x.data(), out.data(), count, boys::ByOrder{});
+
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                T f[kOrder + 1];
+                boys::AllOrders<kOrder, Option>(s.x[i], f);
+
+                for (int m = 0; m <= kOrder; ++m)
+                {
+                    check(f[m], i, m);
+                    check(out[static_cast<std::size_t>(m) * count + i], i, m);
+                }
             }
 
             std::printf(" %8.1e", worst.Largest());

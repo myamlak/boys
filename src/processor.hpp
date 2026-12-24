@@ -72,7 +72,15 @@ inline std::string Name() {
 #else
     unsigned text[13] = {};
 
-    for (unsigned part = 0; part < 3; ++part)
+#if defined(_MSC_VER) && !defined(__clang__)
+    int highest[4];
+    __cpuid(highest, static_cast<int>(0x80000000u));
+    const bool named = static_cast<unsigned>(highest[0]) >= 0x80000004u;
+#else
+    const bool named = __get_cpuid_max(0x80000000u, nullptr) >= 0x80000004u;
+#endif
+
+    for (unsigned part = 0; named && part < 3; ++part)
     {
 #if defined(_MSC_VER) && !defined(__clang__)
         int leaf[4];

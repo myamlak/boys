@@ -10,12 +10,17 @@
 /// A kernel of your own calls the functions of boys/device.hpp with `memory.Tables()`.
 ///
 /// The array calls return as soon as the kernel is started, like any CUDA launch, and take a stream
-/// as their last parameter. A CUDA error throws \c std::runtime_error.
+/// as their last parameter.
+///
+/// An order, a stride or a device that does not fit throws \c std::invalid_argument, also in a
+/// release build: beside starting a kernel the check takes no time. The orders in an array on the
+/// device cannot be checked. An error of CUDA while copying the tables or starting a kernel throws
+/// \c std::runtime_error. An error while the kernel runs, such as a wrong pointer, is reported by
+/// CUDA itself, to the next call that waits for the device.
 
 #include "boys/boys.hpp"
 #include "boys/device.hpp"
 
-#include <cassert>
 #include <concepts>
 #include <cstddef>
 #include <cuda_runtime.h>
@@ -34,6 +39,13 @@ inline void Require(cudaError_t error, const char* what) {
     if (error != cudaSuccess)
     {
         throw std::runtime_error(std::string("boys: ") + what + ": " + cudaGetErrorString(error));
+    }
+}
+
+inline void Fits(bool good, const char* what) {
+    if (!good)
+    {
+        throw std::invalid_argument(std::string("boys: ") + what);
     }
 }
 
@@ -119,6 +131,11 @@ class Memory {
 public:
     /// Copies the tables. Throws \c std::runtime_error if the device has no room for them.
     Memory() : device_(detail::CurrentDevice()), function_(detail::FunctionTableOnDevice<Real>()) {
+        static_assert(
+            OptionLike<Option> || OwnDeviceMethod<Option, Real>,
+            "name a boys::Option, or a type with a function DeviceAllOrders(const T*, int, "
+            "T, T*, std::size_t) for this precision (boys/own_method.hpp)");
+
         if constexpr (OwnDeviceMethod<Option, Real>)
         {
             if constexpr (requires { Option::template DeviceValues<Real>(); })
@@ -126,7 +143,7 @@ public:
                 const auto values = Option::template DeviceValues<Real>();
                 fits_ = detail::Buffer(values.data(), values.size() * sizeof(Real));
             }
-        } else if constexpr (Option::kRoute != Route::kFunctionTable)
+        } else if constexpr (device::detail::IsFitted<Option>())
         {
             static_assert(
                 fit_tables::Included<Real, Option>,
@@ -234,6 +251,14 @@ __global__ void AllNAtOrdersKernel(device::Tables<Real, Option> tables,
     }
 }
 
+inline void CheckOrder(int n) {
+    Fits(n >= 0 && n <= kMaxOrder, "the order is from 0 to kMaxOrder");
+}
+
+inline void CheckDevice(int device) {
+    Fits(device == CurrentDevice(), "the tables are on another device than the current one");
+}
+
 template <int kOrder, typename Real, typename Option>
 void StartAllN(const Memory<Real, Option>& memory,
                int nmax,
@@ -243,11 +268,11 @@ void StartAllN(const Memory<Real, Option>& memory,
                std::size_t perArgument,
                std::size_t perOrder,
                cudaStream_t stream) {
-    assert(nmax >= 0 && nmax <= kMaxOrder);
-    assert(memory.Device() == CurrentDevice());
+    CheckOrder(nmax);
 
     if (count > 0)
     {
+        CheckDevice(memory.Device());
         AllNKernel<kOrder, Real, Option><<<BlocksFor(count), kBlock, 0, stream>>>(
             memory.Tables(), nmax, x, out, count, perArgument, perOrder);
         Require(cudaGetLastError(), "the kernel did not start");
@@ -262,11 +287,12 @@ void StartFixedN(const Memory<Real, Option>& memory,
                  std::size_t count,
                  std::size_t stride,
                  cudaStream_t stream) {
-    assert(n >= 0 && n <= kMaxOrder);
-    assert(memory.Device() == CurrentDevice());
+    CheckOrder(n);
 
     if (count > 0)
     {
+        CheckDevice(memory.Device());
+        Fits(stride > 0, "the stride of FixedN is at least 1");
         FixedNKernel<kOrder, Real, Option>
             <<<BlocksFor(count), kBlock, 0, stream>>>(memory.Tables(), n, x, out, count, stride);
         Require(cudaGetLastError(), "the kernel did not start");
@@ -282,10 +308,10 @@ void StartAllNAtOrders(const Memory<Real, Option>& memory,
                        std::size_t perArgument,
                        std::size_t perOrder,
                        cudaStream_t stream) {
-    assert(memory.Device() == CurrentDevice());
-
     if (count > 0)
     {
+        CheckDevice(memory.Device());
+        Fits(perArgument > 0, "AllNAtOrders needs a stride of at least the largest order plus one");
         AllNAtOrdersKernel<Real, Option><<<BlocksFor(count), kBlock, 0, stream>>>(
             memory.Tables(), n, x, out, count, perArgument, perOrder);
         Require(cudaGetLastError(), "the kernel did not start");
@@ -293,7 +319,11 @@ void StartAllNAtOrders(const Memory<Real, Option>& memory,
 }
 
 inline std::size_t Stride(ByArgument layout, int nmax) {
-    return layout.stride == 0 ? static_cast<std::size_t>(nmax) + 1 : layout.stride;
+    CheckOrder(nmax);
+    const std::size_t row = static_cast<std::size_t>(nmax) + 1;
+    Fits(layout.stride == 0 || layout.stride >= row,
+         "the stride is at least the highest order plus one");
+    return layout.stride == 0 ? row : layout.stride;
 }
 
 } // namespace detail
@@ -402,7 +432,6 @@ void AllNAtOrders(const Memory<Real, Option>& memory,
                   std::size_t count,
                   ByArgument layout,
                   cudaStream_t stream = nullptr) {
-    assert(layout.stride > 0);
     detail::StartAllNAtOrders(memory, n, x, out, count, layout.stride, 1, stream);
 }
 

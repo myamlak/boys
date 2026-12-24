@@ -36,7 +36,8 @@ Compile the `.cu` files as C++20: `-std=c++20`, or `CMAKE_CUDA_STANDARD 20`. You
 Add `-Xcompiler=/Zc:preprocessor`.
 
 **CUDA: "boys: no device memory for the tables"**
-The tables of an option take at most 1 MB in double precision, and the function table half of that. The device is full.
+The tables take up to 1.6 MB in double precision: at most 1 MB for the option and half a megabyte for the function table,
+which every option needs for large x. The device is full.
 
 **The probe says that the times change while measuring**
 Something else runs on the machine, or the processor changes its clock. Close other programs, plug in the laptop, and use

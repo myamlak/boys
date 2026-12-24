@@ -31,6 +31,11 @@ def main() -> int:
             print(f"{path} does not name version {named}", file=sys.stderr)
             return 1
 
+    for path in ("README.md", "docs/getting-started.md"):
+        if f"GIT_TAG v{named})" not in (ROOT / path).read_text(encoding="utf-8"):
+            print(f"{path} fetches another version than {named}", file=sys.stderr)
+            return 1
+
     before = subprocess.run(["git", "show", f"{sys.argv[1]}:{FILE}"], cwd=ROOT, check=True,
                             capture_output=True, text=True).stdout
 

@@ -45,12 +45,16 @@ std::fprintf(file, "%d %.17g\n", n, x);
 boys_probe --calls-file calls.txt
 ```
 
-Or describe them:
+A file without empty lines counts as one call. With `--count 64` it is divided into calls of 64.
+
+Or describe them. What you do not say stays at the default, which covers the whole library: orders 0 to 32, and x
+evenly spread between 0 and 60.
 
 | What your program does | Setting |
 | --- | --- |
 | orders 0 to 4, mostly 2 | `--orders 0:1,1:3,2:6,3:3,4:1` |
-| x between 0 and 40 | `--x 0-40` |
+| x between 0 and 40, evenly spread | `--x 0-40` |
+| many small x: the logarithm of x evenly spread | `--x-log 0.001-40` |
 | 256 arguments in one call | `--count 256` |
 | 512 KiB of other data between two calls | `--other-data 512` |
 | values of one argument together | `--layout argument` |
@@ -62,10 +66,22 @@ Two things are set when the probe is built, because they change its code:
 | | CMake variable |
 | --- | --- |
 | your program knows the order when it is compiled | `-DBOYS_PROBE_ORDER=4` |
-| your program's compiler options | `-DBOYS_PROBE_FLAGS="-O3;-march=x86-64-v3"` |
+| your program's compiler options on the CPU | `-DBOYS_PROBE_FLAGS="-O3;-march=x86-64-v3"` |
+| your program's compiler options for CUDA | `-DCMAKE_CUDA_FLAGS="..."` |
+
+The call `all-n-at-orders` gets an order for each x at run time, also with `BOYS_PROBE_ORDER`.
 
 If your project adds the library with `add_subdirectory` or `FetchContent`, set `BOYS_BUILD_PROBE=ON` there:
 the probe then gets your project's own options.
+
+## What the times contain
+
+On the CPU a time is that of the library's call, with the results written to memory.
+
+On a CUDA device it is that of complete kernels: their start, reading x, the library, and writing the results. A
+program pays all of this, too. For `single` and `all-orders` the kernel belongs to the probe. With `all-orders` it
+adds up the orders and writes one number, as a kernel does that goes on computing with them. The time for reading
+`--other-data` is measured alone and subtracted.
 
 ## Measure your own loop
 
@@ -103,7 +119,7 @@ If you forget the header, the compiler says which one is missing.
 | | `kCoarsest` | intervals of 2: about 60 kB, long polynomials |
 | `Scheme` | `kHorner`, `kSplitClenshaw` | how a polynomial is computed |
 | `Pack` | `kOrders` | a vector register holds several orders of one x; each comes from its own fit |
-| | `kArguments` | it holds several x; the highest order comes from its fit, the others from the recursion |
+| | `kArguments` | it holds several x. With `kNarrow` and `kCoarsest` the highest order comes from its fit and the others from the recursion; with `kUniform` each order comes from its own fit |
 | `Division` | `kExact`, `kReciprocal`, `kRefinedReciprocal` | how the recursion divides |
 | `Exponential` | `kFast`, `kLibrary` | how exp(−x) is computed |
 

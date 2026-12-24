@@ -40,7 +40,11 @@ boys::cuda::AllN<8>(memory, x, out, count, boys::ByOrder{});        // x and out
 ```
 
 `FixedN`, `AllN` and `AllNAtOrders` start a kernel of the library and return at once, like every launch. The last
-parameter is the stream. A CUDA error throws `std::runtime_error`.
+parameter is the stream.
+
+An order, a stride or a device that does not fit throws `std::invalid_argument`. If CUDA cannot start the kernel, you
+get `std::runtime_error`. Errors while the kernel runs, for example from a host pointer, show up as in all CUDA
+programs: in the next call that waits for the device.
 
 ## Build it
 

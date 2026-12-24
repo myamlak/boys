@@ -2,6 +2,7 @@
 // thread takes one point and adds up all charges. The processor computes some of the points again,
 // with the same library, and compares.
 
+#include <algorithm>
 #include <boys/cuda.hpp>
 #include <cmath>
 #include <cstdio>

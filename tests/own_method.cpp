@@ -6,13 +6,17 @@
 
 #include "support.hpp"
 
+#include <algorithm>
 #include <boys/accuracy.hpp>
 #include <boys/boys.hpp>
 #include <boys/checked.hpp>
 #include <boys/device.hpp>
 #include <boys/every_option.hpp>
+#include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <limits>
+#include <stdexcept>
 #include <vector>
 
 namespace {
@@ -23,6 +27,10 @@ int g_single = 0;
 int g_fixedN = 0;
 int g_byOrder = 0;
 int g_byArgument = 0;
+int g_deviceSingle = 0;
+bool g_noValues = true;
+bool g_belowEnd = true;
+std::size_t g_wholeArray = 0;
 
 // Every call, in both precisions, for every x. The library itself computes the values.
 struct Most {
@@ -53,6 +61,61 @@ struct Most {
     static void AllN(int nmax, const T* x, T* out, std::size_t count, ByArgument layout) noexcept {
         ++g_byArgument;
         boys::AllN<FunctionTable>(nmax, x, out, count, layout);
+    }
+};
+
+// A device method without a table of its own, with a version for one order.
+struct OnDevice {
+    static constexpr double kEnd = 32.0;
+
+    template <typename T>
+    static void DeviceAllOrders(
+        const T* values, int nmax, T x, T* out, std::size_t stride) noexcept {
+        g_noValues = g_noValues && values == nullptr;
+
+        for (int n = 0; n <= nmax; ++n)
+        {
+            out[static_cast<std::size_t>(n) * stride] = boys::Single<FunctionTable>(n, x);
+        }
+    }
+
+    template <typename T> static T DeviceSingle(const T* values, int n, T x) noexcept {
+        ++g_deviceSingle;
+        g_noValues = g_noValues && values == nullptr;
+        return boys::Single<FunctionTable>(n, x);
+    }
+};
+
+// A method that ends at a number that no float is equal to. It returns -1 to be recognized.
+struct Tenth {
+    static constexpr double kEnd = 0.1;
+
+    static void AllOrders(int nmax, float, float* out) noexcept {
+        std::fill(out, out + nmax + 1, -1.0f);
+    }
+
+    static void DeviceAllOrders(
+        const float*, int nmax, float, float* out, std::size_t stride) noexcept {
+        for (int n = 0; n <= nmax; ++n)
+        {
+            out[static_cast<std::size_t>(n) * stride] = -1.0f;
+        }
+    }
+};
+
+// One version for many x and an end: it gets the x beyond the end, too.
+struct WholeArrays {
+    static constexpr double kEnd = 1.0;
+
+    static void AllOrders(int nmax, double x, double* out) noexcept {
+        g_belowEnd = g_belowEnd && x < kEnd;
+        boys::AllOrders<FunctionTable>(nmax, x, out);
+    }
+
+    static void FixedN(
+        int n, const double* x, double* out, std::size_t count, std::size_t stride) noexcept {
+        g_wholeArray = count;
+        boys::FixedN<FunctionTable>(n, x, out, count, stride);
     }
 };
 
@@ -116,11 +179,85 @@ int main() {
     tables.function = kSeriesTable;
     tables.fits = values.data();
     const accuracy::Report inKernel = accuracy::OfFunction<double>(
+        [&](int nmax, double at, double* to) { device::AllOrders(tables, nmax, at, to); }, few);
+    checks.That(inKernel.Worst() > 0.0 && inKernel.Worst() < 2e-15, "in a kernel");
+    const accuracy::Report one = accuracy::OfFunction<double>(
         [&](int nmax, double at, double* to) {
-            device::AllOrders(tables, nmax, at, to);
-            to[nmax] = device::Single(tables, nmax, at);
+            for (int order = 0; order <= nmax; ++order)
+            {
+                to[order] = device::Single(tables, order, at);
+            }
         },
         few);
-    checks.That(inKernel.Worst() > 0.0 && inKernel.Worst() < 2e-15, "in a kernel");
+    checks.That(one.Worst() > 0.0 && one.Worst() < 2e-15, "one order in a kernel");
+    const accuracy::Report spread = accuracy::OfFunction<double>(
+        [&](int nmax, double at, double* to) {
+            double wide[3 * (kMaxOrder + 1)];
+            std::fill(std::begin(wide), std::end(wide), -7.0);
+            device::AllOrders(tables, nmax, at, wide, 3);
+
+            for (int order = 0; order <= nmax; ++order)
+            {
+                const std::size_t place = 3 * static_cast<std::size_t>(order);
+                checks.That(wide[place + 1] == -7.0 && wide[place + 2] == -7.0, "a gap");
+                to[order] = wide[place];
+            }
+        },
+        few);
+    checks.That(spread.Worst() > 0.0 && spread.Worst() < 2e-15, "with a stride in a kernel");
+
+    // Without values of its own, and with a version for one order.
+    device::Tables<double, OnDevice> bare;
+    bare.function = kSeriesTable;
+    const accuracy::Report without = accuracy::OfFunction<double>(
+        [&](int nmax, double at, double* to) {
+            device::AllOrders(bare, nmax, at, to);
+            const double single = device::Single(bare, nmax, at);
+            to[nmax] = single == to[nmax] ? single : -1.0;
+        },
+        few);
+    checks.That(without.Worst() <= kFunctionTableBound, "a device method without values");
+    checks.That(g_deviceSingle > 0 && g_noValues, "its version for one order is used");
+
+    // A float next to an end that is no float: the processor and a device decide alike.
+    std::vector<float> table(std::begin(kSeriesTable), std::end(kSeriesTable));
+    device::Tables<float, Tenth> tenth;
+    tenth.function = table.data();
+    const float end = static_cast<float>(0.1);
+
+    for (const float at : {std::nextafter(end, 0.0f), end, std::nextafter(end, 1.0f)})
+    {
+        const bool own = static_cast<double>(at) < 0.1;
+        checks.That((Single<Tenth>(0, at) == -1.0f) == own, "the end on the processor");
+        checks.That((device::Single(tenth, 0, at) == -1.0f) == own, "the end on a device");
+    }
+
+    checks.That(accuracy::Of<WholeArrays, double>(few).Worst() <= kFunctionTableBound, "arrays");
+    checks.That(g_belowEnd && g_wholeArray == 512, "what a method gets");
+
+    // Settings that make no sense, and fewer arguments than orders.
+    for (const accuracy::Settings& bad : {accuracy::Settings{.highest = -1},
+                                          accuracy::Settings{.highest = 33},
+                                          accuracy::Settings{.count = 0},
+                                          accuracy::Settings{.ranges = {{2.0, 1.0}}},
+                                          accuracy::Settings{.ranges = {{-1.0, 1.0}}}})
+    {
+        bool refused = false;
+
+        try
+        { accuracy::Of<Default, double>(bad); } catch (const std::invalid_argument&)
+        { refused = true; }
+
+        checks.That(refused, "settings that make no sense");
+    }
+
+    int highest = 0;
+    accuracy::OfFunction<double>(
+        [&](int nmax, double at, double* to) {
+            highest = std::max(highest, nmax);
+            AllOrders(nmax, at, to);
+        },
+        {.count = 3});
+    checks.That(highest == kMaxOrder, "every order takes part");
     return checks.Report();
 }

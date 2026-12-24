@@ -79,19 +79,19 @@ enum class Exponential : std::uint8_t {
     kFast, ///< a polynomial of this library, which the compiler can put into vector registers
 };
 
-/// One choice for each setting. \c With... below change one setting of an option:
+/// One choice for each setting. \c WithPack and the others below change one setting of an option.
 ///
 /// Some settings mean nothing for some options. They are then ignored, and two options that differ
 /// only there compute the same values in the same way:
 ///
-/// | setting | applies to |
-/// | --- | --- |
-/// | \c Partition | \c kChebyshev and \c kRational, for x < 32. From there on every option uses the
-/// function table | | \c Scheme | \c kChebyshev. \c kRational always uses Horner's rule | | \c Pack
-/// | \c kChebyshev and \c kRational | | \c Division | \c Pack::kArguments with \c
-/// Partition::kCoarsest or \c Partition::kNarrow | | \c Exponential | the CPU, with \c
-/// Partition::kCoarsest or \c Partition::kNarrow. A CUDA device has one exponential for each
-/// precision |
+/// - \c Partition applies to \c kChebyshev and \c kRational, for x < 32. From there on every option
+///   uses the function table.
+/// - \c Scheme applies to \c kChebyshev. \c kRational always uses Horner's rule.
+/// - \c Pack applies to \c kChebyshev and \c kRational.
+/// - \c Division applies to \c Pack::kArguments with \c Partition::kCoarsest or
+///   \c Partition::kNarrow.
+/// - \c Exponential applies to the CPU, with \c Partition::kCoarsest or \c Partition::kNarrow. A
+///   CUDA device has one exponential for each precision.
 ///
 /// \code
 /// using Mine = boys::WithPack<boys::Pack::kArguments,
@@ -172,8 +172,9 @@ enum class Call : std::uint8_t {
 /// The layout in which the values of one argument stand together: `out[i * stride + n] =
 /// F_n(x[i])`.
 struct ByArgument {
-    /// The distance between the values of one argument and those of the next. 0 means no gap: the
-    /// highest order of the call plus one.
+    /// The distance between the values of one argument and those of the next, at least the highest
+    /// order plus one. For \c AllN 0 means no gap: the highest order plus one. \c AllNAtOrders
+    /// needs a stride, because its highest order stands in an array.
     std::size_t stride = 0;
 };
 

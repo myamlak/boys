@@ -8,7 +8,7 @@ series around a point c needs nothing but the values of higher orders there:
 F_n(c + t) = F_n(c) − t F_(n+1)(c) + t²/2 · F_(n+2)(c) − …
 
 The library keeps F_0 to F_39 in the middle of each of 1696 intervals of width 1/16, from 0 to 106. The nearest middle is
-never farther away than 1/32, so seven terms are enough. The factors 1, 1/2, 1/6, … are changed a little, so that they
+never farther away than 1/32, so seven terms are enough: the value itself and six corrections. The factors 1, 1/2, 1/6, … are changed a little, so that they
 also carry most of the next two terms. One set of factors serves all orders and all intervals.
 
 This is accurate because nothing is large: the first term is almost the whole value, and what follows is small. No
@@ -43,7 +43,8 @@ recursion with an exponential, or a fit for each order.
 
 On a CPU the calls for `float` compute in `double` and round once at the end. In a CUDA kernel they compute in single
 precision only and carry along what the last roundings leave out. The table and the fits for single precision are
-shorter: four terms instead of seven.
+shorter. The function table needs four terms instead of seven on a GPU, and the polynomials have 4, 5 or 9
+coefficients for the three widths of the intervals instead of 7, 10 or 14.
 
 ## Where the code is
 

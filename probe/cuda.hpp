@@ -81,8 +81,7 @@ template <typename Real> struct Arrays {
     DeviceArray<Real> x;
     DeviceArray<int> mixedOrders;
     DeviceArray<Real> out;
-    std::vector<double> ones;
-    DeviceArray<double> other;
+    std::size_t otherBytes;
 };
 
 /// The largest number of arguments in one block.
@@ -97,25 +96,33 @@ inline std::size_t Largest(const Work& work) {
     return largest;
 }
 
-/// So many ones that a power of two of them fills the memory the user asked for.
-inline std::vector<double> Ones(const Work& work) {
-    std::size_t count = work.otherData > 0 ? 1 : 0;
-
-    while (count * sizeof(double) < work.otherData)
+/// So many ones that a power of two of them fills the memory the user asked for. All kernels read
+/// the same ones.
+inline OtherData Ones(std::size_t bytes) {
+    if (bytes == 0)
     {
-        count *= 2;
+        return {nullptr, 0};
     }
 
-    return std::vector<double>(count, 1.0);
+    static std::size_t count = 1;
+    static const DeviceArray<double> ones = [&] {
+        while (count * sizeof(double) < bytes)
+        {
+            count *= 2;
+        }
+
+        return DeviceArray<double>(std::vector<double>(count, 1.0));
+    }();
+    return {ones.Data(), count};
 }
 
 template <typename Real>
 Arrays<Real>::Arrays(const Work& work) :
     x(work.Arguments<Real>()), mixedOrders(work.mixedOrders), out(Largest(work) * kOrders),
-    ones(Ones(work)), other(ones.empty() ? std::vector<double>(1) : ones) {}
+    otherBytes(work.otherData) {}
 
 template <typename Real> OtherData Arrays<Real>::Other() const {
-    return {other.Data(), ones.size()};
+    return Ones(otherBytes);
 }
 
 } // namespace probe

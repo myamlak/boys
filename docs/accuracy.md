@@ -13,8 +13,8 @@ In the program the two numbers are `boys::kRelativeBound` and `boys::kRelativeBo
 
 ## The function table is better than that
 
-The default option, the function table, stays within 3.7·10⁻¹⁶ F_n(x) in double. That is less than two units
-in the last place. In single precision on a GPU it stays within 1.4·10⁻⁷. All options use it for x ≥ 32.
+The default option, the function table, stays within 3.7·10⁻¹⁶ F_n(x) in double. That is at most
+3.4 units in the last place. In single precision on a GPU it stays within 1.4·10⁻⁷. All options use it for x ≥ 32.
 
 | proved bound for x < 32, relative to F_n(x) | double | float, CPU | float, GPU |
 | --- | --- | --- | --- |
@@ -28,8 +28,8 @@ in the last place. In single precision on a GPU it stays within 1.4·10⁻⁷. A
 They bound the error of the method and of each rounding with interval arithmetic of 60 digits, from
 the tables as they are in the headers.
 
-**By tests.** `tests/accuracy.cpp` compares every option and every call with values of 28 digits, on every
-platform on every change. The largest errors it meets are well below the bounds.
+**By tests.** `tests/accuracy.cpp` compares every option in every call and layout with values of 28 digits, on
+every platform on every change. The largest errors it meets are well below the bounds.
 
 You can do the same with any option, or with [a method of your own](your-own-method.md):
 

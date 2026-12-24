@@ -51,7 +51,8 @@ void AllNAtOrders(
 /// The same in single precision.
 void AllNAtOrders(
     const int* n, const float* x, float* out, std::size_t count, ByOrder layout) noexcept;
-/// All orders at many arguments, each up to its own order, `out[i * stride + k] = F_k(x[i])`.
+/// All orders at many arguments, each up to its own order, `out[i * stride + k] = F_k(x[i])`. The
+/// layout has to name a stride.
 void AllNAtOrders(
     const int* n, const double* x, double* out, std::size_t count, ByArgument layout) noexcept;
 /// The same in single precision.

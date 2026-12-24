@@ -28,8 +28,8 @@ Go through this list from the top. The first points matter most.
 
 ## Questions about time
 
-**Does a call cost something besides the arithmetic?** No. There is no check, no allocation, no table to set
-up, and with the headers no function call. An option is chosen by the compiler.
+**Does a call cost something besides the arithmetic?** No. In a release build there is no check, and there is never an
+allocation or a table to set up, and with the headers no function call. An option is chosen by the compiler.
 
 **Is AVX-512 always better?** Not on every processor. Define `BOYS_NO_AVX512` for the whole program to use AVX2
 inside the library, and compare.

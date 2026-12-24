@@ -104,7 +104,7 @@ Fortran and Python. → [C, Fortran, Python and one program for all](docs/other-
 | --- | --- |
 | [first_call.cpp](examples/first_call.cpp) | the first call |
 | [many_arguments.cpp](examples/many_arguments.cpp) | the two layouts of the results |
-| [hydrogen_molecule.cpp](examples/hydrogen_molecule.cpp) | the Hartree-Fock energy of H₂, with all its integrals, in 130 lines |
+| [hydrogen_molecule.cpp](examples/hydrogen_molecule.cpp) | the Hartree-Fock energy of H₂, with all its integrals |
 | [electron_repulsion.cpp](examples/electron_repulsion.cpp) | a contracted shell quartet of any angular momenta |
 | [potential_and_field.cpp](examples/potential_and_field.cpp) | the electrostatic potential and field on a grid |
 | [potential_on_a_device.cu](examples/potential_on_a_device.cu) | the potential on a grid in a CUDA kernel |

@@ -55,8 +55,8 @@ It costs nothing at run time: the compiler decides which function is called. Mar
 
 ## How accurate is it?
 
-`boys::accuracy::Of<Series, double>()` calls it in every way with several thousand x in each range, compares with
-values of 28 digits, and says where the largest error was:
+`boys::accuracy::Of<Series, double>()` makes every call of the library with several thousand x in each range,
+compares with values of 28 digits, and says where the largest error was:
 
 ```
          x from          to   largest error   at n and x
@@ -108,6 +108,9 @@ struct OnDevice {
 
 const boys::cuda::Memory<double, OnDevice> memory;
 ```
+
+Mark the function `__device__`, as here, or `__host__ __device__` if you want to test it on the processor, too.
+`values` is null if there is no `DeviceValues`.
 
 After that `boys::device` and `boys::cuda` use it like an option, and `boys_probe_cuda` measures it. For its errors
 compute an array with `boys::cuda::AllN`, copy it back and compare with `boys::reference::AllOrders`, as

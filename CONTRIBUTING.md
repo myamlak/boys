@@ -21,8 +21,10 @@ release** and whenever `boys/device.hpp`, `boys/fits.hpp` or a table changes.
 2. **The tables are generated.** Change `tools/fits.py` or `tools/function_table.py` and run it with
    `--write`. CI runs both with `--check`. They need the packages in `tools/requirements.txt`.
 3. **No cost for the caller.** What is known when compiling stays a template argument, and code in the
-   path of a call is `BOYS_FORCE_INLINE`. Nothing in the headers allocates, throws or keeps state.
-4. **Instruction sets live in `boys/vector.hpp`.** Nothing else names an intrinsic.
+   path of a call is `BOYS_FORCE_INLINE`. No CPU call allocates, throws or
+   keeps state. The host side of `boys/cuda.hpp` does: it owns device memory and throws on an error.
+4. **Instruction sets live in `boys/vector.hpp`.** No other header names an intrinsic. `src/processor.hpp` asks
+   the processor what it has.
 5. **Everything compiled differently for an instruction set is inside `inline namespace BOYS_ISA`.** Two
    parts of one program can then be compiled for different processors.
 6. **Every pull request raises the version** in `include/boys/version.hpp`, `CITATION.bib` and

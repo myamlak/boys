@@ -18,19 +18,19 @@
 ///
 /// What a method may have besides:
 ///
-/// | member | meaning |
-/// | --- | --- |
-/// | `AllOrders(int, float, float*)` | the method in single precision |
-/// | `kEnd` | the method gets only x below it. Without it, it gets every x |
-/// | `Single(int n, T x)` | one order; returns the value |
-/// | `FixedN(int n, const T* x, T* out, std::size_t count, std::size_t stride)` | many x, also
-/// those from \c kEnd on | | `AllN(int nmax, const T* x, T* out, std::size_t count, ByOrder)` | the
-/// same | | `AllN(int nmax, const T* x, T* out, std::size_t count, ByArgument)` | the same; the
-/// layout names its stride | | `DeviceAllOrders(const T* values, int nmax, T x, T* out, std::size_t
-/// stride)` | the method in a CUDA kernel, a `__device__` function | | `DeviceSingle(const T*
-/// values, int n, T x)` | one order there | | `DeviceValues<T>()` | a `std::vector<T>` that \c
-/// boys::cuda::Memory copies to the device as \p values | | `kTableBytes` | the size of its tables,
-/// which the probe prints |
+/// - `AllOrders(int, float, float*)`: the method in single precision.
+/// - `kEnd`: the method gets only x below it. Without it, it gets every x.
+/// - `Single(int n, T x)`: one order; returns the value.
+/// - `FixedN(int n, const T* x, T* out, std::size_t count, std::size_t stride)`: many x, also those
+///   from \c kEnd on.
+/// - `AllN(int nmax, const T* x, T* out, std::size_t count, ByOrder)`: the same, and
+///   `AllN(..., ByArgument)`, whose layout names its stride.
+/// - `DeviceAllOrders(const T* values, int nmax, T x, T* out, std::size_t stride)`: the method in a
+///   CUDA kernel, a `__device__` function.
+/// - `DeviceSingle(const T* values, int n, T x)`: one order there.
+/// - `DeviceValues<T>()`: a `std::vector<T>` that \c boys::cuda::Memory copies to the device as
+///   \p values. Without it \p values is null.
+/// - `kTableBytes`: the size of its tables, which the probe prints.
 ///
 /// This header does not include boys/boys.hpp, so a method that includes only this one can also
 /// stand in a file of default options.
@@ -41,8 +41,11 @@
 #include "boys/platform.hpp"
 #include "boys/vector.hpp"
 
+#include <bit>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 
 namespace boys {
 
@@ -57,11 +60,36 @@ concept OwnDeviceMethod = !OptionLike<Method> && requires(const T* values, T x, 
 };
 
 /// \cond
+// The first value of a precision that is not below a method's kEnd, so that a float and a double of
+// the same size meet the same decision.
+template <typename Method, typename Real> consteval Real FirstNotTaken() {
+    constexpr double kEnd = Method::kEnd;
+    static_assert(kEnd >= 0.0, "kEnd is not negative");
+
+    if (kEnd > static_cast<double>(std::numeric_limits<Real>::max()))
+    {
+        return std::numeric_limits<Real>::infinity();
+    }
+
+    const Real nearest = static_cast<Real>(kEnd);
+
+    if constexpr (sizeof(Real) == sizeof(float))
+    {
+        return static_cast<double>(nearest) < kEnd
+                   ? std::bit_cast<float>(std::bit_cast<std::uint32_t>(nearest) + 1)
+                   : nearest;
+    } else
+    {
+        return nearest;
+    }
+}
+
 // Whether a method takes this argument.
 template <typename Method, typename Real> BOYS_BOTH_SIDES bool ComputesItself(Real x) noexcept {
     if constexpr (requires { Method::kEnd; })
     {
-        return x < static_cast<Real>(Method::kEnd);
+        constexpr Real kFirst = FirstNotTaken<Method, Real>();
+        return x < kFirst;
     } else
     {
         return true;

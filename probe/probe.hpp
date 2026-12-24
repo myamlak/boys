@@ -62,7 +62,15 @@ struct Work {
     bool byArgument = false; ///< the layout of the calls for all orders at many arguments
 
     template <typename T> std::vector<T> Arguments() const {
-        return std::vector<T>(x.begin(), x.end());
+        std::vector<T> converted;
+        converted.reserve(x.size());
+
+        for (const double each : x)
+        {
+            converted.push_back(static_cast<T>(each));
+        }
+
+        return converted;
     }
 };
 
@@ -91,7 +99,8 @@ extern const char* const kTarget; ///< "kCpu" or "kCuda"
 std::string Machine(); ///< the processor or device, and how the probe was compiled for it
 std::string Warning(); ///< something the user should know first, or nothing
 std::vector<Candidate> Candidates(const Work& work);
-/// The time per argument that the measurement itself adds to the library's calls.
+/// The time per argument that the measurement itself adds to the library's calls: the shortest one
+/// since the program started.
 double NsOfTheRest(const Work& work, boys::Call call, bool fp64);
 /// \}
 

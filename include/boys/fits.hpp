@@ -266,15 +266,15 @@ template <typename Real> BOYS_BOTH_SIDES constexpr Real Reciprocal(int l) noexce
 // a / (l + 1/2).
 template <typename V, Division kDivision>
 BOYS_BOTH_SIDES typename V::Value Divide(typename V::Value a, int l) noexcept {
-    using Real = typename V::Real;
-    const Real half = static_cast<Real>(l) + Real(0.5);
+    using Scalar = typename V::Real; // a global Real is common in programs
+    const Scalar half = static_cast<Scalar>(l) + Scalar(0.5);
 
     if constexpr (kDivision == Division::kExact)
     {
         return V::Div(a, V::Set(half));
     } else
     {
-        const typename V::Value inverse = V::Set(Reciprocal<Real>(l));
+        const typename V::Value inverse = V::Set(Reciprocal<Scalar>(l));
         const typename V::Value q = V::Mul(a, inverse);
 
         if constexpr (kDivision == Division::kReciprocal)

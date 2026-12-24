@@ -45,7 +45,7 @@ using Arrays = probe::Arrays<Real>;
 template <typename Option>
 __global__ void SingleKernel(boys::device::Tables<Real, Option> tables,
                              OtherData other,
-                             int n,
+                             [[maybe_unused]] int n,
                              const Real* x,
                              Real* out,
                              std::size_t count) {
@@ -69,7 +69,7 @@ __global__ void SingleKernel(boys::device::Tables<Real, Option> tables,
 template <typename Option>
 __global__ void AllOrdersKernel(boys::device::Tables<Real, Option> tables,
                                 OtherData other,
-                                int nmax,
+                                [[maybe_unused]] int nmax,
                                 const Real* x,
                                 Real* out,
                                 std::size_t count) {
@@ -181,6 +181,20 @@ double Run(const Work& work, const boys::cuda::Memory<Real, Option>& memory, con
     return took.count() / static_cast<double>(work.x.size());
 }
 
+// The tables of an option on the device, once for all calls.
+template <typename Option> std::shared_ptr<const boys::cuda::Memory<Real, Option>> SharedMemory() {
+    static std::weak_ptr<const boys::cuda::Memory<Real, Option>> known;
+    auto memory = known.lock();
+
+    if (!memory)
+    {
+        memory = std::make_shared<const boys::cuda::Memory<Real, Option>>();
+        known = memory;
+    }
+
+    return memory;
+}
+
 template <Call kCall, typename Option>
 void AddOne(const Work& work,
             const std::shared_ptr<const Arrays>& arrays,
@@ -189,7 +203,7 @@ void AddOne(const Work& work,
             const std::string& code,
             const std::string& header,
             std::size_t tableBytes) {
-    const auto memory = std::make_shared<const boys::cuda::Memory<Real, Option>>();
+    const auto memory = SharedMemory<Option>();
     candidates.push_back(
         {kCall,
          sizeof(Real) == sizeof(double),

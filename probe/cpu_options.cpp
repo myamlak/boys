@@ -48,7 +48,7 @@ struct Arrays {
 template <Call kCall, typename Option>
 void Compute(const Work& work, const Block& block, const Real* x, Real* out) {
     const std::size_t count = block.count;
-    const std::size_t row = static_cast<std::size_t>(block.order) + 1;
+    [[maybe_unused]] const std::size_t row = static_cast<std::size_t>(block.order) + 1;
 
     if constexpr (kCall == Call::kSingle)
     {

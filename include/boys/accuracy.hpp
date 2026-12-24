@@ -21,6 +21,7 @@
 #include <iterator>
 #include <limits>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -177,13 +178,29 @@ struct Report {
 
 /// How much to measure.
 struct Settings {
-    int highest = kMaxOrder; ///< the highest order
-    std::size_t count = 4096; ///< arguments in each range
-    std::vector<Range> ranges{std::begin(kRanges), std::end(kRanges)}; ///< of x
+    int highest = kMaxOrder; ///< the highest order, from 0 to \c kMaxOrder
+    std::size_t count = 4096; ///< arguments in each range, at least 1
+    std::vector<Range> ranges{std::begin(kRanges), std::end(kRanges)}; ///< of x, from 0 on
 };
 
 /// \cond
 namespace detail {
+
+template <typename T> void Require(const Settings& settings) {
+    bool good = settings.highest >= 0 && settings.highest <= kMaxOrder && settings.count > 0;
+
+    for (const Range& range : settings.ranges)
+    {
+        good = good && range.from >= 0.0 && range.from <= range.to &&
+               range.to <= static_cast<double>(std::numeric_limits<T>::max());
+    }
+
+    if (!good)
+    {
+        throw std::invalid_argument("boys::accuracy: the order is from 0 to 32, the count at least "
+                                    "1, and a range goes from a number >= 0 to one not below it");
+    }
+}
 
 template <typename T>
 void Note(
@@ -212,9 +229,12 @@ void Note(
 /// \endcond
 
 /// The errors of any function that is called as `function(nmax, x, out)` and writes F_0(x) to
-/// F_nmax(x) into \p out. Every highest order from 0 on takes part.
+/// F_nmax(x) into \p out. Every highest order from 0 to `settings.highest` takes part. Throws
+/// \c std::invalid_argument if the settings make no sense.
 template <Value T, typename Function>
 Report OfFunction(const Function& function, const Settings& settings = {}) {
+    detail::Require<T>(settings);
+    const std::size_t orders = static_cast<std::size_t>(settings.highest) + 1;
     Report report;
 
     for (const Range& range : settings.ranges)
@@ -222,9 +242,10 @@ Report OfFunction(const Function& function, const Settings& settings = {}) {
         const Samples<T> s = Make<T>(range, settings.count);
         Report::Part part{range, 0.0, 0, range.from, ""};
 
-        for (std::size_t i = 0; i < s.x.size(); ++i)
+        for (std::size_t call = 0; call < std::max(s.x.size(), orders); ++call)
         {
-            const int nmax = static_cast<int>(i % (static_cast<std::size_t>(settings.highest) + 1));
+            const std::size_t i = call % s.x.size();
+            const int nmax = static_cast<int>(call % orders);
             T out[kRow];
             function(nmax, s.x[i], out);
 
@@ -240,8 +261,8 @@ Report OfFunction(const Function& function, const Settings& settings = {}) {
     return report;
 }
 
-/// The errors of every call of boys/boys.hpp with an option or a method of your own. For a method
-/// in a CUDA kernel see docs/your-own-method.md.
+/// The errors of every call of boys/boys.hpp, in every layout, with an option or a method of your
+/// own. For a method in a CUDA kernel see docs/your-own-method.md.
 template <typename Choice, Value T> Report Of(const Settings& settings = {}) {
     Report report = OfFunction<T>(
         [](int nmax, T x, T* out) { boys::AllOrders<Choice>(nmax, x, out); }, settings);
@@ -265,18 +286,42 @@ template <typename Choice, Value T> Report Of(const Settings& settings = {}) {
             }
         }
 
-        const int nmax = settings.highest;
-        const std::size_t row = static_cast<std::size_t>(nmax) + 1;
-        boys::AllN<Choice>(nmax, s.x.data(), byOrder.data(), count, ByOrder{});
-        boys::AllN<Choice>(nmax, s.x.data(), byArgument.data(), count, ByArgument{});
+        const std::size_t row = static_cast<std::size_t>(settings.highest) + 1;
+
+        for (const int nmax : {settings.highest, settings.highest / 2, 0})
+        {
+            boys::AllN<Choice>(nmax, s.x.data(), byOrder.data(), count, ByOrder{});
+            boys::AllN<Choice>(nmax, s.x.data(), byArgument.data(), count, ByArgument{row});
+
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                for (int n = 0; n <= nmax; ++n)
+                {
+                    const std::size_t k = static_cast<std::size_t>(n);
+                    detail::Note(part, byOrder[k * count + i], s, i, n, "AllN, by order");
+                    detail::Note(part, byArgument[i * row + k], s, i, n, "AllN, by argument");
+                }
+            }
+        }
+
+        std::vector<int> each(count);
 
         for (std::size_t i = 0; i < count; ++i)
         {
-            for (int n = 0; n <= nmax; ++n)
+            each[i] = static_cast<int>((7 * i + i / row) % row);
+        }
+
+        boys::AllNAtOrders<Choice>(each.data(), s.x.data(), byOrder.data(), count, ByOrder{});
+        boys::AllNAtOrders<Choice>(
+            each.data(), s.x.data(), byArgument.data(), count, ByArgument{row});
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            for (int n = 0; n <= each[i]; ++n)
             {
                 const std::size_t k = static_cast<std::size_t>(n);
-                detail::Note(part, byOrder[k * count + i], s, i, n, "AllN, by order");
-                detail::Note(part, byArgument[i * row + k], s, i, n, "AllN, by argument");
+                detail::Note(part, byOrder[k * count + i], s, i, n, "AllNAtOrders, by order");
+                detail::Note(part, byArgument[i * row + k], s, i, n, "AllNAtOrders, by argument");
             }
         }
     }
