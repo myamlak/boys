@@ -9,7 +9,6 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <type_traits>
 
 namespace boys {
 
@@ -256,28 +255,10 @@ concept Value = std::same_as<T, double> || std::same_as<T, float>;
 /// Where a call runs.
 enum class Target : std::uint8_t { kCpu, kCuda };
 
-/// The default option for one kind of call, where boys/defaults.hpp names none: the function table,
-/// except on a CUDA device in single precision, where the option probe was faster with a fit for
-/// all orders at many arguments and for one order at many arguments.
+/// The default option for one kind of call, where boys/defaults.hpp names none: the function table.
 template <Target kTarget, typename Real, Call kCall> struct DefaultOption {
     /// The option.
-    using Type = std::conditional_t<
-        kTarget == Target::kCuda && std::same_as<Real, float> && kCall == Call::kAllN,
-        Option<Route::kChebyshev,
-               Partition::kCoarsest,
-               Scheme::kHorner,
-               Pack::kArguments,
-               Division::kExact,
-               Exponential::kFast>,
-        std::conditional_t<kTarget == Target::kCuda && std::same_as<Real, float> &&
-                               kCall == Call::kFixedN,
-                           Option<Route::kChebyshev,
-                                  Partition::kNarrow,
-                                  Scheme::kHorner,
-                                  Pack::kOrders,
-                                  Division::kReciprocal,
-                                  Exponential::kFast>,
-                           FunctionTable>>;
+    using Type = FunctionTable;
 };
 
 } // namespace boys

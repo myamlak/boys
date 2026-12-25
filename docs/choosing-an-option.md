@@ -4,9 +4,8 @@ The library contains several algorithms for the Boys function, called options. T
 proved [error bounds](accuracy.md) differ, as do their speed and the size of their tables.
 
 The default is the **function table**, which is the fastest or nearly the fastest option for most calls on the processors
-tested so far. On a CUDA device in single precision, `Call::kAllN` and `Call::kFixedN` default to fits that the option
-probe found faster. A different choice can be worthwhile if the Boys function takes a considerable part of the run time,
-and on GPUs.
+tested so far. A different choice can be worthwhile if the Boys function takes a considerable part of the run time, and on
+GPUs.
 
 ## Automatic selection
 
@@ -15,9 +14,8 @@ boys_probe --write boys_own_defaults.hpp
 cmake ... -DBOYS_OWN_DEFAULTS=/path/to/boys_own_defaults.hpp
 ```
 
-The first command measures all options and writes the fastest ones to a file. It names every call whose fastest option
-differs from the default of the library, including the function table where the library default is a fit. The second
-makes them the defaults of the program. [Measuring](measuring.md) describes the procedure in detail.
+The first command measures all options and writes the fastest ones to a file. The second makes them the defaults of the
+program. [Measuring](measuring.md) describes the procedure in detail.
 
 ## Manual selection
 

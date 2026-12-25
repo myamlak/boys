@@ -780,41 +780,6 @@ std::string PartOf(const std::string& path, const std::string& target) {
     return part;
 }
 
-// Whether the built-in default for the probe's target, precision and call is the function table.
-template <boys::Target kTarget, typename Real> bool BuiltInIsTable(Call call) {
-    switch (call)
-    {
-    case Call::kSingle:
-        return std::same_as<typename boys::DefaultOption<kTarget, Real, Call::kSingle>::Type,
-                            boys::FunctionTable>;
-    case Call::kAllOrders:
-        return std::same_as<typename boys::DefaultOption<kTarget, Real, Call::kAllOrders>::Type,
-                            boys::FunctionTable>;
-    case Call::kFixedN:
-        return std::same_as<typename boys::DefaultOption<kTarget, Real, Call::kFixedN>::Type,
-                            boys::FunctionTable>;
-    case Call::kAllN:
-        return std::same_as<typename boys::DefaultOption<kTarget, Real, Call::kAllN>::Type,
-                            boys::FunctionTable>;
-    case Call::kAllNAtOrders:
-        return std::same_as<typename boys::DefaultOption<kTarget, Real, Call::kAllNAtOrders>::Type,
-                            boys::FunctionTable>;
-    }
-
-    return true;
-}
-
-bool BuiltInIsTable(bool fp64, Call call) {
-    if (std::string_view(probe::kTarget) == "kCpu")
-    {
-        return fp64 ? BuiltInIsTable<boys::Target::kCpu, double>(call)
-                    : BuiltInIsTable<boys::Target::kCpu, float>(call);
-    }
-
-    return fp64 ? BuiltInIsTable<boys::Target::kCuda, double>(call)
-                : BuiltInIsTable<boys::Target::kCuda, float>(call);
-}
-
 void WriteDefaults(const std::vector<Choice>& choices, const Settings& s) {
     const std::string target = probe::kTarget;
     std::vector<std::string> headers;
@@ -827,17 +792,8 @@ void WriteDefaults(const std::vector<Choice>& choices, const Settings& s) {
 
         if (IsTable(c))
         {
-            if (!BuiltInIsTable(choice.fp64, choice.kind.call))
-            {
-                body += "\n// " + std::string(choice.kind.text) + ", " + real + "\n";
-                body += "template <> struct boys::DefaultOption<boys::Target::" + target + ", " +
-                        real + ", boys::Call::" + choice.kind.code +
-                        "> {\n    using Type = boys::FunctionTable;\n};\n";
-            } else
-            {
-                body += "\n// " + std::string(choice.kind.text) + ", " + real +
-                        ": the function table\n";
-            }
+            body +=
+                "\n// " + std::string(choice.kind.text) + ", " + real + ": the function table\n";
             continue;
         }
 
@@ -883,7 +839,7 @@ void WriteDefaults(const std::vector<Choice>& choices, const Settings& s) {
     std::ofstream out(s.write, std::ios::binary);
     out << "#pragma once\n\n// The default options of boys for this program, written by the option "
            "probe. Give the path of this\n// file to CMake as BOYS_OWN_DEFAULTS. What is not named "
-           "here keeps the default of the library.\n\n#include \"boys/options.hpp\"\n"
+           "here stays the function table.\n\n#include \"boys/options.hpp\"\n"
         << (first.empty() ? "" : "\n") << first << (second.empty() ? "" : "\n") << second;
     out.close();
 

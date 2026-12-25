@@ -25,7 +25,8 @@ int main() {
         x[i] = 0.05 * i;
     }
 
-    const boys::cuda::Memory<double> memory; // the tables, once for each device
+    // The tables, once for each device.
+    const boys::cuda::MemoryFor<double, boys::Call::kAllOrders> memory;
     double* onDevice = nullptr;
     cudaMalloc(&onDevice, 2 * kCount * sizeof(double));
     cudaMemcpy(onDevice, x.data(), kCount * sizeof(double), cudaMemcpyHostToDevice);

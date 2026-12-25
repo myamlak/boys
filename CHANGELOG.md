@@ -2,13 +2,10 @@
 
 ## 6.0.1
 
-The arithmetic of each option is that of 6.0.0 and gives the same results to the last bit, so all bounds and errors stay
-valid. The default of two single-precision calls on CUDA devices is now a fit.
+The calculations are those of 6.0.0 and give the same results to the last bit, so all bounds and errors stay valid.
 
 - Faster code with GCC in programs that use a method in several places. GCC made separate functions of the
   innermost steps there, and a call for all orders at one x took up to a third more time. It now inserts them.
-- On a CUDA device in single precision, `Call::kAllN` and `Call::kFixedN` now default to fits that the option probe found
-  faster. Other defaults stay the function table. `BOYS_OWN_DEFAULTS` can change any of them.
 - `tools/molecule_calls.py` writes the orders and arguments that the electron repulsion integrals of a molecule
   need, for the option probe. `tools/molecules/` has a water dimer
   with the basis set cc-pV5Z, and benzene with cc-pVDZ.

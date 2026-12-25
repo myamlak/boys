@@ -15,11 +15,6 @@ int main() {
         std::same_as<DefaultOption<Target::kCpu, float, Call::kAllN>::Type, FunctionTable>);
     static_assert(
         std::same_as<DefaultOption<Target::kCpu, double, Call::kSingle>::Type, FunctionTable>);
-    static_assert(
-        std::same_as<DefaultOption<Target::kCuda, float, Call::kAllN>::Type, FunctionTable>);
-    using CudaFixedN = DefaultOption<Target::kCuda, float, Call::kFixedN>::Type;
-    static_assert(CudaFixedN::kPartition == Partition::kNarrow &&
-                  CudaFixedN::kPack == Pack::kOrders);
 
     support::Checks checks;
     double x[8];

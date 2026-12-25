@@ -43,7 +43,7 @@ fixed-n         float   uniform horner orders                             2.02  
 ```
 
 - *ns per x* is the time in nanoseconds for one x, with all the orders that the call computes.
-- *function table* is the time of the function table in the same call. If the two are equal, the function table is chosen.
+- *function table* is the time of the default option in the same call. If the two are equal, the default is the best.
 - Another option counts as the best only if it is faster than the function table by more than 5 percent, and by more
   than the times change while measuring.
 
@@ -136,6 +136,9 @@ x from       0  0.001      1     12     32    106   1000
 | your basis set, in the format of Gaussian from [basissetexchange.org](https://www.basissetexchange.org) | `--basis my_basis.gbs` |
 | calls with 64 arguments of one order, as in a program that collects the quartets of one kind | `--together 64` |
 | more arguments (default 100000) | `--count 500000` |
+
+The quartets are chosen at random, always in the same way. Another choice would change the percentages by a few points,
+above all those of order 0, because some quartets have thousands of arguments. A larger `--count` reduces this.
 
 A small basis set asks for other calls: low orders, and many arguments in one quartet. Benzene with cc-pVDZ is an example:
 

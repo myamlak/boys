@@ -15,11 +15,11 @@ __global__ void MyKernel(Tables tables, const double* x, double* out) {
     // ... your integral
 }
 
-const boys::cuda::Memory<double> memory;      // on the host, once for each device
+const boys::cuda::MemoryFor<double, boys::Call::kAllOrders> memory;  // on the host, once for each device
 MyKernel<<<blocks, 256>>>(memory.Tables(), x, out);
 ```
 
-`Memory` copies the tables to the device and frees them in its destructor. `Tables()` is a small object that a
+`MemoryFor` copies the tables of the default option for one kind of call to the device, and its destructor frees them. `Tables()` is a small object that a
 kernel takes by value. Its type carries the precision and the option, so a kernel cannot read the wrong table.
 
 - `boys::device::AllOrders<n>(tables, x, out)` and `boys::device::Single<n>(tables, x)`, if you know the
@@ -61,12 +61,12 @@ With Visual Studio as the host compiler add `-Xcompiler=/Zc:preprocessor`. Do no
 ## Selecting an option
 
 The fastest option depends more strongly on the hardware than on a CPU and should be measured on the device used for
-production. The library's own defaults on a CUDA device are the function table, except in single precision for `Call::kAllN`
-and `Call::kFixedN`, which use fits. `boys_probe_cuda` does this in half a minute and writes the defaults:
-[Measuring on a GPU](measuring.md#on-a-gpu).
+production. `boys_probe_cuda` does this in half a minute and writes the defaults: [Measuring on a GPU](measuring.md#on-a-gpu).
 
 An option can also be named explicitly: `boys::cuda::Memory<float, Mine>`. `boys::cuda::MemoryFor<double, boys::Call::kSingle>`
-takes your build's default for one kind of call.
+takes your build's default for one kind of call. **Name the kind of call that your kernel makes.** The fastest option for
+arrays can be several times slower than another one inside a kernel, and `boys::cuda::Memory<double>` without a second
+parameter is the default for arrays (`Call::kAllN`).
 
 ## Several devices
 

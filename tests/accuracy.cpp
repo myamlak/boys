@@ -8,32 +8,11 @@
 #include <boys/accuracy.hpp>
 #include <boys/boys.hpp>
 #include <cmath>
-#include <concepts>
 #include <cstddef>
 #include <cstdio>
 #include <initializer_list>
 #include <limits>
 #include <vector>
-
-static_assert(std::same_as<boys::DefaultOption<boys::Target::kCpu, float, boys::Call::kAllN>::Type,
-                           boys::FunctionTable>);
-static_assert(
-    std::same_as<boys::DefaultOption<boys::Target::kCuda, double, boys::Call::kAllN>::Type,
-                 boys::FunctionTable>);
-using CudaFloatAllN = boys::DefaultOption<boys::Target::kCuda, float, boys::Call::kAllN>::Type;
-static_assert(CudaFloatAllN::kRoute == boys::Route::kChebyshev &&
-              CudaFloatAllN::kPartition == boys::Partition::kCoarsest &&
-              CudaFloatAllN::kScheme == boys::Scheme::kHorner &&
-              CudaFloatAllN::kPack == boys::Pack::kArguments &&
-              CudaFloatAllN::kDivision == boys::Division::kExact &&
-              CudaFloatAllN::kExponential == boys::Exponential::kFast);
-using CudaFloatFixedN = boys::DefaultOption<boys::Target::kCuda, float, boys::Call::kFixedN>::Type;
-static_assert(CudaFloatFixedN::kRoute == boys::Route::kChebyshev &&
-              CudaFloatFixedN::kPartition == boys::Partition::kNarrow &&
-              CudaFloatFixedN::kScheme == boys::Scheme::kHorner &&
-              CudaFloatFixedN::kPack == boys::Pack::kOrders &&
-              CudaFloatFixedN::kDivision == boys::Division::kReciprocal &&
-              CudaFloatFixedN::kExponential == boys::Exponential::kFast);
 
 namespace {
 
