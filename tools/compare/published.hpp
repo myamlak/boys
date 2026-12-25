@@ -3,7 +3,7 @@
 /// \file
 /// Two published methods in the versions that the authors of FABO wrote with Highway
 /// (benchmark/ports/cpu in https://github.com/LXYan2333/fabo): R. Vikhamar-Sandberg and M. Repisky,
-/// J. Chem. Phys. 164, 154111 (2026), and D. N. Laikov, J. Chem. Phys. 162 (2025),
+/// J. Chem. Phys. 164, 154111 (2026), and D. N. Laikov, J. Chem. Phys. 163, 024104 (2025),
 /// https://doi.org/10.1063/5.0275063. Both promise an absolute error, not a relative one. They need
 /// GCC on Linux for x86-64: exp(-x) comes from the vector library of glibc. For a CUDA device there
 /// is a version of the first one (benchmark/quick/vsr_boys.h) for the orders to 12.

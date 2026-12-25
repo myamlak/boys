@@ -1,5 +1,24 @@
 # Changes
 
+## 6.0.1
+
+The calculations are those of 6.0.0 and give the same results to the last bit, so all bounds and errors stay valid.
+
+- Faster code with GCC in programs that use a method in several places. GCC made separate functions of the
+  innermost steps there, and a call for all orders at one x took up to a third more time. It now inserts them.
+- `tools/molecule_calls.py` writes the orders and arguments that the electron repulsion integrals of a molecule
+  need, for the option probe and for the comparison with other libraries. `tools/molecules/` has a water dimer
+  with the basis set cc-pV5Z, and benzene with cc-pVDZ.
+- `tools/compare_libraries.py` measures the calls of the water dimer by default, on the CPU and on a CUDA device,
+  and reports the errors for them. `--calls-file` works with `--cuda`, too. On
+  the CPU it can be given several times, for several files.
+- The comparison on the CPU includes LibintX, and shows what the errors of each library do in integrals.
+- `boys::accuracy::OfIntegrals` measures how the errors of an option or of your own method act in Coulomb integrals. The
+  tests do it for every option. [Accuracy](docs/accuracy.md#accuracy-of-integrals) has the results.
+- The README has short instructions for common tasks, answers to frequent questions, and a list of the supported
+  platforms: x86-64, 64-bit ARM, CUDA, and other processors without vector instructions.
+- [References](docs/references.md) lists the literature by subject, and `CITATION.bib` has its BibTeX entries.
+
 ## 6.0.0
 
 A new library under the old name. Programs that used version 5 have to be changed.

@@ -1,6 +1,6 @@
 /// \file
 /// Measures the error of every option in every call against boys/reference.hpp and fails if one is
-/// above the bound the library states.
+/// above the bound the library states, or if the errors of an option add up in integrals.
 
 #include "options.hpp"
 #include "support.hpp"
@@ -21,9 +21,30 @@ using accuracy::kRow;
 
 #if defined(NDEBUG)
 constexpr std::size_t kPerRange = 8192;
+constexpr std::size_t kIntegrals = 1024;
 #else
 constexpr std::size_t kPerRange = 1024;
+constexpr std::size_t kIntegrals = 64;
 #endif
+
+// The error of an integral is at most the error of the F_n times the amplification. For that it
+// takes errors that differ from order to order in the worst way. No option comes near it: the
+// integrals are almost as accurate as with exact values rounded to the type.
+template <typename Option, typename T> bool Integrals() {
+    accuracy::IntegralSettings settings;
+    settings.count = kIntegrals;
+    const accuracy::IntegralReport report = accuracy::OfIntegrals<Option, T>(settings);
+    bool good = report.Worst() <= 8.0;
+
+    for (const auto& part : report.parts)
+    {
+        good =
+            good && part.error <= part.amplification * options::Bound<Option, T>(part.range.from);
+    }
+
+    std::printf(" %8.1f%s", report.Worst(), good ? "" : " FAIL");
+    return good;
+}
 
 template <typename T> bool Run() {
     std::vector<accuracy::Samples<T>> ranges;
@@ -33,10 +54,12 @@ template <typename T> bool Run() {
         ranges.push_back(accuracy::Make<T>(range, kPerRange));
     }
 
-    std::printf("%s, largest relative error for x in\n%-52s %s\n",
-                sizeof(T) == sizeof(double) ? "fp64" : "fp32",
-                "option",
-                accuracy::kHeadings);
+    std::printf(
+        "%s, largest relative error for x in, and errors of integrals relative to rounding\n"
+        "%-52s %s\n",
+        sizeof(T) == sizeof(double) ? "fp64" : "fp32",
+        "option",
+        accuracy::kHeadings);
     bool good = true;
 
     const auto one = [&]<typename Option>() {
@@ -160,6 +183,7 @@ template <typename T> bool Run() {
             good = good && worst.Good();
         }
 
+        good = Integrals<Option, T>() && good;
         std::printf("\n");
         std::fflush(stdout);
     };

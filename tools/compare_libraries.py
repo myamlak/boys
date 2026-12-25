@@ -13,7 +13,8 @@ into one program with the same compiler options, runs it, and writes there
     errors.csv     one line for each error
 
 (report-cuda.md and so on for a CUDA device). No other library becomes a part of this repository.
-docs/comparing.md explains how the comparison is made and how to add a library.
+The first tables are for the calls of a real calculation, those of tools/molecule_calls.py if no other file is
+given with --calls-file. docs/comparing.md explains how the comparison is made and how to add a library.
 
 It needs Linux or WSL on x86-64, git, and GCC; nvcc for --cuda.
 """
@@ -39,6 +40,8 @@ SOURCES = {
     "highway": ("https://github.com/google/highway", "2607d3b5b0113992fe84d3848859eae13b3b52c1", "1.4.0"),
     "libint2": ("https://github.com/evaleev/libint", "71967695fafd2170bb4577f87deddcfe5cbdb2f7", "v2.14.1"),
     "libcint": ("https://github.com/sunqm/libcint", "ab88a545c5799f45a2bcc720551eda2c43039f0f", "v6.2.1"),
+    "libintx": ("https://github.com/ValeevGroup/LibintX", "dd5bb8b9536c913afea3260a1ef68dae4ce1dc0e", ""),
+    "eigen": ("https://gitlab.com/libeigen/eigen", "3147391d946bb4b6c68edd901f2add6ac1f31f8c", "3.4.0"),
 }
 # What each choice of --libraries needs, its header in tools/compare/, its types for an order known when
 # compiling and for one known at run time, and the highest order it has.
@@ -51,6 +54,8 @@ LIBRARIES = {
     "libint2": (["libint2"], "libint2.hpp", ["compare::Libint2<kOrder>", "compare::Libint2Taylor<kOrder>"],
                 ["compare::Libint2<32>", "compare::Libint2Taylor<32>"], 32),
     "libcint": (["libcint"], "libcint.hpp", ["compare::Libcint<kOrder>"], ["compare::Libcint<32>"], 32),
+    "libintx": (["libintx", "eigen"], "libintx.hpp", ["compare::Libintx<kOrder>"],
+                ["compare::AtRunTime<compare::LibintxOneTable, 32>"], 32),
 }
 # The same for a CUDA device.
 CUDA_LIBRARIES = {
@@ -107,6 +112,8 @@ def prepare(libraries, into, cuda):
         (stub / "initialize.h").write_text("#pragma once\n", encoding="utf-8")
         (stub / "libint2_params.h").write_text("#pragma once\n", encoding="utf-8")
         include.append(folders["libint2"] / "include")
+    if "libintx" in folders:
+        include += [folders["libintx"] / "src", folders["eigen"]]
     if "libcint" in folders:
         source = folders["libcint"]
         config = made / "libcint"
@@ -128,14 +135,14 @@ def prepare(libraries, into, cuda):
     return include, sources, link
 
 
-def write_compared(path, libraries, mine, orders, cuda):
+def write_compared(path, libraries, mine, orders, file_orders, cuda):
     """The header that says what takes part."""
     lines = ["// Written by tools/compare_libraries.py", "#pragma once", "#include <utility>"]
     if not cuda:
         lines.append(f'#include "{HERE / "at_run_time.hpp"}"')
     if "fabo" in libraries:  # "published" takes FABO's files and not its tables
         # The table of each order, and that of 24 for the calls whose order is known at run time.
-        tables = {order for order in orders if order <= 24} | {24}
+        tables = {order for order in [*orders, *(file_orders if cuda else [])] if order <= 24} | {24}
         lines += [f"#include <fast_boys/models/data_0_{order}.h>" for order in sorted(tables)]
     lines += [f'#include "{HERE / library[1]}"' for library in libraries.values()]
     lines += [f'#include "{header}"' for header, _ in mine]
@@ -155,7 +162,9 @@ def write_compared(path, libraries, mine, orders, cuda):
         previous = top
     lines += ["    }", "};", "template <int kOrder> using Others = decltype(OthersAt<kOrder>::List());"]
     late = [kind for library in libraries.values() for kind in library[3]] + [kind for _, kind in mine]
-    if not cuda:
+    if cuda:
+        lines.append(f"using FileOrders = std::integer_sequence<int, {', '.join(map(str, file_orders))}>;")
+    else:
         lines.append(f"using OthersAtRunTime = boys::Methods<{', '.join(late)}>;")
     lines += ["} // namespace compare", ""]
     path.write_text("\n".join(lines), encoding="utf-8")
@@ -224,17 +233,64 @@ def table(head, rows):
     return lines + ["| " + " | ".join(row) + " |" for row in rows] + [""]
 
 
-def report(arguments, libraries, lines, into):
+def molecule_files(into, cuda):
+    """Two files with the calls of the water dimer: [(name, file), ...]. A device needs only one of them."""
+    where = into / "calls"
+    where.mkdir(exist_ok=True)
+    files = []
+    for name, more in (("water dimer, 64 together", ["--together", "64"]), ("water dimer, quartet by quartet", [])):
+        path = where / ("collected.txt" if more else "quartets.txt")
+        run(sys.executable, REPO / "tools" / "molecule_calls.py", "--write", path, *more)
+        files.append(("water dimer" if cuda else name, path))
+    return files[:1] if cuda else files
+
+
+def shares(path):
+    """How large a part of the arguments in a file of calls each order has."""
+    counts = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            order = int(line.split()[0])
+            counts[order] = counts.get(order, 0) + 1
+    return {order: counts[order] / sum(counts.values()) for order in sorted(counts)}
+
+
+def totals(times, files):
+    """For a device: the time of all calls of a file for one argument, from the times of the orders."""
+    rows = []
+    for name, path in files:
+        part = shares(path)
+        of = {}
+        for call, order, where, method, ns, change in times:
+            if where == name:
+                of.setdefault((call, method), {})[int(order)] = (float(ns), float(change))
+        for (call, method), known in of.items():
+            if known.keys() == part.keys():
+                rows.append([call, "-1", name, method, f"{sum(part[n] * known[n][0] for n in part):.4f}",
+                             f"{max(change for _, change in known.values()):.1f}"])
+    return rows
+
+
+def report(arguments, libraries, lines, into, files):
     end = "-cuda" if arguments.cuda else ""
     # Of the calls that a method has no version for, the last number is 1.
     times = [line[1:] for line in lines if line[0] == "time"]
+    if arguments.cuda:
+        times += totals(times, files)
+    of_files = {name for name, _ in files}
+    times.sort(key=lambda row: row[2] not in of_files)  # the calls of a real calculation first
     derived = {(row[0], row[3]) for row in times if row[6:] == ["1"]}
     times = [row[:6] + ["no" if (row[0], row[3]) in derived else "yes"] for row in times]
     errors = [line[1:] for line in lines if line[0] == "error"]
+    errors.sort(key=lambda row: row[1] not in of_files)
+    integrals = [line[1:] for line in lines if line[0] == "integral"]
     device = [line[1] for line in lines if line[0] == "machine"]
     for name, head, rows in (
             ("times", ["call", "order", "x", "method", "ns_per_argument", "change_percent", "own_version"], times),
-            ("errors", ["order", "x", "method", "relative", "absolute", "worst_n", "worst_x"], errors)):
+            ("errors", ["order", "x", "method", "relative", "absolute", "worst_n", "worst_x"], errors),
+            ("integrals", ["derivatives", "x", "method", "error"], integrals)):
+        if not rows:
+            continue
         with open(into / f"{name}{end}.csv", "w", newline="", encoding="utf-8") as file:
             csv.writer(file).writerows([head, *rows])
     methods = list(dict.fromkeys(row[3] for row in times))
@@ -255,8 +311,8 @@ def report(arguments, libraries, lines, into):
     for call in dict.fromkeys(row[0] for row in times):
         for where in dict.fromkeys(row[2] for row in times if row[0] == call):
             some = [row for row in times if row[0] == call and row[2] == where]
-            order = ", highest order known at run time" if some[0][1] == "-1" else ""
-            text += [f"## {call}, x {where}{order}", ""]
+            order = ", highest order known at run time" if where in of_files and not arguments.cuda else ""
+            text += [f"## {call}, {'calls of ' if where in of_files else 'x '}{where}{order}", ""]
             rows = []
             for n in dict.fromkeys(row[1] for row in some):
                 of = {row[3]: row[4] for row in some if row[1] == n}
@@ -269,7 +325,7 @@ def report(arguments, libraries, lines, into):
                     value = f"**{value}**" if float(of[method]) == fastest else value
                     return value + (" \\*" if (call, method) in derived else "")
 
-                rows.append([n if n != "-1" else "of the call"] + [cell(m) for m in methods])
+                rows.append([n if n != "-1" else "all calls"] + [cell(m) for m in methods])
             text += table(["n", *methods], rows)
     text += ["## Largest errors", "",
              "Relative to F_n(x), and in brackets absolute, over all orders from 0 to n. The two are different "
@@ -280,10 +336,23 @@ def report(arguments, libraries, lines, into):
         rows = []
         for n in dict.fromkeys(row[0] for row in some):
             of = {row[2]: f"{float(row[3]):.1e} ({float(row[4]):.1e})" for row in some if row[0] == n}
-            rows.append([n] + [of.get(m, "") for m in methods])
-        text += [f"### x {where}", "", *table(["n", *methods], rows)]
+            rows.append([n if n != "-1" else "all calls"] + [of.get(m, "") for m in methods])
+        text += [f"### {'calls of ' if where in of_files else 'x '}{where}", "", *table(["n", *methods], rows)]
+    if integrals:
+        text += ["## Errors of integrals", "",
+                 "The largest error that the values of a method cause in Coulomb integrals with L derivatives, relative to "
+                 "the largest such integral at the same x. The integral adds up several orders with large factors of both "
+                 "signs, so even exact values, rounded to double precision, give an error. No method can do much better "
+                 "than that.", ""]
+        names = list(dict.fromkeys(row[2] for row in integrals))
+        rows = []
+        for where, L in dict.fromkeys((row[1], row[0]) for row in integrals):
+            of = {row[2]: f"{float(row[3]):.1e}" for row in integrals if (row[1], row[0]) == (where, L)}
+            rows.append([where, L] + [of.get(name, "") for name in names])
+        text += table(["x", "L", *names], rows)
     (into / f"report{end}.md").write_text("\n".join(text), encoding="utf-8")
-    print(f"\nWritten: {into / f'report{end}.md'}, times{end}.csv, errors{end}.csv")
+    print(f"\nWritten: {into / f'report{end}.md'}, times{end}.csv, errors{end}.csv"
+          + (", integrals.csv" if integrals else ""))
 
 
 def whole(least):
@@ -312,7 +381,7 @@ def order_list(text):
 
 
 # What only the CPU's part of the comparison uses, with the defaults.
-CPU_ONLY = {"count": 1000, "calls_file": None, "cc": "gcc", "cxx": "g++", "flags": "-O3 -march=native",
+CPU_ONLY = {"count": 1000, "cc": "gcc", "cxx": "g++", "flags": "-O3 -march=native",
             "link": "", "jobs": None, "cpu": None}
 # What only the CUDA part of the comparison uses, with the defaults.
 CUDA_ONLY = {"nvcc": "nvcc", "cuda_flags": "-arch=native"}
@@ -328,8 +397,9 @@ def main():
     add("--orders", type=order_list, default="0,2,4,8,16,24,32", help="highest orders known when compiling (default %(default)s)")
     add("--x", default="0-32,32-106,106-1000", help="ranges of x (default %(default)s)")
     add("--count", type=whole(1), help="CPU: arguments that stand together (default 1000)")
-    add("--calls-file", type=pathlib.Path, help="CPU: the calls of a program, a line \"order x\" for each argument "
-        "and an empty line after each call")
+    add("--calls-file", type=pathlib.Path, action="append", default=[], help="the calls of a program, a line \"order x\" "
+        "for each argument and an empty line after each call; on the CPU also several times, for several files "
+        "(default: those of a water dimer from tools/molecule_calls.py)")
     add("--seconds", type=positive, help="measuring time: of all together on the CPU (default 120), of each kernel "
         "on a CUDA device (default 0.5)")
     add("--cpu", type=whole(0), help="run on this processor core alone")
@@ -358,8 +428,13 @@ def main():
             parser.error(f"--{name.replace('_', '-')} is for --cuda and does nothing on the CPU")
     if not arguments.cuda:
         arguments.jobs = arguments.jobs or files_at_once()
-    if arguments.calls_file and not arguments.calls_file.is_file():
-        parser.error(f"there is no file {arguments.calls_file}")
+    for path in arguments.calls_file:
+        if not path.is_file():
+            parser.error(f"there is no file {path}")
+    if arguments.cuda and len(arguments.calls_file) > 1:
+        parser.error("--cuda takes one --calls-file")
+    if len({path.stem for path in arguments.calls_file}) < len(arguments.calls_file):
+        parser.error("the files of --calls-file need different names")
     into = arguments.into.resolve()
     if into == REPO or REPO in into.parents:
         parser.error("--into has to be outside this repository")
@@ -378,7 +453,11 @@ def main():
     for each in arguments.mine:
         header, _, kind = each.partition(":")
         mine.append((pathlib.Path(header).resolve(), "::" + (kind or "Mine").lstrip(":")))
-    write_compared(into / "made" / "include" / "compared.hpp", libraries, mine, orders, arguments.cuda)
+    if arguments.calls_file:
+        files = [(path.stem, path.resolve()) for path in arguments.calls_file]
+    else:
+        files = molecule_files(into, arguments.cuda)
+    write_compared(into / "made" / "include" / "compared.hpp", libraries, mine, orders, shares(files[0][1]), arguments.cuda)
     program = build(arguments, into, orders, include, sources, link)
     if arguments.build_only:
         return 0
@@ -391,11 +470,11 @@ def main():
         command = [program, arguments.seconds or 0.5, arguments.x]
     else:
         command = [program, arguments.seconds or 120, arguments.count, arguments.x]
-        command += [arguments.calls_file.resolve()] if arguments.calls_file else []
+    command += [each for file in files for each in file]
     with open(into / "output.txt", "w", encoding="utf-8") as output:
         run(*command, stdout=output)
     lines = [line.split(";") for line in (into / "output.txt").read_text(encoding="utf-8").splitlines() if line]
-    report(arguments, libraries, lines, into)
+    report(arguments, libraries, lines, into, files)
     return 0
 
 

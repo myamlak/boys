@@ -8,6 +8,8 @@ on:
     paths:
       - tools/compare_libraries.py
       - tools/compare/**
+      - tools/molecule_calls.py
+      - tools/molecules/**
       - include/boys/**
       - .github/workflows/comparison.yml
   workflow_dispatch:

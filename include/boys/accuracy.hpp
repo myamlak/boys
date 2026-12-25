@@ -192,6 +192,72 @@ struct Settings {
                               std::end(kRanges)}; ///< of x, from 0 on; at least one
 };
 
+/// How the errors of a method act in integrals.
+///
+/// Coulomb integrals are sums of Hermite integrals, the derivatives of F_0(|r|^2) with respect to
+/// the three components of r. One with L derivatives combines F_n with n from L/2 to L, and its
+/// terms can be much larger than their sum. Small errors of the F_n are then amplified. This
+/// happens with exact values, too, once they are rounded to the type, so both errors are given.
+struct IntegralReport {
+    /// The largest errors for one number of derivatives in one range.
+    struct Part {
+        Range range; ///< of x
+        int derivatives; ///< L
+        double error; ///< with the values of the method, relative to the largest integral at this x
+        double rounded; ///< the same with exact values rounded to the type: what is unavoidable
+        double amplification; ///< by how much at most a relative error of the F_n can grow
+        double x; ///< where \c error was
+    };
+
+    std::vector<Part> parts; ///< one for each range and number of derivatives
+
+    /// The largest ratio of \c error to \c rounded.
+    double Worst() const {
+        double worst = 0.0;
+
+        for (const Part& part : parts)
+        {
+            worst = (std::max)(worst, part.error / part.rounded);
+        }
+
+        return worst;
+    }
+
+    /// A line for each part.
+    std::string Text() const {
+        std::string text =
+            "         x from          to    L          error        rounded  amplification\n";
+
+        for (const Part& part : parts)
+        {
+            char line[160];
+            std::snprintf(line,
+                          sizeof(line),
+                          "%15.6g %11.6g %4d %14.1e %14.1e %14.2g\n",
+                          part.range.from,
+                          part.range.to,
+                          part.derivatives,
+                          part.error,
+                          part.rounded,
+                          part.amplification);
+            text += line;
+        }
+
+        return text;
+    }
+};
+
+/// The ranges for \c OfIntegrals if none are given.
+inline constexpr Range kIntegralRanges[] = {{0.0, 32.0}, {32.0, 106.0}, {106.0, 1000.0}};
+
+/// How much \c OfIntegrals measures.
+struct IntegralSettings {
+    std::vector<int> derivatives{4, 8, 12, 16}; ///< L, each from 1 to \c kMaxOrder
+    std::size_t count = 4096; ///< arguments in each range, at least 1
+    std::vector<Range> ranges{std::begin(kIntegralRanges),
+                              std::end(kIntegralRanges)}; ///< of x, up to 1e4
+};
+
 /// \cond
 namespace detail {
 
@@ -235,6 +301,53 @@ void Note(
         part.call = call;
     }
 }
+
+/// The derivatives of F_0(|r|^2) of order L along a direction at the angle theta to r, for some
+/// angles from 0 to 90 degrees. The largest of them is the largest Hermite integral.
+class Hermite {
+public:
+    explicit Hermite(int L) : L_(L) {
+        double factor = std::ldexp(L % 2 == 0 ? 1.0 : -1.0, L); // (-2)^(L-k) L! / (k! (L-2k)! 2^k)
+
+        for (int k = 0; 2 * k <= L; ++k)
+        {
+            factor_[k] = factor;
+            factor *= -static_cast<double>((L - 2 * k) * (L - 2 * k - 1)) / (4.0 * (k + 1));
+        }
+    }
+
+    /// The largest size of the sum over the angles, and of the sum of the sizes of its terms.
+    /// `f(n)` is F_n or its error.
+    template <typename Values> void Largest(double x, const Values& f, double& sum, double& sizes) {
+        const double root = std::sqrt(x);
+        sum = 0.0;
+        sizes = 0.0;
+
+        for (int angle = 0; angle <= kAngles; ++angle)
+        {
+            const double r = root * angle / kAngles; // sqrt(x) cos(theta)
+            double all = 0.0;
+            double size = 0.0;
+            double power = L_ % 2 == 0 ? 1.0 : r;
+
+            for (int k = L_ / 2; k >= 0; --k)
+            {
+                const double term = factor_[k] * power * f(L_ - k);
+                all += term;
+                size += std::fabs(term);
+                power *= r * r;
+            }
+
+            sum = (std::max)(sum, std::fabs(all));
+            sizes = (std::max)(sizes, size);
+        }
+    }
+
+private:
+    static constexpr int kAngles = 60;
+    int L_;
+    double factor_[kMaxOrder / 2 + 1] = {};
+};
 
 } // namespace detail
 
@@ -340,6 +453,96 @@ template <typename Choice, Value T> Report Of(const Settings& settings = {}) {
     }
 
     return report;
+}
+
+/// The errors that the values of a method cause in Hermite integrals, for a function as in
+/// \c OfFunction. The sums themselves are taken as exact. Arguments at which an F_n is not a normal
+/// number are left out.
+///
+/// Compare \c error with \c rounded: if they are alike, a more accurate method gains nothing.
+template <Value T, typename Function>
+IntegralReport OfIntegralsWith(const Function& function, const IntegralSettings& settings = {}) {
+    Settings same;
+    same.count = settings.count;
+    same.ranges = settings.ranges;
+    detail::Require<T>(same);
+
+    for (const int L : settings.derivatives)
+    {
+        if (L < 1 || L > kMaxOrder)
+        {
+            throw std::invalid_argument("boys::accuracy: 1 to 32 derivatives");
+        }
+    }
+
+    IntegralReport report;
+
+    for (const Range& range : settings.ranges)
+    {
+        if (range.to > 1e4)
+        {
+            throw std::invalid_argument("boys::accuracy: integrals for x up to 1e4");
+        }
+
+        const Samples<T> s = Make<T>(range, settings.count);
+
+        for (const int L : settings.derivatives)
+        {
+            detail::Hermite hermite(L);
+            IntegralReport::Part part{range, L, 0.0, 0.0, 0.0, range.from};
+
+            for (std::size_t i = 0; i < s.x.size(); ++i)
+            {
+                const reference::Pair* const f = &s.f[i * kRow];
+
+                if (f[L].high < static_cast<double>((std::numeric_limits<T>::min)()))
+                {
+                    continue;
+                }
+
+                T out[kRow];
+                function(L, s.x[i], out);
+                const auto error = [&](T value, int n) {
+                    return (static_cast<double>(value) - f[n].high) - f[n].low;
+                };
+                const double x = static_cast<double>(s.x[i]);
+                double largest = 0.0;
+                double sizes = 0.0;
+                double wrong = 0.0;
+                double rounded = 0.0;
+                double unused = 0.0;
+                hermite.Largest(x, [&](int n) { return f[n].high; }, largest, sizes);
+                hermite.Largest(x, [&](int n) { return error(out[n], n); }, wrong, unused);
+                hermite.Largest(
+                    x, [&](int n) { return error(static_cast<T>(f[n].high), n); }, rounded, unused);
+                wrong /= largest;
+
+                if (!(wrong <= part.error)) // also if a value was not a number
+                {
+                    part.error = wrong;
+                    part.x = x;
+                }
+
+                part.rounded = (std::max)(part.rounded, rounded / largest);
+                part.amplification = (std::max)(part.amplification, sizes / largest);
+            }
+
+            report.parts.push_back(part);
+        }
+    }
+
+    return report;
+}
+
+/// The same for an option or your own method.
+/// \code
+/// const auto report = boys::accuracy::OfIntegrals<Mine, double>();
+/// std::fputs(report.Text().c_str(), stdout);
+/// \endcode
+template <typename Choice, Value T>
+IntegralReport OfIntegrals(const IntegralSettings& settings = {}) {
+    return OfIntegralsWith<T>([](int nmax, T x, T* out) { boys::AllOrders<Choice>(nmax, x, out); },
+                              settings);
 }
 
 } // namespace boys::accuracy

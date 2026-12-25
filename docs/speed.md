@@ -2,8 +2,9 @@
 
 The following factors determine the speed of an application that uses the library, in the order of their usual effect.
 
-1. **Compiler options.** Without `-march=native` (GCC, Clang) or `/arch:AVX2` (Visual C++) the compiler uses only the
-   baseline of x86-64: two doubles per register and no fused multiply-add. The library consists of small functions and
+1. **Compiler options.** On x86-64 the compiler uses only the baseline without `-march=native` (GCC, Clang) or
+   `/arch:AVX2` (Visual C++): two doubles per register and no fused multiply-add. On 64-bit ARM the vector registers are
+   always used. The library consists of small functions and
    requires an optimizing build (`-O3`, `/O2`).
 
 2. **Calls with many arguments.** `AllN` and `FixedN` fill whole vector registers. The gain over calls for one argument is

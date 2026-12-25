@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <map>
 #include <random>
 #include <sstream>
 #include <string>
@@ -212,6 +214,41 @@ void AtOrder(const std::string& range,
     });
 }
 
+// The arguments of one order in the calls of a program, repeated until there are kCount.
+template <int kOrder>
+void OfProgram(const std::string& name,
+               const std::vector<double>& given,
+               const Array& x,
+               const Array& out,
+               double seconds) {
+    std::vector<double> all(kCount);
+
+    for (std::size_t i = 0; i < kCount; ++i)
+    {
+        all[i] = given[i % given.size()];
+    }
+
+    Require(cudaMemcpy(x.data, all.data(), kCount * sizeof(double), cudaMemcpyHostToDevice));
+    const auto add = [&]<typename Method>() {
+        if constexpr (HighestOrder<Method>() >= kOrder)
+        {
+            const boys::cuda::Memory<double, Method> memory;
+            const auto tables = memory.Tables();
+            const unsigned blocks = static_cast<unsigned>((kCount + kBlock - 1) / kBlock);
+            Time(("all orders, used in the kernel;" + std::to_string(kOrder) + ";" + name + ";" +
+                  Name<Method>())
+                     .c_str(),
+                 [&] {
+                     UseKernel<kOrder, Method>
+                         <<<blocks, kBlock>>>(tables, x.data, out.data, kCount);
+                 },
+                 seconds);
+        }
+    };
+    Own::ForEach(add);
+    compare::Others<kOrder>::ForEach(add);
+}
+
 template <int... kOrders, typename Visit>
 void ForEachOrder(std::integer_sequence<int, kOrders...>, const Visit& visit) {
     (visit.template operator()<kOrders>(), ...);
@@ -219,7 +256,8 @@ void ForEachOrder(std::integer_sequence<int, kOrders...>, const Visit& visit) {
 
 } // namespace
 
-// compare_cuda SECONDS RANGES: how long for each kernel, and the ranges as 0-32,32-106.
+// compare_cuda SECONDS RANGES [NAME FILE]: how long for each kernel, the ranges as 0-32,32-106, and
+// a file of calls, whose orders are compare::FileOrders.
 int main(int count, char** values) {
     if (count < 3)
     {
@@ -265,6 +303,23 @@ int main(int count, char** values) {
             cudaMemcpy(x.data, expected.x.data(), kCount * sizeof(double), cudaMemcpyHostToDevice));
         ForEachOrder(compare::Orders{}, [&]<int kOrder>() {
             AtOrder<kOrder>(range, expected, x, out, std::atof(values[1]));
+        });
+    }
+
+    if (count > 4)
+    {
+        std::map<int, std::vector<double>> calls;
+        std::ifstream in(values[4]);
+        int order = 0;
+        double value = 0.0;
+
+        while (in >> order >> value)
+        {
+            calls[order].push_back(value);
+        }
+
+        ForEachOrder(compare::FileOrders{}, [&]<int kOrder>() {
+            OfProgram<kOrder>(values[3], calls.at(kOrder), x, out, std::atof(values[1]));
         });
     }
 

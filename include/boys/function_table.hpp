@@ -339,8 +339,8 @@ BOYS_FORCE_INLINE void AllOrdersNear(int nmax, double x, Out* out) noexcept {
     }
 
     const Steps<V, kSteps> s = StepsAt<V, kSteps>(V::Set(cell.t));
-    vec::StoreOrders<V>(nmax, out, [&](int n) {
-        return Sums<V>([&](int k) { return V::Load(cell.row + n + k); }, s);
+    vec::StoreOrders<V>(nmax, out, [&](int n) BOYS_INLINE_LAMBDA {
+        return Sums<V>([&](int k) BOYS_INLINE_LAMBDA { return V::Load(cell.row + n + k); }, s);
     });
 }
 
@@ -360,7 +360,7 @@ BOYS_FORCE_INLINE typename V::Value SingleNear(int n, typename V::Value x) noexc
         V::LoadColumns(kSeriesTable + n + k, row, f + k);
     }
 
-    return Sums<V>([&](int k) { return f[k]; }, StepsAt<V, kSteps>(t));
+    return Sums<V>([&](int k) BOYS_INLINE_LAMBDA { return f[k]; }, StepsAt<V, kSteps>(t));
 }
 
 // F_0 to F_nmax at V::kWidth arguments below kSeriesEnd; sink(n, values) gets them one order after
@@ -383,7 +383,7 @@ BOYS_FORCE_INLINE void ArgumentsNear(int nmax, typename V::Value x, const Sink& 
 
     for (int n = 0; n <= nmax; ++n)
     {
-        sink(n, Sums<V>([&](int k) { return f[n + k]; }, s));
+        sink(n, Sums<V>([&](int k) BOYS_INLINE_LAMBDA { return f[n + k]; }, s));
     }
 }
 
@@ -454,7 +454,7 @@ BOYS_FORCE_INLINE void AllOrdersCarried(int nmax, double x, Out* out) noexcept {
     V::Value left = V::MulAdd(
         y, V::MulAdd(p, beyond, V::Of(0.0, 0.0, w.rest2, w.rest3)), ProductRests<V>(y, p, a));
 
-    const auto products = [&](int k) {
+    const auto products = [&](int k) BOYS_INLINE_LAMBDA {
         const V::Value gamma = V::Load(kSeriesTable + kSeriesGamma + k);
         const V::Value rest =
             V::Mul(gamma, V::MulAdd(a, V::Load(kSeriesTable + kSeriesGammaRest + k), left));

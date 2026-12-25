@@ -11,7 +11,7 @@ built.
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.0.0)
+FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.0.1)
 FetchContent_MakeAvailable(boys)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
@@ -20,7 +20,7 @@ target_link_libraries(my_program PRIVATE boys::boys)
 
 ```
 git submodule add https://github.com/myamlak/boys.git external/boys
-git -C external/boys checkout v6.0.0
+git -C external/boys checkout v6.0.1
 ```
 
 ```cmake
@@ -51,13 +51,17 @@ The project finds it with `cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/pref
 
 ## Compiler options
 
-| | for the local machine | for most x86-64 processors since about 2015 |
-| --- | --- | --- |
-| GCC, Clang | `-O3 -march=native` | `-O3 -march=x86-64-v3` |
-| Visual Studio | `/O2 /arch:AVX2` or `/arch:AVX512` | `/O2 /arch:AVX2` |
-| ARM | `-O3 -mcpu=native` | none: every 64-bit ARM processor has NEON |
+The library runs on x86-64 and on 64-bit ARM, and as plain C++ on other processors ([Supported
+platforms](../README.md#supported-platforms)).
 
-Without these options the library is slower but equally accurate.
+| Processor | Compiler | For the local machine | For a binary that others run |
+| --- | --- | --- | --- |
+| x86-64 (Intel, AMD) | GCC, Clang | `-O3 -march=native` | `-O3 -march=x86-64-v3` (most processors since about 2015) |
+| | Visual C++ | `/O2 /arch:AVX2` or `/arch:AVX512` | `/O2 /arch:AVX2` |
+| 64-bit ARM | GCC, Clang | `-O3 -mcpu=native` | `-O3`: every 64-bit ARM processor has NEON |
+| | Visual C++ | `/O2` | `/O2` |
+
+On x86-64 the library is slower without the second option, but equally accurate. On ARM it is always vectorized.
 
 Programs distributed as one binary for different x86-64 processors can use the [compiled library](compiled.md), which
 contains code for several instruction sets and selects one at run time. On 64-bit ARM it builds one NEON set.

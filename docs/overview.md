@@ -11,7 +11,7 @@ Headers, settings and limits of the library. Every function and type is describe
 | x | from 0 to infinity |
 | precisions | `double` and `float` |
 | relative error | at most 10⁻¹⁴ in `double` and 3·10⁻⁷ in `float` ([Accuracy](accuracy.md)) |
-| processors | x86-64 with SSE2, AVX2 or AVX-512, and 64-bit ARM with NEON |
+| processors | x86-64 (Intel, AMD) with SSE2, AVX2 or AVX-512; 64-bit ARM with NEON; others in plain C++ without vector registers |
 | GPUs | NVIDIA, through CUDA 12 or newer |
 | threads | every call can be used by any number of threads at the same time |
 | memory | no call allocates any |
@@ -29,7 +29,7 @@ Headers, settings and limits of the library. Every function and type is describe
 | `options.hpp` | the options and the guaranteed bounds | [Options](choosing-an-option.md) |
 | `fit_tables/*.hpp`, `all_options.hpp` | the coefficients of one option, and of all | [Options](choosing-an-option.md#manual-selection) |
 | `every_option.hpp` | a loop over all options | [Measuring](measuring.md#a-complete-loop) |
-| `accuracy.hpp` | measuring errors | [Measuring](measuring.md#errors) |
+| `accuracy.hpp` | measuring errors, of the values and in integrals | [Measuring](measuring.md#errors) |
 | `reference.hpp` | values of 28 digits | [User-defined methods](your-own-method.md) |
 | `own_method.hpp` | your own method in the calls of the library | [User-defined methods](your-own-method.md) |
 | `version.hpp` | `boys::kVersion` | |
@@ -70,5 +70,6 @@ Give both macros to every source file of a program, or to none.
 | | |
 | --- | --- |
 | `boys_probe`, `boys_probe_cuda` | measure every option and write the defaults ([Measuring](measuring.md)) |
+| `tools/molecule_calls.py` | writes the calls that the integrals of a molecule need ([Measuring](measuring.md#calls-of-a-molecule)) |
 | `tools/compare_libraries.py` | compares with other libraries ([Comparison](comparing.md)) |
 | `examples/` | [complete programs](examples.md) |

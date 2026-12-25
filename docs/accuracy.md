@@ -102,7 +102,7 @@ Two numbers belong to every option, and they come from independent sources:
 
 **Proof.** `tools/function_table.py` and `tools/fit_bounds.py` go through every interval and every order. They read the
 coefficients from the headers and add up the error of the approximation, of the stored numbers and of every rounding, in
-interval arithmetic of 60 digits. The result holds for every x and not only for samples.
+interval arithmetic of 60 digits with [Arb](https://doi.org/10.1109/TC.2017.2690633). The result holds for every x and not only for samples.
 
 **Published bounds.** `tools/published_bounds.py --write` proves all bounds and writes them into the tables of this page
 and of the README and into `tests/option_bounds.hpp`. CI proves them again on every pull request and fails if a published
@@ -150,6 +150,53 @@ x add up in another sequence than calls for one x. The bound always holds.
 
 ## Accuracy of integrals
 
-The error of an integral also depends on the steps that follow. In recursions such as the one of McMurchie and Davidson the
-errors of neighbouring orders can partly cancel or add up. If your integrals need many digits at high angular momenta,
-take `boys::MostDigits` in double precision, or on the CPU in single precision.
+A Coulomb integral adds up several orders with large factors of both signs. The terms can be much larger than their sum, and
+their errors grow by the same factor. With L derivatives of the Coulomb potential in one term (four d functions reach L = 8,
+four f functions L = 12), the factor is at most
+
+| L | 2 | 4 | 6 | 8 | 10 | 12 | 14 | 16 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| largest amplification | 3 | 16 | 76 | 370 | 1900 | 9800 | 5·10⁴ | 3·10⁵ |
+
+**This is a property of the integral and not of a method.** Exact values, rounded to double precision, are amplified, too.
+A method is good enough if it does not add much to that. The relative guarantee of this library makes sure of it: an error
+relative to F_0(x) or to 1 can be larger than the whole value at high orders, and the integral is then lost.
+
+The largest errors of such terms, relative to the largest one at the same x, for x from 0 to 1000 (the last column in single precision, where rounding alone gives the same):
+
+| L | exact values, rounded | function table (default) | `MostDigits` | the other options | default, `float` |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 2.7·10⁻¹⁶ | 7.1·10⁻¹⁶ | 4.6·10⁻¹⁶ | up to 1.5·10⁻¹⁵ | 1.3·10⁻⁷ |
+| 4 | 1.3·10⁻¹⁵ | 3.2·10⁻¹⁵ | 2.1·10⁻¹⁵ | up to 5.1·10⁻¹⁵ | 6.5·10⁻⁷ |
+| 8 | 2.7·10⁻¹⁴ | 5.4·10⁻¹⁴ | 4.6·10⁻¹⁴ | up to 8.2·10⁻¹⁴ | 1.6·10⁻⁵ |
+| 12 | 6.8·10⁻¹³ | 1.3·10⁻¹² | 1.0·10⁻¹² | up to 2.0·10⁻¹² | 3.6·10⁻⁴ |
+| 16 | 1.7·10⁻¹¹ | 4.2·10⁻¹¹ | 2.3·10⁻¹¹ | up to 4.5·10⁻¹¹ | 1.0·10⁻² |
+
+They come from 20000 arguments in each of three ranges, on an Intel Xeon processor with GCC 13.
+
+- **In double precision the default stays within about three times the error of rounding, and every option within six
+  times.** Integrals are no reason to avoid an option.
+- **The recursion of the fits does no harm.** Its proved bounds are the largest in the table above, but the errors it passes on have the same
+  ratio in neighbouring orders and cancel in the integral.
+- **The formula without the exponential is safe from x = 106 on,** where all options use it. At small x it would not be:
+  at x = 31 it changes no order by more than 10⁻¹⁵ (absolute), and yet the term with L = 12 is wrong by one percent.
+- **`boys::MostDigits` reaches the limit of double precision for x ≥ 106.** Below that the default is the same.
+- **In single precision rounding is the limit.** No library that returns `float` can avoid it. Compute F_n in double precision
+  if L is 8 or more, or if you need more than about four digits.
+
+In complete integrals over basis functions the factor is usually much smaller, because the terms with many derivatives have small weights.
+For electron repulsion integrals over f functions it is typically below 2. Other studies of rounding errors in integrals are those
+of [Knizia and co-workers (2011)](https://doi.org/10.1021/ct200239p) and of Janes and Rendell ([2008](https://doi.org/10.1109/CSE.2008.14),
+[2011](https://doi.org/10.1021/ct200026t)).
+
+The numbers can be measured for any option or method, also your own:
+
+```cpp
+#include <boys/accuracy.hpp>
+
+const auto report = boys::accuracy::OfIntegrals<boys::FunctionTable, double>();
+std::printf("%s", report.Text().c_str());
+if (report.Worst() > 8.0) return 1;                // compared with exact values, rounded
+```
+
+The tests do this for every option.

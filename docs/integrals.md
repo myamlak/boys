@@ -89,11 +89,15 @@ An integral with the total angular momentum L needs F_0 to F_L at one x. The rec
 
 1. Collect the x of all primitives.
 2. Compute all orders in one call: `boys::AllN<L>(x, f, count, ...)`.
-3. Multiply F_n by (−2α)^n and go on with the recursion of your method: McMurchie-Davidson,
-   Obara-Saika, Head-Gordon-Pople.
+3. Multiply F_n by (−2α)^n and go on with the recursion of your method: [McMurchie and
+   Davidson](https://doi.org/10.1016/0021-9991%2878%2990092-X), [Obara and Saika](https://doi.org/10.1063/1.450106), or [Head-Gordon and
+   Pople](https://doi.org/10.1063/1.455553).
 
 [electron_repulsion.cpp](../examples/electron_repulsion.cpp) is a complete contracted shell quartet for any
 angular momenta. Gradients and Hessians need L + 1 and L + 2.
+
+These recursions subtract numbers of similar size at high L, and the rounding of F_n is amplified. In double precision this rarely
+matters. In single precision it does: [Accuracy of integrals](accuracy.md#accuracy-of-integrals).
 
 ## Range-separated Coulomb interaction
 

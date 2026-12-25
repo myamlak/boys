@@ -6,6 +6,7 @@
 
 #include "compare.hpp"
 
+#include <boys/accuracy.hpp>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -66,6 +67,96 @@ template <typename Method> void AddRunTime(const Work& work, std::vector<Row>& r
                         }
                     },
                     !kHasAllN<Method>});
+}
+
+// As ErrorsAt, for the calls of a program.
+template <typename Method> void ErrorsOf(const Work& work) {
+    constexpr std::size_t kSeen = 20000;
+    const std::size_t step = work.x.size() / kSeen + 1;
+    double relative = 0.0;
+    double absolute = 0.0;
+    int order = 0;
+    double at = 0.0;
+    std::size_t begin = 0;
+
+    for (const auto& [end, highest] : work.calls)
+    {
+        if (highest > HighestOrder<Method>())
+        {
+            return;
+        }
+
+        const std::size_t count = end - begin;
+        std::vector<double> many(count * (highest + 1));
+        boys::AllN<Method>(highest, work.x.data() + begin, many.data(), count, ByOrder{});
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            if ((begin + i) % step != 0)
+            {
+                continue;
+            }
+
+            const double x = work.x[begin + i];
+            Exact exact;
+            double one[boys::kMaxOrder + 1];
+            boys::reference::AllOrders(x, exact.f);
+            boys::AllOrders<Method>(highest, x, one);
+
+            for (int n = 0; n <= highest; ++n)
+            {
+                for (const double value : {one[n], many[n * count + i]})
+                {
+                    double error = boys::reference::Error(value, exact.f[n]);
+                    error = error >= 0.0 ? error : INFINITY; // not a number
+                    absolute = std::max(absolute, error * exact.f[n].high);
+
+                    if (exact.f[n].high >= 2.3e-308 && error > relative)
+                    {
+                        relative = error;
+                        order = n;
+                        at = x;
+                    }
+                }
+            }
+        }
+
+        begin = end;
+    }
+
+    std::printf("error;-1;%s;%s;%.3e;%.3e;%d;%.17g\n",
+                work.name.c_str(),
+                Name<Method>().c_str(),
+                relative,
+                absolute,
+                order,
+                at);
+}
+
+// The errors that the values of a method cause in integrals, and those of exact values rounded to
+// double for comparison.
+template <typename Method> void ErrorsOfIntegrals(bool rounded) {
+    boys::accuracy::IntegralSettings settings;
+    std::erase_if(settings.derivatives, [](int L) { return L > HighestOrder<Method>(); });
+
+    for (const auto& part : boys::accuracy::OfIntegrals<Method, double>(settings).parts)
+    {
+        const auto line = [&](const std::string& name, double error) {
+            std::printf("integral;%d;%g-%g;%s;%.3e\n",
+                        part.derivatives,
+                        part.range.from,
+                        part.range.to,
+                        name.c_str(),
+                        error);
+        };
+
+        if (rounded)
+        {
+            line("exact values, rounded", part.rounded);
+        }
+
+        line(Name<Method>(), part.error);
+    }
 }
 
 double NsPerArgument(const Row& row) {
@@ -162,9 +253,9 @@ Work Range(const std::string& text, std::size_t count) {
 
 // "order x" on each line and an empty line after each call, as for the option probe. A call has one
 // order, so another one begins a new call. A line of another kind ends the program.
-Work File(const std::string& path) {
+Work File(const std::string& name, const std::string& path) {
     constexpr std::size_t kMost = std::size_t{1} << 20;
-    Work work{path, {}, {}};
+    Work work{name, {}, {}};
     std::ifstream in(path);
     int last = -1;
     const auto end = [&] {
@@ -233,9 +324,9 @@ Work File(const std::string& path) {
 
 } // namespace
 
-// compare SECONDS COUNT RANGES [FILE]: the ranges as 0-32,32-106.
+// compare SECONDS COUNT RANGES [NAME FILE]...: the ranges as 0-32,32-106, and files of calls.
 int main(int count, char** values) {
-    if (count < 4)
+    if (count < 4 || count % 2 != 0)
     {
         std::fputs("tools/compare_libraries.py runs this program\n", stderr);
         return 2;
@@ -268,12 +359,24 @@ int main(int count, char** values) {
         ForEachOrder(compare::Orders{}, [&]<int kOrder>() { AddOrder<kOrder>(work, rows); });
     }
 
-    Work file;
+    std::vector<Work> files;
 
-    if (count > 4)
+    for (int i = 4; i < count; i += 2)
     {
-        file = File(values[4]);
-        const auto add = [&]<typename Method>() { AddRunTime<Method>(file, rows); };
+        files.push_back(File(values[i], values[i + 1]));
+    }
+
+    ErrorsOfIntegrals<boys::FunctionTable>(true);
+    ErrorsOfIntegrals<boys::Option<boys::Route::kChebyshev>>(false);
+    compare::OthersAtRunTime::ForEach([]<typename Method>() { ErrorsOfIntegrals<Method>(false); });
+    std::fflush(stdout);
+
+    for (const Work& file : files)
+    {
+        const auto add = [&]<typename Method>() {
+            ErrorsOf<Method>(file);
+            AddRunTime<Method>(file, rows);
+        };
         Own::ForEach(add);
         compare::OthersAtRunTime::ForEach(add);
     }

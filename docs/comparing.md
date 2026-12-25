@@ -8,10 +8,16 @@ options, and measures them in the same loops.
 python3 tools/compare_libraries.py --into ../boys-comparison
 ```
 
-It needs Linux or WSL on x86-64, Python 3, git and GCC. The first run takes about ten minutes, most of it for
+This script is written for Linux or WSL on x86-64, unlike the library itself, and needs Python 3, git and GCC. The first run takes about ten minutes, most of it for
 compiling, which needs up to 2.5 GB of memory for each file (`--jobs 2` compiles two at a time). No other program should run
 during the measurement. The result is `report.md` in that folder, with one table for each kind
-of call and each range of x, and two files for a spreadsheet, `times.csv` and `errors.csv`.
+of call and each range of x, and files for a spreadsheet: `times.csv`, `errors.csv` and, on the CPU, `integrals.csv`.
+
+The first tables of the report are for the calls of a real calculation: the electron repulsion integrals of a water dimer in the
+basis set cc-pV5Z, with their orders and arguments in the proportions in which they occur ([Calls of a
+molecule](measuring.md#calls-of-a-molecule)). They are measured twice, quartet by quartet, as a program does that computes one
+integral after the other, and with 64 arguments of the same order together. On a CUDA device, the arguments of one order
+are computed together, and the line *all calls* adds up the orders in their proportions.
 
 On a CUDA device:
 
@@ -26,14 +32,15 @@ This writes `report-cuda.md` and so on into the same folder.
 | Name in the report | What it is | Highest order |
 | --- | --- | --- |
 | boys, … | this library: the function table, and the fits with the default settings | 32 |
-| FABO | [FABO](https://github.com/LXYan2333/fabo), on the CPU and on CUDA devices | 24 |
-| Vikhamar-Sandberg | the method of Vikhamar-Sandberg and Repisky, J. Chem. Phys. 164, 154111 (2026), as written by the authors of FABO | 24 on the CPU, 12 on CUDA |
-| Laikov | the method of Laikov, [J. Chem. Phys. 162 (2025)](https://doi.org/10.1063/5.0275063), as written by the authors of FABO | 24 |
+| FABO | [FABO](https://github.com/LXYan2333/fabo) ([Yan, Wu, Su, 2026](https://arxiv.org/abs/2611.32943)), on the CPU and on CUDA devices | 24 |
+| Vikhamar-Sandberg | the method of Vikhamar-Sandberg and Repisky, [J. Chem. Phys. 164, 154111 (2026)](https://doi.org/10.1063/5.0316073), as written by the authors of FABO | 24 on the CPU, 12 on CUDA |
+| Laikov | the method of Laikov, [J. Chem. Phys. 163, 024104 (2025)](https://doi.org/10.1063/5.0275063), as written by the authors of FABO | 24 |
 | Libint 2, Libint 2 Taylor | the two evaluators of [Libint](https://github.com/evaleev/libint); the first is its default | 32 |
-| libcint | the function `gamma_inc_like` of [libcint](https://github.com/sunqm/libcint) | 32 |
+| libcint | the function `gamma_inc_like` of [libcint](https://github.com/sunqm/libcint) ([Sun, 2015](https://doi.org/10.1002/jcc.23981)) | 32 |
+| LibintX | the Chebyshev interpolation of [LibintX](https://github.com/ValeevGroup/LibintX) ([Asadchev, Valeev, 2024](https://doi.org/10.1063/5.0217001)), on the CPU | 32 |
 
 The versions are fixed at the top of the script, and the report names them. So two runs, months apart, compare the
-same programs. To compare a newer version, change the commit there.
+same programs. To compare a newer version, change the commit there. [References](references.md) has the full titles.
 
 ## Settings
 
@@ -44,12 +51,12 @@ same programs. To compare a newer version, change the commit there.
 | only some libraries | `--libraries fabo,libint2` |
 | more reliable times | `--seconds 600`, and `--cpu 2` to stay on one core |
 | CPU: other numbers of x in one call | `--count 64` |
-| CPU: the calls of your own program | `--calls-file calls.txt` |
+| the calls of your own program or molecule instead of the water dimer | `--calls-file calls.txt`, on the CPU also several times for several files |
 | CPU: another compiler, other options | `--cxx g++-14 --cc gcc-14 --flags "-O3 -march=x86-64-v3 -maes -mpclmul"` |
 | CUDA: another compiler, other options | `--nvcc /path/to/nvcc --cuda-flags=-arch=sm_90` |
 
 The file of calls is the one of the [option probe](measuring.md#calls-of-an-application) with an order on every line: `order x`, and
-an empty line after each call. Each call has one order here. FABO needs the instructions of `-maes -mpclmul`
+an empty line after each call. Each call has one order here. `tools/molecule_calls.py` writes such a file for any molecule and basis set. FABO needs the instructions of `-maes -mpclmul`
 on the CPU, which `-march=native` includes.
 
 `--help` lists them all.
@@ -91,8 +98,13 @@ A type with another name than `Mine` is given as `--mine other_library.hpp:TheNa
   the other way round.
 - **Compare errors together with times.** This library promises a small *relative* error for every order. Some of
   the others promise a small *absolute* error, which is less work, and lose digits where F_n(x) is small: at high
-  orders and large x. Whether you need them depends on your integrals. The report shows both errors.
+  orders and large x. The report shows both errors, and the errors in integrals of L derivatives, where a loss of digits has
+  its effect ([Accuracy of integrals](accuracy.md#accuracy-of-integrals)).
+- **LibintX** has one table for the orders 0 to 8 and one for all orders, and the calls of a file use the second one. The
+  comparison on a CUDA device does not include it.
+- **libcint** computes order 1 with a division by x, so its error has no limit as x goes to 0. The calls of a molecule contain
+  x of about 1e-30, which come from rounding. libcint itself treats small x separately before it calls this function.
 - **All methods are compiled into the loop** where their authors allow it. The orders are known when compiling,
-  except in the tables for `--calls-file`.
+  except in the tables for the calls of a molecule or a program on the CPU.
 - **The times are not those of your program.** There, the integrals around the Boys function also need the caches.
   For the choice of an option within this library, the probe can imitate that (`--other-data`).
