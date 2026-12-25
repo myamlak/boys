@@ -26,7 +26,7 @@ constexpr std::size_t kPerRange = 8192;
 constexpr std::size_t kIntegrals = 1024;
 #else
 constexpr std::size_t kPerRange = 1024;
-constexpr std::size_t kIntegrals = 64;
+constexpr std::size_t kIntegrals = 256;
 #endif
 
 // The error of an integral is at most the error of the F_n times the amplification. For that it
