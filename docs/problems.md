@@ -34,7 +34,8 @@ R². Set it to 0. These assertions are in `Single`, `AllOrders` and the per-argu
 `FixedN` and `AllN` with `ByOrder` do not assert. `boys/checked.hpp` returns a status in every case.
 
 **CUDA: undefined `requires`, `consteval` or `std::same_as`**
-Compile the `.cu` files as C++20: `-std=c++20`, or `CMAKE_CUDA_STANDARD 20`. You need CUDA 12 or newer.
+Compile the `.cu` files as C++20: `-std=c++20`, or `CMAKE_CUDA_STANDARD 20`, and pass `--expt-relaxed-constexpr` to nvcc.
+You need CUDA 12 or newer.
 
 **CUDA with Visual Studio: errors in macros**
 Add `-Xcompiler=/Zc:preprocessor`.

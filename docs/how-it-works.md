@@ -33,7 +33,8 @@ order 8. All options do this.
 With `Digits::kMost` it carries along what each rounding leaves out, with the exact products and sums of
 [Dekker (1971)](https://doi.org/10.1007/BF01397083). In double precision that keeps every x within
 3.6·10⁻¹⁶ and takes several times as long. In single precision on a CUDA device there is one way, and `Digits` changes
-nothing. On the CPU in single precision `kMost` uses all six corrections for every x.
+nothing. On the CPU in single precision `kMost` uses all six corrections for every x below 106, and carries the
+roundings along from 106 on.
 
 ## Vectorization over arguments
 
@@ -56,12 +57,14 @@ intervals. They agree with the function at the Chebyshev points of the interval,
 For high orders the fit is made for exp(x) F_n(x), which changes much less within an interval. So the error
 is small relative to F_n(x) even where that value is tiny.
 
-With `Pack::kArguments` and `kNarrow` or `kCoarsest` only the highest order comes from its fit. The others follow from
+With `Pack::kArguments` and `kNarrow` or `kCoarsest` the highest order of each block comes from its fit. The others
+follow from
 
 F_(n−1)(x) = (2x F_n(x) + exp(−x)) / (2n − 1).
 
-Both terms are positive, so errors do not grow. Upwards they would grow for small x ([Gautschi, 1967](https://doi.org/10.1137/1009002)). In double precision and on the CPU the library starts again from a fit
-after 16 steps. In single precision on a CUDA device it carries the roundings along to order 32.
+Both terms are positive, so errors do not grow. Upwards they would grow for small x ([Gautschi, 1967](https://doi.org/10.1137/1009002)). A block has at most 17 orders. In double precision and on the CPU the
+library starts again from a fit after 16 steps. In single precision on a CUDA device it carries the roundings along to
+order 32.
 
 The options differ in where the time goes: long polynomials with small tables, or short ones with large tables; a
 recursion with an exponential, or a fit for each order.

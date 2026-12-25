@@ -85,9 +85,9 @@ boys::AllOrders<8, boys::MostDigits>(250.0, f);
 ```
 
 In double precision it is the same as the default below 106. From 106 on it carries every rounding error along, and it
-takes several times as long. On the CPU in single precision it uses all six corrections for every x, about twice as
-long as the default. On a CUDA device single precision has one way, and `MostDigits` is the same as the default. Its
-bounds are in the last line of the first table and in the single-precision table above.
+takes several times as long. On the CPU in single precision it uses all six corrections for every x below 106, about
+twice as long as the default there, and carries the roundings along from 106 on. On a CUDA device single precision has
+one way, and `MostDigits` is the same as the default. Its bounds are in the last line of the first table above.
 
 ## How the accuracy is determined
 
@@ -145,7 +145,7 @@ use `-use_fast_math`, `-ftz=true`, `-prec-div=false` or `-prec-sqrt=false`.
 
 ## Reproducibility
 
-The last digit can differ between platforms and functions. A processor with a fused multiply-add rounds once where another one rounds twice, and calls for many
+The last digit can differ between platforms and calls. A processor with a fused multiply-add rounds once where another one rounds twice, and calls for many
 x add up in another sequence than calls for one x. The bound always holds.
 
 ## Accuracy of integrals
@@ -156,7 +156,7 @@ four f functions L = 12), the factor is at most
 
 | L | 2 | 4 | 6 | 8 | 10 | 12 | 14 | 16 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| largest amplification | 3 | 16 | 76 | 370 | 1900 | 9800 | 5·10⁴ | 3·10⁵ |
+| largest amplification | 3 | 16 | 76 | 380 | 2000 | 1.1·10⁴ | 5.3·10⁴ | 3.1·10⁵ |
 
 **This is a property of the integral and not of a method.** Exact values, rounded to double precision, are amplified, too.
 A method is good enough if it does not add much to that. The relative guarantee of this library makes sure of it: an error
@@ -193,6 +193,7 @@ The numbers can be measured for any option or method, also your own:
 
 ```cpp
 #include <boys/accuracy.hpp>
+#include <cstdio>
 
 const auto report = boys::accuracy::OfIntegrals<boys::FunctionTable, double>();
 std::printf("%s", report.Text().c_str());

@@ -25,7 +25,8 @@ On a CUDA device:
 python3 tools/compare_libraries.py --into ../boys-comparison --cuda --nvcc /usr/local/cuda/bin/nvcc
 ```
 
-This writes `report-cuda.md` and so on into the same folder.
+This writes `report-cuda.md` and so on into the same folder. On a CUDA device the errors are reported for the ranges
+of x, not for the calls of a molecule.
 
 ## Libraries and methods
 
@@ -57,7 +58,7 @@ same programs. To compare a newer version, change the commit there. [References]
 
 The file of calls is the one of the [option probe](measuring.md#calls-of-an-application) with an order on every line: `order x`, and
 an empty line after each call. Each call has one order here. `tools/molecule_calls.py` writes such a file for any molecule and basis set. FABO needs the instructions of `-maes -mpclmul`
-on the CPU, which `-march=native` includes.
+on the CPU, which `-march=native` includes on processors that have them.
 
 `--help` lists them all.
 

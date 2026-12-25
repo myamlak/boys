@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <limits>
 #include <map>
 #include <random>
 #include <sstream>
@@ -182,9 +183,13 @@ void One(const std::string& range,
             const boys::reference::Pair f = expected.exact[i].f[n];
             double error = boys::reference::Error(host[i], f);
             error = error >= 0.0 ? error : INFINITY;
-            absolute = std::max(absolute, error * f.high);
 
-            if (f.high >= 2.3e-308 && error > relative)
+            if (f.high > 0.0)
+            {
+                absolute = std::max(absolute, error * f.high);
+            }
+
+            if (f.high >= (std::numeric_limits<double>::min)() && error > relative)
             {
                 relative = error;
                 order = static_cast<int>(n);
@@ -259,7 +264,7 @@ void ForEachOrder(std::integer_sequence<int, kOrders...>, const Visit& visit) {
 // compare_cuda SECONDS RANGES [NAME FILE]: how long for each kernel, the ranges as 0-32,32-106, and
 // a file of calls, whose orders are compare::FileOrders.
 int main(int count, char** values) {
-    if (count < 3)
+    if (count != 3 && count != 5)
     {
         std::fputs("tools/compare_libraries.py runs this program\n", stderr);
         return 2;
@@ -306,20 +311,52 @@ int main(int count, char** values) {
         });
     }
 
-    if (count > 4)
+    if (count == 5)
     {
         std::map<int, std::vector<double>> calls;
         std::ifstream in(values[4]);
+
+        if (!in)
+        {
+            std::fprintf(stderr, "there is no file %s\n", values[4]);
+            return 2;
+        }
+
         int order = 0;
         double value = 0.0;
 
         while (in >> order >> value)
         {
+            if (order < 0 || order > boys::kMaxOrder || !std::isfinite(value) || value < 0.0)
+            {
+                std::fprintf(
+                    stderr,
+                    "%s has a call that is not \"order x\" with an order from 0 to %d and x >= 0\n",
+                    values[4],
+                    boys::kMaxOrder);
+                return 2;
+            }
+
             calls[order].push_back(value);
         }
 
+        if (!in.eof() || calls.empty())
+        {
+            std::fprintf(
+                stderr, "%s has a line that is not \"order x\" or has no calls\n", values[4]);
+            return 2;
+        }
+
         ForEachOrder(compare::FileOrders{}, [&]<int kOrder>() {
-            OfProgram<kOrder>(values[3], calls.at(kOrder), x, out, std::atof(values[1]));
+            const auto found = calls.find(kOrder);
+
+            if (found == calls.end())
+            {
+                std::fprintf(stderr, "%s has no calls of order %d\n", values[4], kOrder);
+                std::exit(2);
+            }
+
+            OfProgram<kOrder>(values[3], found->second, x, out, std::atof(values[1]));
         });
     }
 

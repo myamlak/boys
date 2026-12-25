@@ -26,7 +26,8 @@ cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target boys_compiled
 ```
 
-Add `-DBUILD_SHARED_LIBS=ON` for a shared library (`.so`, `.dll`), as Python needs it.
+Add `-DBUILD_SHARED_LIBS=ON` for a shared library (`.so`, `.dll`), as Python needs it. With the Visual Studio generator
+add `--config Release` to `cmake --build`.
 
 ## C++
 

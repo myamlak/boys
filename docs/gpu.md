@@ -52,7 +52,7 @@ programs: in the next call that waits for the device.
 With CMake link `boys::boys` and compile your `.cu` files as C++20. By hand:
 
 ```
-nvcc -std=c++20 -O3 -I boys/include my_program.cu
+nvcc -std=c++20 -O3 --expt-relaxed-constexpr -I boys/include my_program.cu
 ```
 
 With Visual Studio as the host compiler add `-Xcompiler=/Zc:preprocessor`. Do not use `-use_fast_math`, `-ftz=true`,
@@ -81,4 +81,6 @@ cmake --build build --target cuda_0 cuda_1 cuda_2
 ctest --test-dir build -R cuda_ --output-on-failure
 ```
 
-compare every option and every call with values of 28 digits on the device.
+With the Visual Studio generator, add `--config Release` to `cmake --build` and `-C Release` to `ctest`.
+
+They compare every option and every call with values of 28 digits on the device.

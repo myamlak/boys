@@ -9,7 +9,8 @@
 /// \endcode
 /// Any other function, such as one of another library, goes through \c OfFunction. The errors are
 /// relative to F_n(x) itself and come from comparing with boys/reference.hpp. A measured error is
-/// not a proof: it is the largest of those met.
+/// not a proof: it is the largest of those met. \c OfIntegrals and \c OfIntegralsWith measure how
+/// the errors act in Hermite integrals.
 
 #include "boys/boys.hpp"
 #include "boys/reference.hpp"
@@ -195,9 +196,10 @@ struct Settings {
 /// How the errors of a method act in integrals.
 ///
 /// Coulomb integrals are sums of Hermite integrals, the derivatives of F_0(|r|^2) with respect to
-/// the three components of r. One with L derivatives combines F_n with n from L/2 to L, and its
-/// terms can be much larger than their sum. Small errors of the F_n are then amplified. This
-/// happens with exact values, too, once they are rounded to the type, so both errors are given.
+/// the three components of r. One with L derivatives combines F_n with n from (L + 1) / 2 to L,
+/// and its terms can be much larger than their sum. Small errors of the F_n are then amplified.
+/// This happens with exact values, too, once they are rounded to the type, so both errors are
+/// given.
 struct IntegralReport {
     /// The largest errors for one number of derivatives in one range.
     struct Part {
@@ -211,13 +213,18 @@ struct IntegralReport {
 
     std::vector<Part> parts; ///< one for each range and number of derivatives
 
-    /// The largest ratio of \c error to \c rounded.
+    /// The largest ratio of the largest error in a part to the largest rounding error there.
     double Worst() const {
         double worst = 0.0;
 
         for (const Part& part : parts)
         {
-            worst = (std::max)(worst, part.error / part.rounded);
+            const double ratio =
+                part.rounded > 0.0
+                    ? part.error / part.rounded
+                    : (part.error > 0.0 ? std::numeric_limits<double>::infinity() : 0.0);
+            worst = (std::max)(worst,
+                               std::isnan(ratio) ? std::numeric_limits<double>::infinity() : ratio);
         }
 
         return worst;
@@ -317,7 +324,7 @@ public:
     }
 
     /// The largest size of the sum over the angles, and of the sum of the sizes of its terms.
-    /// `f(n)` is F_n or its error.
+    /// `f(n)` is F_n or its error. Both are infinite if a term is not finite.
     template <typename Values> void Largest(double x, const Values& f, double& sum, double& sizes) {
         const double root = std::sqrt(x);
         sum = 0.0;
@@ -332,9 +339,26 @@ public:
 
             for (int k = L_ / 2; k >= 0; --k)
             {
-                const double term = factor_[k] * power * f(L_ - k);
+                const double value = f(L_ - k);
+                const double term = factor_[k] * power * value;
+
+                if (!std::isfinite(term))
+                {
+                    sum = std::numeric_limits<double>::infinity();
+                    sizes = sum;
+                    return;
+                }
+
                 all += term;
                 size += std::fabs(term);
+
+                if (!std::isfinite(all) || !std::isfinite(size))
+                {
+                    sum = std::numeric_limits<double>::infinity();
+                    sizes = sum;
+                    return;
+                }
+
                 power *= r * r;
             }
 
@@ -457,7 +481,7 @@ template <typename Choice, Value T> Report Of(const Settings& settings = {}) {
 
 /// The errors that the values of a method cause in Hermite integrals, for a function as in
 /// \c OfFunction. The sums themselves are taken as exact. Arguments at which an F_n is not a normal
-/// number are left out.
+/// number, or the largest integral is zero, are left out.
 ///
 /// Compare \c error with \c rounded: if they are alike, a more accurate method gains nothing.
 template <Value T, typename Function>
@@ -500,31 +524,56 @@ IntegralReport OfIntegralsWith(const Function& function, const IntegralSettings&
                     continue;
                 }
 
+                const double x = static_cast<double>(s.x[i]);
+                double largest = 0.0;
+                double sizes = 0.0;
+                hermite.Largest(x, [&](int n) { return f[n].high; }, largest, sizes);
+
+                if (!(largest > 0.0) || !std::isfinite(largest))
+                {
+                    continue; // an odd derivative at x = 0 is zero
+                }
+
                 T out[kRow];
                 function(L, s.x[i], out);
                 const auto error = [&](T value, int n) {
                     return (static_cast<double>(value) - f[n].high) - f[n].low;
                 };
-                const double x = static_cast<double>(s.x[i]);
-                double largest = 0.0;
-                double sizes = 0.0;
-                double wrong = 0.0;
+                bool finite = true;
+
+                for (int n = 0; n <= L; ++n)
+                {
+                    finite = finite && std::isfinite(static_cast<double>(out[n]));
+                }
+
+                double wrong = std::numeric_limits<double>::infinity();
                 double rounded = 0.0;
                 double unused = 0.0;
-                hermite.Largest(x, [&](int n) { return f[n].high; }, largest, sizes);
-                hermite.Largest(x, [&](int n) { return error(out[n], n); }, wrong, unused);
+
+                if (finite)
+                {
+                    hermite.Largest(x, [&](int n) { return error(out[n], n); }, wrong, unused);
+                }
+
                 hermite.Largest(
                     x, [&](int n) { return error(static_cast<T>(f[n].high), n); }, rounded, unused);
                 wrong /= largest;
+                rounded /= largest;
+                sizes /= largest;
 
                 if (!(wrong <= part.error)) // also if a value was not a number
                 {
-                    part.error = wrong;
+                    part.error =
+                        std::isnan(wrong) ? std::numeric_limits<double>::infinity() : wrong;
                     part.x = x;
                 }
 
-                part.rounded = (std::max)(part.rounded, rounded / largest);
-                part.amplification = (std::max)(part.amplification, sizes / largest);
+                part.rounded = (std::max)(
+                    part.rounded,
+                    std::isnan(rounded) ? std::numeric_limits<double>::infinity() : rounded);
+                part.amplification =
+                    (std::max)(part.amplification,
+                               std::isnan(sizes) ? std::numeric_limits<double>::infinity() : sizes);
             }
 
             report.parts.push_back(part);

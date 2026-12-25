@@ -64,7 +64,7 @@ template <> struct boys::DefaultOption<boys::Target::kCpu, double, boys::Call::k
 | | `kCoarsest` | intervals of 2: about 60 kB in double precision, long polynomials |
 | `Scheme` | `kHorner`, `kSplitClenshaw` | how a polynomial is computed |
 | `Pack` | `kOrders` | a vector register holds several orders of one x; each comes from its own fit |
-| | `kArguments` | it holds several x. With `kNarrow` and `kCoarsest` the highest order comes from its fit and the others from the recursion; with `kUniform` each order comes from its own fit |
+| | `kArguments` | it holds several x. With `kNarrow` and `kCoarsest` the highest order of each block comes from its fit and the others from the recursion. A new block starts after 16 steps in double precision and on the CPU. With `kUniform` each order comes from its own fit |
 | `Division` | `kExact`, `kReciprocal`, `kRefinedReciprocal` | how the recursion divides |
 | `Exponential` | `kFast`, `kLibrary` | how exp(−x) is computed |
 | `Digits` | `kGuaranteed` | no more work than the guarantee needs |

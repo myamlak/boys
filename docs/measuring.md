@@ -26,7 +26,8 @@ cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_BUILD_TESTS=OFF -DBOYS_
 cmake --build build --parallel --target boys_probe
 ```
 
-With the generator for Visual Studio add `--config Release` to the last line.
+With the generator for Visual Studio add `--config Release` to the `cmake --build` line and use
+`build/probe/Release/boys_probe.exe` wherever `build/probe/boys_probe` appears below.
 
 **2. Run.** It takes half a minute. No other program should run at the same time.
 
@@ -125,9 +126,9 @@ It prints them, here for a water dimer in the basis set cc-pV5Z ([Dunning, 1989]
 
 ```
 order       0     1     2     3     4     5     6     7     8     9    10    11    12  ...
-%         7.5   7.6  11.5  13.4  14.3  13.2  11.2   8.0   5.7   3.6   2.1   1.0   0.5  ...
+%         4.3   7.9  11.8  15.1  14.6  13.4  11.1   8.4   5.7   3.6   2.1   1.1   0.5  ...
 x from       0  0.001      1     12     32    106   1000
-%          5.1   13.3   31.7   14.6   18.4   14.2    2.8
+%          4.4   13.1   31.5   15.7   19.4   13.6    2.4
 ```
 
 | Effect | Setting |
@@ -200,7 +201,8 @@ highest order, the ranges and the number of arguments.
 `boys::accuracy::OfIntegrals<boys::FunctionTable, double>()` measures what these errors do in integrals, where they can be
 amplified: [Accuracy of integrals](accuracy.md#accuracy-of-integrals).
 
-The tests do both for every option. This prints one line for each option, with a column for each range of x:
+The tests do both for every option. This prints one line for each option, with a column for each range of x and one
+for the errors of integrals relative to rounding:
 
 ```
 cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release
@@ -208,7 +210,8 @@ cmake --build build --parallel
 ctest --test-dir build -R accuracy --verbose
 ```
 
-On a GPU, build with `-DBOYS_BUILD_CUDA=ON` and run `ctest --test-dir build -R cuda_ --verbose`.
+On a GPU, build with `-DBOYS_BUILD_CUDA=ON` and run `ctest --test-dir build -R cuda_ --verbose`. With the Visual Studio
+generator, add `-C Release` to `ctest` and `--config Release` to `cmake --build`.
 
 ## User-defined methods
 

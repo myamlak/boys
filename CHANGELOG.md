@@ -9,9 +9,9 @@ The calculations are those of 6.0.0 and give the same results to the last bit, s
 - `tools/molecule_calls.py` writes the orders and arguments that the electron repulsion integrals of a molecule
   need, for the option probe and for the comparison with other libraries. `tools/molecules/` has a water dimer
   with the basis set cc-pV5Z, and benzene with cc-pVDZ.
-- `tools/compare_libraries.py` measures the calls of the water dimer by default, on the CPU and on a CUDA device,
-  and reports the errors for them. `--calls-file` works with `--cuda`, too. On
-  the CPU it can be given several times, for several files.
+- `tools/compare_libraries.py` measures the calls of the water dimer by default, on the CPU and on a CUDA device.
+  On the CPU it reports the errors for them. `--calls-file` works with `--cuda`, too. On the CPU it can be given
+  several times, for several files.
 - The comparison on the CPU includes LibintX, and shows what the errors of each library do in integrals.
 - `boys::accuracy::OfIntegrals` measures how the errors of an option or of your own method act in Coulomb integrals. The
   tests do it for every option. [Accuracy](docs/accuracy.md#accuracy-of-integrals) has the results.

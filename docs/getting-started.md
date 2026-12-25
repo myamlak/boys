@@ -37,7 +37,7 @@ A project that includes the library in this way gets the headers only. Tests, ex
 **Installed**, for use by several projects:
 
 ```
-cmake -S boys -B build -DCMAKE_INSTALL_PREFIX=/path/to/prefix -DBOYS_BUILD_TESTS=OFF -DBOYS_BUILD_PROBE=OFF
+cmake -S boys -B build -DCMAKE_INSTALL_PREFIX=/path/to/prefix -DBOYS_BUILD_TESTS=OFF -DBOYS_BUILD_PROBE=OFF -DBOYS_BUILD_EXAMPLES=OFF -DBOYS_BUILD_COMPILED=OFF
 cmake --build build
 cmake --install build
 ```
@@ -49,6 +49,9 @@ target_link_libraries(my_program PRIVATE boys::boys)
 
 The project finds it with `cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/prefix`.
 
+With the Visual Studio generator, add `--config Release` to `cmake --build` and `-C Release` to `ctest`. The programs are
+in a `Release` subfolder.
+
 ## Compiler options
 
 The library runs on x86-64 and on 64-bit ARM, and as plain C++ on other processors ([Supported
@@ -56,10 +59,10 @@ platforms](../README.md#supported-platforms)).
 
 | Processor | Compiler | For the local machine | For a binary that others run |
 | --- | --- | --- | --- |
-| x86-64 (Intel, AMD) | GCC, Clang | `-O3 -march=native` | `-O3 -march=x86-64-v3` (most processors since about 2015) |
-| | Visual C++ | `/O2 /arch:AVX2` or `/arch:AVX512` | `/O2 /arch:AVX2` |
-| 64-bit ARM | GCC, Clang | `-O3 -mcpu=native` | `-O3`: every 64-bit ARM processor has NEON |
-| | Visual C++ | `/O2` | `/O2` |
+| x86-64 (Intel, AMD) | GCC, Clang | `-std=c++20 -O3 -march=native` | `-std=c++20 -O3 -march=x86-64-v3` (most processors since about 2015) |
+| | Visual C++ | `/std:c++20 /O2 /arch:AVX2` or `/arch:AVX512` | `/std:c++20 /O2 /arch:AVX2` |
+| 64-bit ARM | GCC, Clang | `-std=c++20 -O3 -mcpu=native` | `-std=c++20 -O3`: every 64-bit ARM processor has NEON |
+| | Visual C++ | `/std:c++20 /O2` | `/std:c++20 /O2` |
 
 On x86-64 the library is slower without the second option, but equally accurate. On ARM it is always vectorized.
 

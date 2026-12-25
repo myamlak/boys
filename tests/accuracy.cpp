@@ -7,9 +7,11 @@
 
 #include <boys/accuracy.hpp>
 #include <boys/boys.hpp>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <initializer_list>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -43,6 +45,44 @@ template <typename Option, typename T> bool Integrals() {
     }
 
     std::printf(" %8.1f%s", report.Worst(), good ? "" : " FAIL");
+
+    if (!good)
+    {
+        std::printf("\n%s", report.Text().c_str());
+    }
+
+    return good;
+}
+
+bool IntegralChecks() {
+    bool good = true;
+    accuracy::IntegralSettings odd;
+    odd.count = 16;
+    odd.derivatives = {1, 3, 5, 32};
+    const accuracy::IntegralReport report = accuracy::OfIntegrals<boys::FunctionTable, double>(odd);
+
+    for (const auto& part : report.parts)
+    {
+        good = good && std::isfinite(part.error) && std::isfinite(part.rounded) &&
+               std::isfinite(part.amplification);
+    }
+
+    good = good && std::isfinite(report.Worst());
+    accuracy::IntegralSettings bad;
+    bad.count = 16;
+    bad.derivatives = {4};
+    const auto nonfinite = [&](double value) {
+        return accuracy::OfIntegralsWith<double>(
+            [value](int nmax, double, double* out) {
+                for (int n = 0; n <= nmax; ++n)
+                {
+                    out[n] = value;
+                }
+            },
+            bad);
+    };
+    good = good && std::isinf(nonfinite(std::numeric_limits<double>::quiet_NaN()).Worst()) &&
+           std::isinf(nonfinite(std::numeric_limits<double>::infinity()).Worst());
     return good;
 }
 
@@ -199,8 +239,15 @@ int main() {
         return support::kSkipped;
     }
 
+    const bool checks = IntegralChecks();
+
+    if (!checks)
+    {
+        std::puts("integral reporting: FAIL");
+    }
+
     const bool fp64 = Run<double>();
     const bool fp32 = Run<float>();
-    std::puts(fp64 && fp32 ? "PASS" : "FAIL");
-    return fp64 && fp32 ? 0 : 1;
+    std::puts(checks && fp64 && fp32 ? "PASS" : "FAIL");
+    return checks && fp64 && fp32 ? 0 : 1;
 }

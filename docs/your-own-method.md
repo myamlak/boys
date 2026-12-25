@@ -90,6 +90,9 @@ cmake --build build --target boys_probe
 build/probe/boys_probe --all
 ```
 
+With the Visual Studio generator add `--config Release` to `cmake --build` and run
+`build/probe/Release/boys_probe.exe --all`.
+
 The probe measures it beside all options, with all the settings of [Measuring](measuring.md). If it
 wins, `--write` makes it the default. For that the header has to include `boys/own_method.hpp` and not
 `boys/boys.hpp`, and has to be on your include path.

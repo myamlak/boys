@@ -11,6 +11,7 @@ into one program with the same compiler options, runs it, and writes there
     report.md      tables of the times and errors, with the machine, the compiler and the versions
     times.csv      one line for each time
     errors.csv     one line for each error
+    integrals.csv  the errors in integrals, on the CPU
 
 (report-cuda.md and so on for a CUDA device). No other library becomes a part of this repository.
 The first tables are for the calls of a real calculation, those of tools/molecule_calls.py if no other file is
@@ -23,6 +24,7 @@ import argparse
 import concurrent.futures
 import csv
 import datetime
+import math
 import os
 import pathlib
 import platform
@@ -234,15 +236,38 @@ def table(head, rows):
 
 
 def molecule_files(into, cuda):
-    """Two files with the calls of the water dimer: [(name, file), ...]. A device needs only one of them."""
+    """Two files with the calls of the water dimer. A device needs only the collected one."""
     where = into / "calls"
     where.mkdir(exist_ok=True)
+    if cuda:
+        path = where / "collected.txt"
+        run(sys.executable, REPO / "tools" / "molecule_calls.py", "--write", path, "--together", "64")
+        return [("water dimer", path)]
     files = []
     for name, more in (("water dimer, 64 together", ["--together", "64"]), ("water dimer, quartet by quartet", [])):
         path = where / ("collected.txt" if more else "quartets.txt")
         run(sys.executable, REPO / "tools" / "molecule_calls.py", "--write", path, *more)
-        files.append(("water dimer" if cuda else name, path))
-    return files[:1] if cuda else files
+        files.append((name, path))
+    return files
+
+
+def check_calls(path, parser):
+    """Fails unless the file has lines "order x" with order from 0 to 32 and a finite x >= 0."""
+    count = 0
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        words = line.split()
+        try:
+            order = int(words[0])
+            x = float(words[1])
+        except (ValueError, IndexError):
+            parser.error(f"{path}:{number} is not \"order x\"")
+        if len(words) != 2 or not 0 <= order <= 32 or not math.isfinite(x) or x < 0.0:
+            parser.error(f"{path}:{number} is not \"order x\" with an order from 0 to 32 and x >= 0")
+        count += 1
+    if count == 0:
+        parser.error(f"{path} has no calls")
 
 
 def shares(path):
@@ -431,6 +456,7 @@ def main():
     for path in arguments.calls_file:
         if not path.is_file():
             parser.error(f"there is no file {path}")
+        check_calls(path, parser)
     if arguments.cuda and len(arguments.calls_file) > 1:
         parser.error("--cuda takes one --calls-file")
     if len({path.stem for path in arguments.calls_file}) < len(arguments.calls_file):

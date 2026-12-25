@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <limits>
 #include <random>
 #include <sstream>
 
@@ -109,9 +110,13 @@ template <typename Method> void ErrorsOf(const Work& work) {
                 {
                     double error = boys::reference::Error(value, exact.f[n]);
                     error = error >= 0.0 ? error : INFINITY; // not a number
-                    absolute = std::max(absolute, error * exact.f[n].high);
 
-                    if (exact.f[n].high >= 2.3e-308 && error > relative)
+                    if (exact.f[n].high > 0.0)
+                    {
+                        absolute = std::max(absolute, error * exact.f[n].high);
+                    }
+
+                    if (exact.f[n].high >= (std::numeric_limits<double>::min)() && error > relative)
                     {
                         relative = error;
                         order = n;

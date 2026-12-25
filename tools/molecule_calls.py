@@ -33,16 +33,34 @@ SEED = 20261225
 def read_molecule(path):
     """The atoms of an xyz file: (symbol, position in bohr)."""
     lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines:
+        sys.exit(f"{path} is empty")
+    try:
+        count = int(lines[0].strip())
+    except ValueError:
+        sys.exit(f"{path}: the first line is not an atom count")
+    if count < 1 or len(lines) < 2 + count:
+        sys.exit(f"{path}: the declared atom count does not match the coordinates")
     atoms = []
-    for line in lines[2:2 + int(lines[0])]:
-        symbol, *position = line.split()[:4]
-        atoms.append((symbol.capitalize(), tuple(float(each) / BOHR for each in position)))
+    for line in lines[2:2 + count]:
+        fields = line.split()
+        if len(fields) < 4:
+            sys.exit(f"{path}: \"{line}\" is not an atom and three coordinates")
+        symbol, *position = fields[:4]
+        try:
+            atoms.append((symbol.capitalize(), tuple(float(each) / BOHR for each in position)))
+        except ValueError:
+            sys.exit(f"{path}: \"{line}\" has a coordinate that is not a number")
     return atoms
 
 
 def read_basis(path):
     """{symbol: [(angular momentum, [(exponent, coefficient), ...]), ...]}"""
-    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip() and line[0] != "!"]
+    lines = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        text = line.strip()
+        if text and not text.startswith("!"):
+            lines.append(text)
     basis = {}
     shells = None
     at = 0
@@ -54,7 +72,13 @@ def read_basis(path):
         elif shells is None:
             shells = basis.setdefault(words[0].lstrip("-").capitalize(), [])
         else:
+            if len(words) < 2:
+                sys.exit(f"{path}: \"{lines[at - 1]}\" is not a shell header")
             kinds, count = words[0].upper(), int(words[1])
+            if len(words) > 2 and float(words[2]) != 1.0:
+                sys.exit(f"{path}: shell scale factors other than 1.00 are not supported")
+            if len(lines) - at < count:
+                sys.exit(f"{path}: a shell has fewer rows than its count")
             rows = [[float(each.upper().replace("D", "E")) for each in line.split()] for line in lines[at:at + count]]
             at += count
             for column, kind in enumerate(kinds, 1):  # SP stands for two shells with the same exponents
@@ -89,7 +113,8 @@ def shell_pairs(atoms, basis, least):
                             * (a / p * distance + math.sqrt(lb / (2.0 * p))) ** lb)
                     if size > least:
                         products.append((p, tuple((a * u + b * v) / p for u, v in zip(at_a, at_b)), size))
-            pairs.append((la + lb, products))
+            if products:
+                pairs.append((la + lb, products))
     return pairs
 
 
@@ -110,14 +135,20 @@ def calls(pairs, count, threshold):
     """(order, arguments) of random shell quartets, until there are count arguments."""
     rng = random.Random(SEED)
     total = 0
+    empty = 0
     while total < count:
         i, j = int(rng.random() * len(pairs)), int(rng.random() * len(pairs))
-        if i < j or (i == j and rng.random() < 0.5):  # each quartet once, and all with the same probability
+        if i > j:  # each unordered pair once, and all with the same probability
             continue
         x = quartet_calls(pairs[i][1], pairs[j][1], threshold)
         if x:
+            empty = 0
             total += len(x)
             yield pairs[i][0] + pairs[j][0], x
+        else:
+            empty += 1
+            if empty > 10000 and total == 0:
+                sys.exit("no shell quartet contributes above --threshold; lower it")
 
 
 def collected(quartets, together):
@@ -154,12 +185,17 @@ def main():
     add("--basis", type=pathlib.Path, default=HERE / "molecules" / "cc-pv5z.gbs", help="a basis set in the format of Gaussian")
     add("--count", type=int, default=100000, help="the number of arguments (default %(default)s)")
     add("--together", type=int, metavar="N", help="N arguments of the same order in each call, as in a program that collects "
-        "them. Without it, a call has the arguments of one shell quartet")
-    add("--threshold", type=float, default=1e-12, help="contributions below it, in hartree, are left out (default %(default)s)")
+        "them; the last calls can be shorter. Without it, a call has the arguments of one shell quartet")
+    add("--threshold", type=float, default=1e-12, help="estimated contributions below it, in hartree, are left out (default "
+        "%(default)s)")
     arguments = parser.parse_args()
     if arguments.count < 1 or (arguments.together is not None and arguments.together < 1):
         parser.error("--count and --together are at least 1")
+    if not math.isfinite(arguments.threshold) or arguments.threshold <= 0.0:
+        parser.error("--threshold is a positive finite number")
     pairs = shell_pairs(read_molecule(arguments.molecule), read_basis(arguments.basis), arguments.threshold * 1e-3)
+    if not pairs:
+        parser.error("no primitive product is above the threshold; check the molecule, the basis set and --threshold")
     highest = 2 * max(order for order, _ in pairs)
     if highest > HIGHEST:
         parser.error(f"the basis set needs the order {highest}, and the library ends at {HIGHEST}")

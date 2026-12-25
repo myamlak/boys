@@ -29,6 +29,7 @@ The nucleus of finite size is a Gaussian charge of total 1. Its factor is that o
 ```cpp
 #include <boys/boys.hpp>
 #include <cmath>
+#include <cstdio>
 
 const double pi = 3.14159265358979323846;
 const double a = 0.8, b = 1.1;                 // two s functions on the z axis
@@ -50,6 +51,7 @@ Hartree-Fock energy.
 ```cpp
 #include <boys/boys.hpp>
 #include <cmath>
+#include <cstdio>
 
 const double pi = 3.14159265358979323846;
 const double p = 1.9, q = 0.7;                 // the exponents of the two products
@@ -68,6 +70,7 @@ A charge q spread out as q (p/π)^(3/2) exp(−p r²) has at the distance r the 
 ```cpp
 #include <boys/boys.hpp>
 #include <cmath>
+#include <cstdio>
 
 const double pi = 3.14159265358979323846;
 const double p = 0.8, r = 1.7;
@@ -108,6 +111,7 @@ minus the long-range one.
 ```cpp
 #include <boys/boys.hpp>
 #include <cmath>
+#include <cstdio>
 
 const double alpha = 0.9, omega = 0.33, square = 2.5;
 const double scale = omega * omega / (alpha + omega * omega);

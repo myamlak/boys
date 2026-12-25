@@ -11,12 +11,14 @@ F_n(x) = ∫₀¹ t²ⁿ exp(−x t²) dt, n = 0, …, 32, x ≥ 0,
 for programs that need integrals over Gaussian basis functions ([Boys, 1950](https://doi.org/10.1098/rspa.1950.0036)). It is a header-only library for C++20 and CUDA: add it to
 the include path and call it. It has no dependencies.
 
-- **Accurate.** Every value has a relative error of at most 10⁻¹⁴ in double and 3·10⁻⁷ in single precision. This is
-  [proved](docs/accuracy.md) for all orders and arguments, and tested on every supported platform.
-- **Fast.** The code is compiled into the calling loop and uses the vector registers of the processor. An order known
-  at compile time is a constant in it.
-- **Adjustable.** There are 55 methods with the same guarantee. A [program](docs/measuring.md) finds the fastest one for
-  your machine and your calls, and makes it the default. Your code stays the same.
+- **Accurate.** Every value where F_n(x) is a normal number has a relative error of at most 10⁻¹⁴ in double and
+  3·10⁻⁷ in single precision. This is [proved](docs/accuracy.md) for all orders and arguments, and tested in CI on
+  x86-64 and 64-bit ARM, and on a GPU before a release.
+- **Fast.** The code is compiled into the calling loop and uses the vector registers where the processor has them.
+  An order known at compile time is a constant in it.
+- **Adjustable.** There are 55 methods with the same guarantee, and `boys::MostDigits` gives more digits where it can.
+  A [program](docs/measuring.md) finds the fastest method for your machine and your calls, and makes it the default.
+  Your code stays the same.
 - **Extensible.** [Your own method](docs/your-own-method.md) can be called, tested and timed like those of the library.
 
 **Contents:** [Quick start](#quick-start) · [Supported platforms](#supported-platforms) · [How to](#how-to) ·
@@ -46,8 +48,8 @@ int main() {
 }
 ```
 
-Compile with `-O3` and the instructions of your processor: `-march=native` with GCC and Clang on x86-64, `-mcpu=native` on ARM,
-`/O2 /arch:AVX2` with Visual C++ on x86-64.
+Compile with `-std=c++20` and `-O3` plus the instructions of your processor: `-march=native` with GCC and Clang on
+x86-64, `-mcpu=native` with GCC and Clang on ARM, and `/std:c++20 /O2 /arch:AVX2` with Visual C++ on x86-64.
 
 The library also works [as a git submodule, installed, or as a copy of its headers](docs/getting-started.md#installation).
 
@@ -69,7 +71,8 @@ takes part in the tests.
 
 ### Compute many values at once
 
-Pass arrays. This is faster than a loop over calls, because every vector register is filled:
+Pass arrays. For many arguments this is faster than a loop over calls, because every vector register is filled. For
+short calls, such as one argument, a loop of `AllOrders` can be faster ([Measuring](docs/measuring.md#calls-of-a-molecule)).
 
 ```cpp
 #include <boys/boys.hpp>
@@ -98,6 +101,7 @@ centres:
 ```cpp
 #include <boys/boys.hpp>
 #include <cmath>
+#include <cstdio>
 
 const double p = 1.9, q = 0.7, R = 1.2;
 const double x = p * q / (p + q) * R * R;
@@ -115,6 +119,9 @@ cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_BUILD_TESTS=OFF -DBOYS_
 cmake --build build --parallel --target boys_probe
 build/probe/boys_probe --write boys_own_defaults.hpp
 ```
+
+With the Visual Studio generator, add `--config Release` to the build and run
+`build/probe/Release/boys_probe.exe`.
 
 This takes half a minute after the build. Configure your program with `-DBOYS_OWN_DEFAULTS=/path/to/boys_own_defaults.hpp`,
 and it uses what was the fastest. The measurement can use [the calls of your program](docs/measuring.md#calls-of-an-application)
@@ -198,8 +205,8 @@ The **[API reference](https://myamlak.github.io/boys/namespaceboys.html)** descr
 ## Citation and license
 
 Please cite the library with the first entry of [CITATION.bib](CITATION.bib). The other entries are the works its methods
-rest on and those it is compared with, listed by subject in [References](docs/references.md). The library is distributed
-under the [BSD 3-Clause License](LICENSE).
+rest on, those it is compared with, and the data and accuracy studies it uses, listed by subject in
+[References](docs/references.md). The library is distributed under the [BSD 3-Clause License](LICENSE).
 
 The repository contains no third-party code. The scripts that generate the tables and prove the bounds use python-flint.
 The comparison downloads the other libraries, each under its own license.
