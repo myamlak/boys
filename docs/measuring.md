@@ -12,7 +12,6 @@ those of an application.
 | Effect of the options on a complete loop | [measuring a loop](#a-complete-loop) |
 | Errors on the local machine, also in integrals | [error measurement](#errors) |
 | Speed and errors of a user-defined method | [user-defined methods](#user-defined-methods) |
-| Speed and errors of other libraries | [comparison](#other-libraries) |
 
 ## The option probe
 
@@ -222,15 +221,6 @@ A user-defined method ([User-defined methods](your-own-method.md)) can be measur
 - **its errors in integrals**: `boys::accuracy::OfIntegrals<MyMethod, double>()`,
 - **the errors of any other function**: `boys::accuracy::OfFunction<double>([](int nmax, double x, double* out) { ... })`,
   and `OfIntegralsWith` for those in integrals.
-
-## Other libraries
-
-```
-python3 tools/compare_libraries.py --into ../boys-comparison
-```
-
-downloads FABO, Libint, LibintX, libcint and others, and measures the times and errors of all of them in the same loops. It needs
-Linux or WSL on x86-64. [Comparison with other libraries](comparing.md) has the details.
 
 ## Reliable timings
 

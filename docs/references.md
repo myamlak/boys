@@ -1,7 +1,7 @@
 # References
 
-The methods of this library, those it is compared with, and further reading. [CITATION.bib](../CITATION.bib) has the
-entries for BibTeX, and an entry for the library itself.
+The works that this library rests on, other methods for the same function, and further reading.
+[CITATION.bib](../CITATION.bib) has the entries for BibTeX, and an entry for the library itself.
 
 ## The function and the integrals
 
@@ -36,13 +36,6 @@ entries for BibTeX, and an entry for the library itself.
 - G. Mazur, M. Makowski, R. Łazarski, *Boys function evaluation on graphical processing units*, Journal of Mathematical Chemistry 54, 2022–2047 (2016), [doi:10.1007/s10910-016-0668-x](https://doi.org/10.1007/s10910-016-0668-x): Boys function on graphics processors.
 - S. Tsuji, Y. Ito, K. Nakano, A. Kasagi, *Efficient GPU-accelerated bulk evaluation of the Boys function for quantum chemistry*, 2023 Eleventh International Symposium on Computing and Networking (CANDAR), 49–58 (2023), [doi:10.1109/candar60563.2023.00014](https://doi.org/10.1109/candar60563.2023.00014).
 - S. Tsuji, Y. Ito, K. Nakano, A. Kasagi, *GPU acceleration of the Boys function evaluation in computational quantum chemistry*, Concurrency and Computation: Practice and Experience 37, e8328 (2025), [doi:10.1002/cpe.8328](https://doi.org/10.1002/cpe.8328).
-
-## Integral libraries in the comparison
-
-- E. F. Valeev, *Libint: a library for the evaluation of molecular integrals of many-body operators over Gaussian functions*, version 2.14.1, <https://github.com/evaleev/libint>.
-- Q. Sun, *Libcint: An efficient general integral library for Gaussian basis functions*, Journal of Computational Chemistry 36, 1664–1671 (2015), [doi:10.1002/jcc.23981](https://doi.org/10.1002/jcc.23981).
-- A. Asadchev, E. F. Valeev, *3-center and 4-center 2-particle Gaussian AO integrals on modern accelerated processors*, The Journal of Chemical Physics 160, 244109 (2024), [doi:10.1063/5.0217001](https://doi.org/10.1063/5.0217001): LibintX, on graphics processors.
-- A. Asadchev, E. F. Valeev, *Implementation of McMurchie–Davidson algorithm for Gaussian AO integrals suited for SIMD processors*, The Journal of Physical Chemistry A 129, 9788–9797 (2025), [doi:10.1021/acs.jpca.5c04136](https://doi.org/10.1021/acs.jpca.5c04136): integrals in vector registers.
 
 ## Numerical methods
 

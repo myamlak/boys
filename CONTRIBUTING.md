@@ -88,7 +88,7 @@ the branch `main`. Whoever renames a job changes them there, too.
 | `src/` | the compiled library and the C interface |
 | `probe/` | the option probe, for the processor and for CUDA devices |
 | `tests/`, `examples/` | the tests, and programs for users |
-| `tools/` | the programs that write the tables and prove the bounds, and the comparison with other libraries |
+| `tools/` | the programs that write the tables, prove the bounds and check the documentation, and the calls of a molecule |
 | `docs/` | short pages that answer one question each. The README links to all of them |
 
 [Algorithms](docs/how-it-works.md) explains the methods. Read it before the code.
@@ -103,7 +103,7 @@ one register at a time, to `function_table.hpp` or `fits.hpp`. All of it is comp
 to measure its errors and to compare its speed with every option.
 
 **An option.**
-1. Add its setting to `options.hpp`, and its name to `every_option.hpp`. The tests, the probe and the comparison visit
+1. Add its setting to `options.hpp`, and its name to `every_option.hpp`. The tests and the probe visit
    every option through `ForEachOption`.
 2. Write the arithmetic in `fits.hpp` or `function_table.hpp` for one value and for `V::kWidth` values, and in
    `device.hpp`.
@@ -118,9 +118,6 @@ add its name to the sets in `CMakeLists.txt`, `tests/CMakeLists.txt` and `src/pr
 
 **A page of documentation.** One page answers one question. Link it from the README. A block of C++ that includes a
 header of the library is compiled and run by `tools/check_documentation.py`.
-
-**A library to compare with.** Add a header to `tools/compare/` like `libcint.hpp`, and its source and version to
-`tools/compare_libraries.py`. Files of other projects never become a part of this repository.
 
 ## Rules
 

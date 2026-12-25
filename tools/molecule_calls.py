@@ -12,7 +12,7 @@ This script takes shell quartets of the molecule at random, each with the same p
 for all of their combinations that are not negligible. So the file has the orders and arguments of a real
 calculation in their real proportions, and no integral program is needed.
 
-The file is for the option probe and for tools/compare_libraries.py (--calls-file of both). Without --molecule and
+The file is for the option probe (--calls-file). Without --molecule and
 --basis the molecule is a water dimer in the basis set cc-pV5Z, both in tools/molecules/. The format of a basis
 set file is that of the program Gaussian, which https://www.basissetexchange.org writes for most basis sets.
 """

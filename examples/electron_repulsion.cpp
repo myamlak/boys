@@ -282,7 +282,7 @@ int main() {
     std::printf(
         "%zu integrals of the class (dp|ps); the first is %.15e\n", integrals.size(), integrals[0]);
     std::printf("the last is %.15e\n", integrals.back());
-    // The values of libcint for the same shells.
+    // The values of an independent integral program for the same shells.
     const bool good = std::fabs(integrals[0] / 1.604424060544967e-02 - 1.0) < 1e-11 &&
                       std::fabs(integrals.back() / 9.882067710358402e-03 - 1.0) < 1e-11;
     return good ? 0 : 1;

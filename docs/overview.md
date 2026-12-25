@@ -71,5 +71,4 @@ Give both macros to every source file of a program, or to none.
 | --- | --- |
 | `boys_probe`, `boys_probe_cuda` | measure every option and write the defaults ([Measuring](measuring.md)) |
 | `tools/molecule_calls.py` | writes the calls that the integrals of a molecule need ([Measuring](measuring.md#calls-of-a-molecule)) |
-| `tools/compare_libraries.py` | compares with other libraries ([Comparison](comparing.md)) |
 | `examples/` | [complete programs](examples.md) |

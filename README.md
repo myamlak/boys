@@ -137,7 +137,6 @@ or [those of a molecule](docs/measuring.md#calls-of-a-molecule).
 | Choose a method by hand | [Options](docs/choosing-an-option.md) |
 | Add your own method or kernel | [User-defined methods](docs/your-own-method.md) |
 | Measure errors, also of other libraries | [Measuring](docs/measuring.md#errors) |
-| Compare with FABO, Libint, LibintX and libcint | [Comparison](docs/comparing.md) |
 
 ## Accuracy
 
@@ -199,15 +198,13 @@ The **[API reference](https://myamlak.github.io/boys/namespaceboys.html)** descr
 | | |
 | --- | --- |
 | **Use** | [Getting started](docs/getting-started.md) · [Functions](docs/calls.md) · [Molecular integrals](docs/integrals.md) · [CUDA](docs/gpu.md) · [Compiled library](docs/compiled.md) · [Examples](docs/examples.md) · [Headers and settings](docs/overview.md) · [Troubleshooting](docs/problems.md) |
-| **Accuracy and speed** | [Accuracy](docs/accuracy.md) · [Measuring](docs/measuring.md) · [Options](docs/choosing-an-option.md) · [Performance guide](docs/speed.md) · [Comparison with other libraries](docs/comparing.md) |
+| **Accuracy and speed** | [Accuracy](docs/accuracy.md) · [Measuring](docs/measuring.md) · [Options](docs/choosing-an-option.md) · [Performance guide](docs/speed.md) |
 | **Development** | [Algorithms](docs/how-it-works.md) · [References](docs/references.md) · [User-defined methods](docs/your-own-method.md) · [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md) |
 
 ## Citation and license
 
 Please cite the library with the first entry of [CITATION.bib](CITATION.bib). The other entries are the works its methods
-rest on, those it is compared with, and the data and accuracy studies it uses, listed by subject in
+rest on, other methods for the same function, and the data and accuracy studies it uses, listed by subject in
 [References](docs/references.md). The library is distributed under the [BSD 3-Clause License](LICENSE).
 
 The repository contains no third-party code. The scripts that generate the tables and prove the bounds use python-flint.
-The comparison downloads the other libraries into a folder outside the repository, each under its own license
-([Comparison](docs/comparing.md#licenses)).
