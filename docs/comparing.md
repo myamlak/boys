@@ -43,6 +43,25 @@ of x, not for the calls of a molecule.
 The versions are fixed at the top of the script, and the report names them. So two runs, months apart, compare the
 same programs. To compare a newer version, change the commit there. [References](references.md) has the full titles.
 
+## Licenses
+
+None of the other libraries is part of this repository or of its release files. `tools/compare_libraries.py` fetches
+each pinned source into the `--into` folder and builds it only there. The files in `tools/compare/` are this
+repository's own adapters and contain no code from the other libraries.
+
+| Library | License |
+| --- | --- |
+| FABO | MPL-2.0 or LGPL-3.0-only |
+| Highway | Apache-2.0 or BSD-3-Clause |
+| Libint 2 | LGPL-3.0 for the library and GPL-3.0 for its compiler |
+| libcint | Apache-2.0 |
+| LibintX | LGPL-3.0 |
+| Eigen | MPL-2.0 |
+
+If a built comparison program that includes an LGPL library is shared, the LGPL applies to that program: its source
+and the terms for replacing or relinking the library must be available. This repository distributes neither such a
+program nor the other libraries. The license files of the downloaded sources have the full terms.
+
 ## Settings
 
 | Setting | Option |

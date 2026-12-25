@@ -13,7 +13,8 @@ into one program with the same compiler options, runs it, and writes there
     errors.csv     one line for each error
     integrals.csv  the errors in integrals, on the CPU
 
-(report-cuda.md and so on for a CUDA device). No other library becomes a part of this repository.
+(report-cuda.md and so on for a CUDA device). No other library becomes a part of this repository, and the
+downloaded sources keep their own licenses (docs/comparing.md#licenses).
 The first tables are for the calls of a real calculation, those of tools/molecule_calls.py if no other file is
 given with --calls-file. docs/comparing.md explains how the comparison is made and how to add a library.
 

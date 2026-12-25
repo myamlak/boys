@@ -209,4 +209,5 @@ rest on, those it is compared with, and the data and accuracy studies it uses, l
 [References](docs/references.md). The library is distributed under the [BSD 3-Clause License](LICENSE).
 
 The repository contains no third-party code. The scripts that generate the tables and prove the bounds use python-flint.
-The comparison downloads the other libraries, each under its own license.
+The comparison downloads the other libraries into a folder outside the repository, each under its own license
+([Comparison](docs/comparing.md#licenses)).

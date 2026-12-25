@@ -3,7 +3,8 @@
 /// \file
 /// The Chebyshev interpolation of LibintX (https://github.com/ValeevGroup/LibintX) on the CPU, for
 /// one argument and for the registers of std::experimental::simd, as its integrals use it. From x =
-/// 36 (117 above order 8) on it leaves out exp(-x).
+/// 36 (117 above order 8) on it leaves out exp(-x). This adapter is this repository's own code.
+/// LibintX is fetched separately under LGPL-3.0 and no code from it is in this file.
 
 #include <boys/own_method.hpp>
 #include <cassert>
