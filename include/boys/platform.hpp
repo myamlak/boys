@@ -44,9 +44,13 @@
 #if defined(_MSC_VER) && !defined(__clang__)
 #define BOYS_FORCE_INLINE __forceinline
 #define BOYS_NOINLINE __declspec(noinline)
+#define BOYS_INLINE_LAMBDA
 #else
 #define BOYS_FORCE_INLINE __attribute__((always_inline)) inline
 #define BOYS_NOINLINE __attribute__((noinline))
+// After the parameters of a lambda in an inner loop. GCC otherwise makes a function of one that is
+// used in several places, and every call of it costs time.
+#define BOYS_INLINE_LAMBDA __attribute__((always_inline))
 #endif
 
 // The arithmetic on one value also runs on a CUDA device.

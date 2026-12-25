@@ -65,7 +65,7 @@ int boys_all_n_at_orders_by_argument(
 int boys_all_n_at_orders_by_argument_f(
     const int* n, const float* x, float* out, size_t count, size_t stride);
 
-/** The version, such as "6.0.0". */
+/** The version, such as "6.0.1". */
 const char* boys_version(void);
 
 /** The instruction set in use: "AVX-512", "AVX2" or "baseline". */

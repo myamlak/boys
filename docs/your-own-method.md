@@ -68,6 +68,11 @@ For a function that is not a type of this kind, such as one of another library, 
 `boys::accuracy::OfFunction<double>([](int nmax, double x, double* out) { ... })`. `Settings` changes the
 ranges of x, the highest order and the number of arguments.
 
+**Measure the errors in integrals, too.** An integral adds up neighbouring orders with factors of both signs, so errors that look small
+can grow ([Accuracy of integrals](accuracy.md#accuracy-of-integrals)). `boys::accuracy::OfIntegrals<Series, double>()` shows
+how much, beside the error that rounding alone causes. A small *absolute* error of every order is not enough. For another function there is
+`boys::accuracy::OfIntegralsWith<double>(...)`.
+
 **The guarantee of the library does not cover your method.** What you get here is the largest error met, and not a
 proof.
 
@@ -84,6 +89,9 @@ cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_PROBE_METHODS=/path/to/
 cmake --build build --target boys_probe
 build/probe/boys_probe --all
 ```
+
+With the Visual Studio generator add `--config Release` to `cmake --build` and run
+`build/probe/Release/boys_probe.exe --all`.
 
 The probe measures it beside all options, with all the settings of [Measuring](measuring.md). If it
 wins, `--write` makes it the default. For that the header has to include `boys/own_method.hpp` and not

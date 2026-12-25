@@ -4,48 +4,139 @@
 [![license](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
 [![version](https://img.shields.io/github/v/tag/myamlak/boys?label=version)](https://github.com/myamlak/boys/tags)
 
-`boys` is a header-only C++20 and CUDA library for the Boys function
+`boys` computes the Boys function
 
 F_n(x) = ∫₀¹ t²ⁿ exp(−x t²) dt, n = 0, …, 32, x ≥ 0,
 
-on which the molecular integrals over Gaussian basis functions are built.
+for programs that need integrals over Gaussian basis functions ([Boys, 1950](https://doi.org/10.1098/rspa.1950.0036)). It is a header-only library for C++20 and CUDA: add it to
+the include path and call it. It has no dependencies.
 
-- **Guaranteed accuracy.** The relative error of every value is at most 10⁻¹⁴ in double and 3·10⁻⁷ in single precision,
-  for all orders and arguments where F_n(x) is a normal number. The bounds are [proved](docs/accuracy.md) and tested.
-- **Performance.** The functions are inlined into the calling loop and vectorized with SSE2, AVX2, AVX-512 or NEON.
-  The algorithm is chosen at compile time. An order known when compiling becomes a constant, without run-time overhead.
-- **Selectable algorithms.** A table with a short Taylor sum around the nearest point, Chebyshev and rational
-  approximations with different table sizes. All meet the same guarantee. Their proved bounds differ and are listed
-  below. A [benchmark program](docs/measuring.md) determines the fastest for a given processor or GPU and workload and
-  generates the corresponding configuration.
-- **Extensible.** [User-defined methods and kernels](docs/your-own-method.md) work with the interface, the error analysis and
-  the benchmarks of the library.
+- **Accurate.** Every value where F_n(x) is a normal number has a relative error of at most 10⁻¹⁴ in double and
+  3·10⁻⁷ in single precision. This is [proved](docs/accuracy.md) for all orders and arguments, and tested in CI on
+  x86-64 and 64-bit ARM, and on a GPU before a release.
+- **Fast.** The code is compiled into the calling loop and uses the vector registers where the processor has them.
+  An order known at compile time is a constant in it.
+- **Adjustable.** There are 55 methods with the same guarantee, and `boys::MostDigits` gives more digits where it can.
+  A [program](docs/measuring.md) finds the fastest method for your machine and your calls, and makes it the default.
+  Your code stays the same.
+- **Extensible.** [Your own method](docs/your-own-method.md) can be called, tested and timed like those of the library.
 
-## Example
+**Contents:** [Quick start](#quick-start) · [Supported platforms](#supported-platforms) · [How to](#how-to) ·
+[Accuracy](#accuracy) · [Questions and answers](#questions-and-answers) · [Documentation](#documentation)
+
+## Quick start
+
+Add the library to a CMake project:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.0.1)
+FetchContent_MakeAvailable(boys)
+target_link_libraries(my_program PRIVATE boys::boys)
+```
+
+Call it:
+
+```cpp
+#include <boys/boys.hpp>
+#include <cstdio>
+
+int main() {
+    double f[5];
+    boys::AllOrders<4>(1.5, f);                   // f[n] = F_n(1.5) for n = 0, …, 4
+    std::printf("F_4(1.5) = %.15f\n", f[4]);
+}
+```
+
+Compile with `-std=c++20` and `-O3` plus the instructions of your processor: `-march=native` with GCC and Clang on
+x86-64, `-mcpu=native` with GCC and Clang on ARM, and `/std:c++20 /O2 /arch:AVX2` with Visual C++ on x86-64.
+
+The library also works [as a git submodule, installed, or as a copy of its headers](docs/getting-started.md#installation).
+
+## Supported platforms
+
+| | Vector instructions | Tested in CI with |
+| --- | --- | --- |
+| **x86-64** (Intel, AMD) | SSE2, AVX2, AVX-512 | Linux (GCC, Clang), Windows (Visual C++), macOS (Apple Clang) |
+| **64-bit ARM** (Graviton, Ampere, Grace, Snapdragon, Apple silicon) | NEON | Linux (GCC), Windows (Visual C++) |
+| **NVIDIA GPUs** | CUDA 12 or later | compilation only; the tests run on a device before a release |
+| **other processors** | none, plain C++ | not tested in CI |
+
+The guarantee is the same everywhere. Apple silicon uses the same NEON code as the other ARM processors, but no Mac with it
+takes part in the tests.
+
+**Compilers:** GCC 12, Clang 16, Visual Studio 2022, or later. **CMake** 3.25 or later, if you use it.
+
+## How to
+
+### Compute many values at once
+
+Pass arrays. For many arguments this is faster than a loop over calls, because every vector register is filled. For
+short calls, such as one argument, a loop of `AllOrders` can be faster ([Measuring](docs/measuring.md#calls-of-a-molecule)).
 
 ```cpp
 #include <boys/boys.hpp>
 
-double f[5];
-boys::AllOrders<4>(1.5, f);                               // f[n] = F_n(1.5), n = 0, …, 4
-
-double x[256] = {}, out[5 * 256];
-boys::AllN<4>(x, out, 256, boys::ByOrder{});              // out[n * 256 + i] = F_n(x[i])
+double x[256] = {};                                        // your arguments
+double f[5 * 256];
+boys::AllN<4>(x, f, 256, boys::ByOrder{});                 // f[n * 256 + i] = F_n(x[i])
 ```
 
-| Function | Result |
+| Call | Result |
 | --- | --- |
 | `Single<n>(x)` | F_n(x) |
 | `AllOrders<n>(x, out)` | F_0(x), …, F_n(x) |
 | `FixedN<n>(x, out, count)` | F_n for an array of arguments |
 | `AllN<n>(x, out, count, layout)` | F_0, …, F_n for an array of arguments |
-| `AllNAtOrders(n, x, out, count, layout)` | F_0, …, F_n[i] for arguments with individual orders |
+| `AllNAtOrders(n, x, out, count, layout)` | F_0, …, F_n[i] for arguments with an order each |
 
-The precision is the type of `x` and of the output array, `double` or `float`, which have the same type. `Single` returns
-the type of `x`. `AllOrders` takes its precision from `out`, so a `double` x with a `float` array is rounded to `float`
-first. Orders passed as the first argument, as in `boys::Single(n, x)`, are known only at run time. The same computations
-are available [in CUDA kernels and for device arrays](docs/gpu.md). In kernels there are `Single` and `AllOrders`. The
-arrays on a device have `FixedN`, `AllN` and `AllNAtOrders`.
+If the order is known only at run time, pass it as the first argument: `boys::AllOrders(n, x, out)`. For single precision,
+use `float` arrays. Details: [Functions](docs/calls.md).
+
+### Compute a molecular integral
+
+The electron repulsion of four s functions with the exponents p and q of the two products and the distance R of their
+centres:
+
+```cpp
+#include <boys/boys.hpp>
+#include <cmath>
+#include <cstdio>
+
+const double p = 1.9, q = 0.7, R = 1.2;
+const double x = p * q / (p + q) * R * R;
+const double value = 2.0 * std::pow(3.14159265358979323846, 2.5) / (p * q * std::sqrt(p + q)) * boys::Single<0>(x);
+std::printf("%.12f\n", value);
+```
+
+[Molecular integrals](docs/integrals.md) has recipes for nuclear attraction, higher angular momenta, potentials and range
+separation. [hydrogen_molecule.cpp](examples/hydrogen_molecule.cpp) computes a complete Hartree-Fock energy.
+
+### Find the fastest method for your machine
+
+```
+cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_BUILD_TESTS=OFF -DBOYS_BUILD_EXAMPLES=OFF
+cmake --build build --parallel --target boys_probe
+build/probe/boys_probe --write boys_own_defaults.hpp
+```
+
+With the Visual Studio generator, add `--config Release` to the build and run
+`build/probe/Release/boys_probe.exe`.
+
+This takes half a minute after the build. Configure your program with `-DBOYS_OWN_DEFAULTS=/path/to/boys_own_defaults.hpp`,
+and it uses what was the fastest. The measurement can use [the calls of your program](docs/measuring.md#calls-of-an-application)
+or [those of a molecule](docs/measuring.md#calls-of-a-molecule).
+
+### Do more
+
+| Task | Page |
+| --- | --- |
+| Compute on a GPU, in your own kernel or for whole arrays | [CUDA](docs/gpu.md) |
+| Use C, Fortran or Python | [Compiled library](docs/compiled.md) |
+| Ship one binary for different processors | [Compiled library](docs/compiled.md) |
+| Choose a method by hand | [Options](docs/choosing-an-option.md) |
+| Add your own method or kernel | [User-defined methods](docs/your-own-method.md) |
+| Measure errors, also of other libraries | [Measuring](docs/measuring.md#errors) |
 
 ## Accuracy
 
@@ -61,76 +152,59 @@ arrays on a device have `FixedN`, `AllN` and `AllNAtOrders`.
 
 <!-- end of bounds -->
 
-The bounds are proved for all orders from 0 to 32. CI proves them again on every change and fails if this table is out of
-date. The page [Accuracy](docs/accuracy.md) gives the bound of every single option, explains
-[how the accuracy is determined](docs/accuracy.md#how-the-accuracy-is-determined), and lists the largest errors found in tests.
+The bounds hold for all orders from 0 to 32. CI proves them again on every change and fails if this table is out of date.
+[Accuracy](docs/accuracy.md) gives the bound of every method, explains
+[how it is determined](docs/accuracy.md#how-the-accuracy-is-determined), and shows
+[what the errors do in integrals](docs/accuracy.md#accuracy-of-integrals).
 
-## Installation
+## Questions and answers
 
-With CMake and FetchContent:
+**Do I have to choose a method?**
+No. The default, a table of function values, is the fastest or close to it on the processors measured so far. On a GPU it is
+worth measuring: fits are often much faster there, above all in single precision.
 
-```cmake
-include(FetchContent)
-FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.0.0)
-FetchContent_MakeAvailable(boys)
-target_link_libraries(my_program PRIVATE boys::boys)
-```
+**Can I use the results in integrals of high angular momentum?**
+In double precision, yes. Such integrals add and subtract large terms, which amplifies any error, even that of rounding.
+With the default the largest errors are about three times those of exact values rounded to double, and with any other method
+at most six times. In single precision rounding itself is the limit. Use double precision if four digits are not enough, or
+from a total angular momentum of about 8 on. [More](docs/accuracy.md#accuracy-of-integrals)
 
-As a git submodule:
+**Is there anything to initialize, allocate or free?**
+No. The tables are constants in the headers, and any number of threads can call the functions at the same time. Only a GPU needs
+one object that [copies the tables](docs/gpu.md) to the device.
 
-```
-git submodule add https://github.com/myamlak/boys.git external/boys
-git -C external/boys checkout v6.0.0
-```
+**What does the choice between methods cost at run time?**
+Nothing. The compiler makes it, and a program contains only the methods that it uses.
 
-```cmake
-add_subdirectory(external/boys)
-target_link_libraries(my_program PRIVATE boys::boys)
-```
+**What happens with a wrong argument?**
+The fast calls do not check in a release build. The same calls in [`boys/checked.hpp`](docs/calls.md#preconditions-and-special-values)
+return a status.
 
-The library can also be [installed](docs/getting-started.md#installation) and found with `find_package`. Without CMake, add
-the directory `include` to the include path.
+**What about orders above 32?**
+They are not supported. Order 32 is enough for the repulsion integrals of four shells with l = 8, or for the second
+derivatives of those with l = 7.
 
-Compile with `-O3 -march=native` (GCC, Clang) or `/O2 /arch:AVX2` (Visual C++). For binaries that run on different
-x86-64 processors, and for C, Fortran and Python, there is an optional [compiled library](docs/compiled.md),
-`boys::compiled`, which selects the instruction set at run time.
+**Why do two machines differ in the last digit?**
+They round in different places, for example with and without a fused multiply-add. The bounds hold in all cases.
 
-**Requirements:** GCC 12, Clang 16 or Visual Studio 2022, or later; CMake 3.25 for the CMake build; CUDA 12 or later for GPUs.
-There are no other dependencies.
+**Something does not compile or is slow. Where do I look?**
+In [Troubleshooting](docs/problems.md) and in the [performance guide](docs/speed.md). For anything else open an
+[issue](https://github.com/myamlak/boys/issues).
 
 ## Documentation
 
 The **[API reference](https://myamlak.github.io/boys/namespaceboys.html)** describes every function, option and type.
 
-| Usage | |
+| | |
 | --- | --- |
-| [Getting started](docs/getting-started.md) | installation, compiler options, a first program |
-| [Functions](docs/calls.md) | interface, array layouts, preconditions |
-| [Molecular integrals](docs/integrals.md) | nuclear attraction, electron repulsion, potentials and range separation, with code |
-| [CUDA](docs/gpu.md) | use in kernels and for device arrays |
-| [Compiled library](docs/compiled.md) | selection of the instruction set at run time; C, Fortran and Python |
-| [Examples](docs/examples.md) | complete programs |
-| [Headers and settings](docs/overview.md) | headers, CMake variables, macros and limits |
-| [Troubleshooting](docs/problems.md) | error messages and their causes |
-
-| Accuracy and performance | |
-| --- | --- |
-| [Accuracy](docs/accuracy.md) | error bounds and their proof |
-| [Measuring](docs/measuring.md) | benchmarks and error measurements, and their interpretation |
-| [Options](docs/choosing-an-option.md) | the available algorithms and their selection |
-| [Performance guide](docs/speed.md) | factors that determine the speed of an application |
-| [Comparison with other libraries](docs/comparing.md) | FABO, Libint, libcint and others |
-
-| Development | |
-| --- | --- |
-| [Algorithms](docs/how-it-works.md) | the numerical methods |
-| [User-defined methods](docs/your-own-method.md) | adding a method or kernel in an application |
-| [Contributing](CONTRIBUTING.md) | building, testing and extending the library |
-| [Changes](CHANGELOG.md) | release notes |
+| **Use** | [Getting started](docs/getting-started.md) · [Functions](docs/calls.md) · [Molecular integrals](docs/integrals.md) · [CUDA](docs/gpu.md) · [Compiled library](docs/compiled.md) · [Examples](docs/examples.md) · [Headers and settings](docs/overview.md) · [Troubleshooting](docs/problems.md) |
+| **Accuracy and speed** | [Accuracy](docs/accuracy.md) · [Measuring](docs/measuring.md) · [Options](docs/choosing-an-option.md) · [Performance guide](docs/speed.md) |
+| **Development** | [Algorithms](docs/how-it-works.md) · [References](docs/references.md) · [User-defined methods](docs/your-own-method.md) · [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md) |
 
 ## Citation and license
 
-Please cite the library with [CITATION.bib](CITATION.bib). It is distributed under the [BSD 3-Clause License](LICENSE).
+Please cite the library with the first entry of [CITATION.bib](CITATION.bib). The other entries are the works its methods
+rest on, other methods for the same function, and the data and accuracy studies it uses, listed by subject in
+[References](docs/references.md). The library is distributed under the [BSD 3-Clause License](LICENSE).
 
 The repository contains no third-party code. The scripts that generate the tables and prove the bounds use python-flint.
-The comparison downloads the other libraries, each under its own license.

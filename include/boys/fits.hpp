@@ -295,8 +295,8 @@ BOYS_FORCE_INLINE double SingleNear(const typename Table::Real* values, int n, d
     const Place<double> at = PlaceOf<Table, double>(x);
     const typename Table::Real* const c =
         values + static_cast<std::size_t>(at.interval) * (Table::kTerms * Table::kRow) + n;
-    const double f =
-        Fit<V, Option, Table>([&](int k) { return static_cast<double>(c[k * Table::kRow]); }, at.t);
+    const double f = Fit<V, Option, Table>(
+        [&](int k) BOYS_INLINE_LAMBDA { return static_cast<double>(c[k * Table::kRow]); }, at.t);
 
     if constexpr (Table::kSomeScaled)
     {
@@ -343,13 +343,15 @@ BOYS_FORCE_INLINE void Downwards(int nmax, double x, Out* out) noexcept {
     double f = 0.0;
     GoDown(
         nmax,
-        [&](int n) {
+        [&](int n) BOYS_INLINE_LAMBDA {
             f = Fit<V, Option, Table>(
-                [&](int k) { return static_cast<double>(c[k * Table::kRow + n]); }, at.t);
+                [&](int k)
+                    BOYS_INLINE_LAMBDA { return static_cast<double>(c[k * Table::kRow + n]); },
+                at.t);
             f = n >= Table::kFirstScaled[at.interval] ? f * e : f;
             out[n] = static_cast<Out>(f);
         },
-        [&](int l) {
+        [&](int l) BOYS_INLINE_LAMBDA {
             f = Divide<V, Option::kDivision>(V::MulAdd(x, f, half), l);
             out[l] = static_cast<Out>(f);
         });
@@ -363,8 +365,9 @@ BOYS_FORCE_INLINE void EachOrder(int nmax, double x, Out* out) noexcept {
     const auto* const c =
         Table::kValues + static_cast<std::size_t>(at.interval) * (Table::kTerms * Table::kRow);
     const typename V::Value t = V::Set(at.t);
-    const auto fit = [&](int n) {
-        return Fit<V, Option, Table>([&](int k) { return V::Load(c + k * Table::kRow + n); }, t);
+    const auto fit = [&](int n) BOYS_INLINE_LAMBDA {
+        return Fit<V, Option, Table>(
+            [&](int k) BOYS_INLINE_LAMBDA { return V::Load(c + k * Table::kRow + n); }, t);
     };
 
     if constexpr (Table::kSomeScaled)
@@ -374,8 +377,9 @@ BOYS_FORCE_INLINE void EachOrder(int nmax, double x, Out* out) noexcept {
         if (nmax >= first)
         {
             const double e = ExpMinus<Option::kExponential>(x);
-            vec::StoreOrders<V>(
-                nmax, out, [&](int n) { return V::Mul(fit(n), V::ChooseFrom(n, first, 1.0, e)); });
+            vec::StoreOrders<V>(nmax, out, [&](int n) BOYS_INLINE_LAMBDA {
+                return V::Mul(fit(n), V::ChooseFrom(n, first, 1.0, e));
+            });
             return;
         }
     }
@@ -405,7 +409,9 @@ BOYS_FORCE_INLINE typename V::Value FitsAt(int n,
                                            const typename V::Apart& row,
                                            typename V::Value t) noexcept {
     return Fit<V, Option, Table>(
-        [&](int k) { return V::Gather(Table::kValues + n + k * Table::kRow, row); }, t);
+        [&](int k)
+            BOYS_INLINE_LAMBDA { return V::Gather(Table::kValues + n + k * Table::kRow, row); },
+        t);
 }
 
 template <typename Option, typename Table, typename V>
@@ -443,12 +449,12 @@ BOYS_FORCE_INLINE void Arguments(int nmax, typename V::Value x, const Store& sto
         typename V::Value f = e;
         GoDown(
             nmax,
-            [&](int n) {
+            [&](int n) BOYS_INLINE_LAMBDA {
                 f = V::Mul(FitsAt<Option, Table, V>(n, row, t),
                            V::Choose(n, Table::kFirstScaled, places, V::Set(1.0), e));
                 store(n, f);
             },
-            [&](int l) {
+            [&](int l) BOYS_INLINE_LAMBDA {
                 f = Divide<V, Option::kDivision>(V::MulAdd(x, f, half), l);
                 store(l, f);
             });
@@ -469,7 +475,9 @@ BOYS_FORCE_INLINE void Arguments(int nmax, typename V::Value x, const Store& sto
 
             for (int n = first; n <= nmax && n < first + V::kWidth; ++n)
             {
-                store(n, Fit<V, Option, Table>([&](int k) { return c[k][n - from]; }, t));
+                store(n,
+                      Fit<V, Option, Table>(
+                          [&](int k) BOYS_INLINE_LAMBDA { return c[k][n - from]; }, t));
             }
         }
     }

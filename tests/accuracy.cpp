@@ -1,15 +1,17 @@
 /// \file
 /// Measures the error of every option in every call against boys/reference.hpp and fails if one is
-/// above the bound the library states.
+/// above the bound the library states, or if the errors of an option add up in integrals.
 
 #include "options.hpp"
 #include "support.hpp"
 
 #include <boys/accuracy.hpp>
 #include <boys/boys.hpp>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <initializer_list>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -21,9 +23,68 @@ using accuracy::kRow;
 
 #if defined(NDEBUG)
 constexpr std::size_t kPerRange = 8192;
+constexpr std::size_t kIntegrals = 1024;
 #else
 constexpr std::size_t kPerRange = 1024;
+constexpr std::size_t kIntegrals = 256;
 #endif
+
+// The error of an integral is at most the error of the F_n times the amplification. For that it
+// takes errors that differ from order to order in the worst way. No option comes near it: the
+// integrals are almost as accurate as with exact values rounded to the type.
+template <typename Option, typename T> bool Integrals() {
+    accuracy::IntegralSettings settings;
+    settings.count = kIntegrals;
+    const accuracy::IntegralReport report = accuracy::OfIntegrals<Option, T>(settings);
+    bool good = report.Worst() <= 8.0;
+
+    for (const auto& part : report.parts)
+    {
+        good =
+            good && part.error <= part.amplification * options::Bound<Option, T>(part.range.from);
+    }
+
+    std::printf(" %8.1f%s", report.Worst(), good ? "" : " FAIL");
+
+    if (!good)
+    {
+        std::printf("\n%s", report.Text().c_str());
+    }
+
+    return good;
+}
+
+bool IntegralChecks() {
+    bool good = true;
+    accuracy::IntegralSettings odd;
+    odd.count = 16;
+    odd.derivatives = {1, 3, 5, 32};
+    const accuracy::IntegralReport report = accuracy::OfIntegrals<boys::FunctionTable, double>(odd);
+
+    for (const auto& part : report.parts)
+    {
+        good = good && std::isfinite(part.error) && std::isfinite(part.rounded) &&
+               std::isfinite(part.amplification);
+    }
+
+    good = good && std::isfinite(report.Worst());
+    accuracy::IntegralSettings bad;
+    bad.count = 16;
+    bad.derivatives = {4};
+    const auto nonfinite = [&](double value) {
+        return accuracy::OfIntegralsWith<double>(
+            [value](int nmax, double, double* out) {
+                for (int n = 0; n <= nmax; ++n)
+                {
+                    out[n] = value;
+                }
+            },
+            bad);
+    };
+    good = good && std::isinf(nonfinite(std::numeric_limits<double>::quiet_NaN()).Worst()) &&
+           std::isinf(nonfinite(std::numeric_limits<double>::infinity()).Worst());
+    return good;
+}
 
 template <typename T> bool Run() {
     std::vector<accuracy::Samples<T>> ranges;
@@ -33,10 +94,12 @@ template <typename T> bool Run() {
         ranges.push_back(accuracy::Make<T>(range, kPerRange));
     }
 
-    std::printf("%s, largest relative error for x in\n%-52s %s\n",
-                sizeof(T) == sizeof(double) ? "fp64" : "fp32",
-                "option",
-                accuracy::kHeadings);
+    std::printf(
+        "%s, largest relative error for x in, and errors of integrals relative to rounding\n"
+        "%-52s %s\n",
+        sizeof(T) == sizeof(double) ? "fp64" : "fp32",
+        "option",
+        accuracy::kHeadings);
     bool good = true;
 
     const auto one = [&]<typename Option>() {
@@ -160,6 +223,7 @@ template <typename T> bool Run() {
             good = good && worst.Good();
         }
 
+        good = Integrals<Option, T>() && good;
         std::printf("\n");
         std::fflush(stdout);
     };
@@ -175,8 +239,15 @@ int main() {
         return support::kSkipped;
     }
 
+    const bool checks = IntegralChecks();
+
+    if (!checks)
+    {
+        std::puts("integral reporting: FAIL");
+    }
+
     const bool fp64 = Run<double>();
     const bool fp32 = Run<float>();
-    std::puts(fp64 && fp32 ? "PASS" : "FAIL");
-    return fp64 && fp32 ? 0 : 1;
+    std::puts(checks && fp64 && fp32 ? "PASS" : "FAIL");
+    return checks && fp64 && fp32 ? 0 : 1;
 }

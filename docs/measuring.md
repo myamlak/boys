@@ -8,10 +8,10 @@ those of an application.
 | Fastest option on a processor | [option probe](#the-option-probe) |
 | Fastest option on a GPU | [option probe for CUDA](#on-a-gpu) |
 | Fastest option for the calls of an application | [recorded or described calls](#calls-of-an-application) |
+| Fastest option for the integrals of a molecule | [calls of a molecule](#calls-of-a-molecule) |
 | Effect of the options on a complete loop | [measuring a loop](#a-complete-loop) |
-| Errors on the local machine | [error measurement](#errors) |
+| Errors on the local machine, also in integrals | [error measurement](#errors) |
 | Speed and errors of a user-defined method | [user-defined methods](#user-defined-methods) |
-| Speed and errors of other libraries | [comparison](#other-libraries) |
 
 ## The option probe
 
@@ -25,7 +25,8 @@ cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release -DBOYS_BUILD_TESTS=OFF -DBOYS_
 cmake --build build --parallel --target boys_probe
 ```
 
-With the generator for Visual Studio add `--config Release` to the last line.
+With the generator for Visual Studio add `--config Release` to the `cmake --build` line and use
+`build/probe/Release/boys_probe.exe` wherever `build/probe/boys_probe` appears below.
 
 **2. Run.** It takes half a minute. No other program should run at the same time.
 
@@ -108,6 +109,46 @@ and 64 arguments in one call (65536 on a GPU).
 If your project adds the library with `add_subdirectory` or `FetchContent`, set `BOYS_BUILD_PROBE=ON` there. The probe
 inherits the CMake-wide compiler options of your project. For flags on one target, set `BOYS_PROBE_FLAGS`.
 
+### Calls of a molecule
+
+`tools/molecule_calls.py` writes the calls of a real calculation without an integral program:
+
+```
+python3 tools/molecule_calls.py --write calls.txt
+boys_probe --calls-file calls.txt
+```
+
+It needs Python 3 and nothing else, and takes a second. The script picks shell quartets of a molecule at random, computes the order
+n and the argument x for all combinations of their primitive functions, and leaves out those with a negligible
+contribution. The orders and arguments then have the proportions of the calculation of the electron repulsion integrals.
+It prints them, here for a water dimer in the basis set cc-pV5Z ([Dunning, 1989](https://doi.org/10.1063/1.456153)), the default:
+
+```
+order       0     1     2     3     4     5     6     7     8     9    10    11    12  ...
+%         4.3   7.9  11.8  15.1  14.6  13.4  11.1   8.4   5.7   3.6   2.1   1.1   0.5  ...
+x from       0  0.001      1     12     32    106   1000
+%          4.4   13.1   31.5   15.7   19.4   13.6    2.4
+```
+
+| Effect | Setting |
+| --- | --- |
+| your molecule | `--molecule my.xyz` |
+| your basis set, in the format of Gaussian from [basissetexchange.org](https://www.basissetexchange.org) | `--basis my_basis.gbs` |
+| calls with 64 arguments of one order, as in a program that collects the quartets of one kind | `--together 64` |
+| more arguments (default 100000) | `--count 500000` |
+
+The quartets are chosen at random, always in the same way. Another choice would change the percentages by a few points,
+above all those of order 0, because some quartets have thousands of arguments. A larger `--count` reduces this.
+
+A small basis set asks for other calls: low orders, and many arguments in one quartet. Benzene with cc-pVDZ is an example:
+
+```
+python3 tools/molecule_calls.py --write calls.txt --molecule tools/molecules/benzene.xyz --basis tools/molecules/cc-pvdz.gbs
+```
+
+Without `--together` a call has the arguments of one shell quartet. In a large basis set most shells have a single primitive
+function, so most calls have a single argument. For such short calls, `AllOrders` in a loop is faster than `AllN`.
+
 ## On a GPU
 
 `boys_probe_cuda` has the same settings and writes into the same file of defaults. Measure on the card that you compute
@@ -159,7 +200,11 @@ if (report.Worst() > boys::kRelativeBound) return 1;
 It prints the largest relative error in each range of x, and where it was. `boys::accuracy::Settings` changes the
 highest order, the ranges and the number of arguments.
 
-The tests do it for every option. This prints one line for each option, with a column for each range of x:
+`boys::accuracy::OfIntegrals<boys::FunctionTable, double>()` measures what these errors do in integrals, where they can be
+amplified: [Accuracy of integrals](accuracy.md#accuracy-of-integrals).
+
+The tests do both for every option. This prints one line for each option, with a column for each range of x and one
+for the errors of integrals relative to rounding:
 
 ```
 cmake -S boys -B build -DCMAKE_BUILD_TYPE=Release
@@ -167,7 +212,8 @@ cmake --build build --parallel
 ctest --test-dir build -R accuracy --verbose
 ```
 
-On a GPU, build with `-DBOYS_BUILD_CUDA=ON` and run `ctest --test-dir build -R cuda_ --verbose`.
+On a GPU, build with `-DBOYS_BUILD_CUDA=ON` and run `ctest --test-dir build -R cuda_ --verbose`. With the Visual Studio
+generator, add `-C Release` to `ctest` and `--config Release` to `cmake --build`.
 
 ## User-defined methods
 
@@ -175,16 +221,9 @@ A user-defined method ([User-defined methods](your-own-method.md)) can be measur
 
 - **its speed** beside all options: `-DBOYS_PROBE_METHODS=/path/to/my_method.hpp` when you build the probe,
 - **its errors**: `boys::accuracy::Of<MyMethod, double>()`,
-- **the errors of any other function**: `boys::accuracy::OfFunction<double>([](int nmax, double x, double* out) { ... })`.
-
-## Other libraries
-
-```
-python3 tools/compare_libraries.py --into ../boys-comparison
-```
-
-downloads FABO, Libint, libcint and others, and measures the times and errors of all of them in the same loops. It needs
-Linux or WSL on x86-64. [Comparison with other libraries](comparing.md) has the details.
+- **its errors in integrals**: `boys::accuracy::OfIntegrals<MyMethod, double>()`,
+- **the errors of any other function**: `boys::accuracy::OfFunction<double>([](int nmax, double x, double* out) { ... })`,
+  and `OfIntegralsWith` for those in integrals.
 
 ## Reliable timings
 

@@ -1,5 +1,7 @@
 # Algorithms
 
+The works named on this page are listed in [References](references.md).
+
 ## Function table (default)
 
 F_n(x) falls smoothly, and its derivative is the next order with the other sign: F_n′(x) = −F_(n+1)(x). So the Taylor
@@ -7,9 +9,11 @@ series around a point c needs nothing but the values of higher orders there:
 
 F_n(c + t) = F_n(c) − t F_(n+1)(c) + t²/2 · F_(n+2)(c) − …
 
+This series with a table goes back to Shavitt (1963) and [McMurchie and Davidson (1978)](https://doi.org/10.1016/0021-9991%2878%2990092-X).
+
 The library keeps F_0 to F_39 in the middle of each of 1696 intervals of width 1/16, from 0 to 106. The nearest middle
 is never farther away than 1/32, so seven terms are enough: the value itself and six corrections. The factors 1, 1/2,
-1/6, … are changed a little, so that they also carry most of the next two terms. One set of factors serves all orders
+1/6, … are changed a little, so that they also carry most of the next term. One set of factors serves all orders
 and all intervals.
 
 The sum is well conditioned: the first term is almost the whole value, and what follows is small. No
@@ -26,9 +30,11 @@ is right to more digits than a double has. So this is a root, a division and a f
 the powers of 1/x four orders at a time. Their roundings add up to less than 7.5·10⁻¹⁵ at order 32 and 2.1·10⁻¹⁵ at
 order 8. All options do this.
 
-With `Digits::kMost` it carries along what each rounding leaves out. In double precision that keeps every x within
+With `Digits::kMost` it carries along what each rounding leaves out, with the exact products and sums of
+[Dekker (1971)](https://doi.org/10.1007/BF01397083). In double precision that keeps every x within
 3.6·10⁻¹⁶ and takes several times as long. In single precision on a CUDA device there is one way, and `Digits` changes
-nothing. On the CPU in single precision `kMost` uses all six corrections for every x.
+nothing. On the CPU in single precision `kMost` uses all six corrections for every x below 106, and carries the
+roundings along from 106 on.
 
 ## Vectorization over arguments
 
@@ -43,15 +49,22 @@ mixed, the library takes 64 arguments, sorts them by kind, and writes each value
 ## Fitted options
 
 The other options replace the table for x < 32 by polynomials, or quotients of polynomials, that are fitted to F_n in
-intervals. For high orders the fit is made for exp(x) F_n(x), which changes much less within an interval. So the error
+intervals. They agree with the function at the Chebyshev points of the interval, which is close to the best possible fit
+([Trefethen, 2019](https://doi.org/10.1137/1.9781611975949)). `Scheme::kSplitClenshaw` adds up a Chebyshev series by the rule of
+[Clenshaw (1955)](https://doi.org/10.1090/s0025-5718-1955-0071856-0), for the even and the odd terms apart. Quotients for F_n were used by
+[Schaad and Morrell (1971)](https://doi.org/10.1063/1.1675126), and minimax quotients by [Vikhamar-Sandberg and Repisky (2026)](https://doi.org/10.1063/5.0316073).
+
+For high orders the fit is made for exp(x) F_n(x), which changes much less within an interval. So the error
 is small relative to F_n(x) even where that value is tiny.
 
-With `Pack::kArguments` and `kNarrow` or `kCoarsest` only the highest order comes from its fit. The others follow from
+With `Pack::kArguments` and `kNarrow` or `kCoarsest` the highest order of each block comes from its fit. The others
+follow from
 
 F_(n−1)(x) = (2x F_n(x) + exp(−x)) / (2n − 1).
 
-Both terms are positive, so errors do not grow. In double precision and on the CPU the library starts again from a fit
-after 16 steps. In single precision on a CUDA device it carries the roundings along to order 32.
+Both terms are positive, so errors do not grow. Upwards they would grow for small x ([Gautschi, 1967](https://doi.org/10.1137/1009002)). A block has at most 17 orders. In double precision and on the CPU the
+library starts again from a fit after 16 steps. In single precision on a CUDA device it carries the roundings along to
+order 32.
 
 The options differ in where the time goes: long polynomials with small tables, or short ones with large tables; a
 recursion with an exponential, or a fit for each order.
