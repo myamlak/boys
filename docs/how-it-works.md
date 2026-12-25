@@ -2,7 +2,7 @@
 
 The works named on this page are listed in [References](references.md).
 
-## Function table (default)
+## Function table
 
 F_n(x) falls smoothly, and its derivative is the next order with the other sign: F_n′(x) = −F_(n+1)(x). So the Taylor
 series around a point c needs nothing but the values of higher orders there:

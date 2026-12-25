@@ -13,15 +13,16 @@ In the program the two numbers are `boys::kRelativeBound` and `boys::kRelativeBo
 
 ## Bounds of the individual options
 
-The default option, the function table, is accurate to 3.6·10⁻¹⁶ F_n(x) in double for x below 106. That is at most
-about 3.2 units in the last place. The bounds in the tables are rounded up to two digits. All options use the table from
-x = 32 on, and one formula from x = 106 on.
+The function table is accurate to 3.6·10⁻¹⁶ F_n(x) in double for x below 106. That is at most about 3.2 units in the
+last place. It is the default except on a CUDA device in single precision for `Call::kAllN` and `Call::kFixedN`, which
+use fits with a bound of at most 2.5·10⁻⁷. The bounds in the tables are rounded up to two digits. All options use the
+table from x = 32 on, and one formula from x = 106 on.
 
 <!-- bounds: written by tools/published_bounds.py -->
 
 | Proved bound, relative to F_n(x) | double | float, CPU | float, CUDA |
 | --- | --- | --- | --- |
-| function table (default), x < 106 | 3.6·10⁻¹⁶ | 6.9·10⁻⁸ | 1.4·10⁻⁷ |
+| function table, x < 106 | 3.6·10⁻¹⁶ | 6.9·10⁻⁸ | 1.4·10⁻⁷ |
 | every option, x ≥ 106 | 7.5·10⁻¹⁵ | 6.0·10⁻⁸ | 6.0·10⁻⁸ |
 | fits, each order from its own (`Pack::kOrders`), x < 32 | 1.9·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
 | fits, `Pack::kArguments` (recursion for `kNarrow` and `kCoarsest`), x < 32 | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
@@ -87,7 +88,7 @@ boys::AllOrders<8, boys::MostDigits>(250.0, f);
 In double precision it is the same as the default below 106. From 106 on it carries every rounding error along, and it
 takes several times as long. On the CPU in single precision it uses all six corrections for every x below 106, about
 twice as long as the default there, and carries the roundings along from 106 on. On a CUDA device single precision has
-one way, and `MostDigits` is the same as the default. Its bounds are in the last line of the first table above.
+one way, and `MostDigits` is the same as the function table. Its bounds are in the last line of the first table above.
 
 ## How the accuracy is determined
 
@@ -164,7 +165,7 @@ relative to F_0(x) or to 1 can be larger than the whole value at high orders, an
 
 The largest errors of such terms, relative to the largest one at the same x, for x from 0 to 1000 (the last column in single precision, where rounding alone gives the same):
 
-| L | exact values, rounded | function table (default) | `MostDigits` | the other options | default, `float` |
+| L | exact values, rounded | function table | `MostDigits` | the other options | function table, `float` |
 | --- | --- | --- | --- | --- | --- |
 | 2 | 2.7·10⁻¹⁶ | 7.1·10⁻¹⁶ | 4.6·10⁻¹⁶ | up to 1.5·10⁻¹⁵ | 1.3·10⁻⁷ |
 | 4 | 1.3·10⁻¹⁵ | 3.2·10⁻¹⁵ | 2.1·10⁻¹⁵ | up to 5.1·10⁻¹⁵ | 6.5·10⁻⁷ |

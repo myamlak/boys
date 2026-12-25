@@ -73,7 +73,7 @@ class Bounds:
     def kinds(self) -> str:
         t = self.table
         most = max(t["most digits, x < 106"], t["most digits, x >= 106"])
-        rows = [["function table (default), x < 106", t["most digits, x < 106"], t["float, x < 106"],
+        rows = [["function table, x < 106", t["most digits, x < 106"], t["float, x < 106"],
                  t["device float, x < 106"]],
                 ["every option, x ≥ 106", t["double, x >= 106"], t["float, x >= 106"], t["device float, x >= 106"]],
                 ["fits, each order from its own (`Pack::kOrders`), x < 32",

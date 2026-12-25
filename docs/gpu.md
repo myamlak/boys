@@ -61,7 +61,9 @@ With Visual Studio as the host compiler add `-Xcompiler=/Zc:preprocessor`. Do no
 ## Selecting an option
 
 The fastest option depends more strongly on the hardware than on a CPU and should be measured on the device used for
-production. `boys_probe_cuda` does this in half a minute and writes the defaults: [Measuring on a GPU](measuring.md#on-a-gpu).
+production. The library's own defaults on a CUDA device are the function table, except in single precision for `Call::kAllN`
+and `Call::kFixedN`, which use fits. `boys_probe_cuda` does this in half a minute and writes the defaults:
+[Measuring on a GPU](measuring.md#on-a-gpu).
 
 An option can also be named explicitly: `boys::cuda::Memory<float, Mine>`. `boys::cuda::MemoryFor<double, boys::Call::kSingle>`
 takes your build's default for one kind of call.

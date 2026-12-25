@@ -144,13 +144,16 @@ or [those of a molecule](docs/measuring.md#calls-of-a-molecule).
 
 | Proved bound, relative to F_n(x) | double | float, CPU | float, CUDA |
 | --- | --- | --- | --- |
-| function table (default), x < 106 | 3.6·10⁻¹⁶ | 6.9·10⁻⁸ | 1.4·10⁻⁷ |
+| function table, x < 106 | 3.6·10⁻¹⁶ | 6.9·10⁻⁸ | 1.4·10⁻⁷ |
 | every option, x ≥ 106 | 7.5·10⁻¹⁵ | 6.0·10⁻⁸ | 6.0·10⁻⁸ |
 | fits, each order from its own (`Pack::kOrders`), x < 32 | 1.9·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
 | fits, `Pack::kArguments` (recursion for `kNarrow` and `kCoarsest`), x < 32 | 7.6·10⁻¹⁵ | 2.1·10⁻⁷ | 2.5·10⁻⁷ |
 | `boys::MostDigits`, every x | 3.6·10⁻¹⁶ | 6.0·10⁻⁸ | 1.4·10⁻⁷ |
 
 <!-- end of bounds -->
+
+The default is the function table, except on a CUDA device in single precision for `Call::kAllN` and `Call::kFixedN`,
+which use fits with a bound of at most 2.5·10⁻⁷ in the fit rows above.
 
 The bounds hold for all orders from 0 to 32. CI proves them again on every change and fails if this table is out of date.
 [Accuracy](docs/accuracy.md) gives the bound of every method, explains
@@ -160,8 +163,9 @@ The bounds hold for all orders from 0 to 32. CI proves them again on every chang
 ## Questions and answers
 
 **Do I have to choose a method?**
-No. The default, a table of function values, is the fastest or close to it on the processors measured so far. On a GPU it is
-worth measuring: fits are often much faster there, above all in single precision.
+No. The default is the function table, which is the fastest or close to it on the CPUs and in double precision on GPUs
+measured so far. On a GPU in single precision, `Call::kAllN` and `Call::kFixedN` default to fits that the option probe
+found faster. Other GPU calls are worth measuring as fits are often faster there in single precision.
 
 **Can I use the results in integrals of high angular momentum?**
 In double precision, yes. Such integrals add and subtract large terms, which amplifies any error, even that of rounding.

@@ -43,7 +43,7 @@ fixed-n         float   uniform horner orders                             2.02  
 ```
 
 - *ns per x* is the time in nanoseconds for one x, with all the orders that the call computes.
-- *function table* is the time of the default option in the same call. If the two are equal, the default is the best.
+- *function table* is the time of the function table in the same call. If the two are equal, the function table is chosen.
 - Another option counts as the best only if it is faster than the function table by more than 5 percent, and by more
   than the times change while measuring.
 

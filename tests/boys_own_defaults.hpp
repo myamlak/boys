@@ -17,3 +17,8 @@ template <> struct boys::DefaultOption<boys::Target::kCpu, double, boys::Call::k
 template <> struct boys::DefaultOption<boys::Target::kCpu, float, boys::Call::kSingle> {
     using Type = boys::Option<boys::Route::kRational>;
 };
+
+// Also restore the function table where the library's own default is a fit.
+template <> struct boys::DefaultOption<boys::Target::kCuda, float, boys::Call::kAllN> {
+    using Type = boys::FunctionTable;
+};
