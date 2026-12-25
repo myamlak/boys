@@ -56,11 +56,12 @@ repository's own adapters and contain no code from the other libraries.
 | Libint 2 | LGPL-3.0 for the library and GPL-3.0 for its compiler |
 | libcint | Apache-2.0 |
 | LibintX | LGPL-3.0 |
-| Eigen | MPL-2.0 |
+| Eigen | MPL-2.0, with some files under other free licenses |
 
-If a built comparison program that includes an LGPL library is shared, the LGPL applies to that program: its source
-and the terms for replacing or relinking the library must be available. This repository distributes neither such a
-program nor the other libraries. The license files of the downloaded sources have the full terms.
+The Vikhamar-Sandberg and Laikov versions come from FABO's repository and carry FABO's license. If a built comparison
+program that includes an LGPL library is shared, the LGPL applies to that program: its source and the terms for
+replacing or relinking the library must be available. This repository distributes neither such a program nor the other
+libraries. The license files of the downloaded sources have the full terms.
 
 ## Settings
 

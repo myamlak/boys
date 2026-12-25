@@ -2,7 +2,9 @@
 
 /// \file
 /// The two evaluators of Libint 2 (https://github.com/evaleev/libint): the Chebyshev interpolation
-/// that its engine uses, and the Taylor series. Both compute all orders at one argument.
+/// that its engine uses, and the Taylor series. Both compute all orders at one argument. This
+/// adapter is this repository's own code. Libint 2 is fetched separately under LGPL-3.0 for the
+/// library (GPL-3.0 for its compiler) and no code from it is in this file.
 
 #include <boys/own_method.hpp>
 #include <libint2/boys.h>

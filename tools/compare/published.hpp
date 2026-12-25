@@ -6,7 +6,9 @@
 /// J. Chem. Phys. 164, 154111 (2026), and D. N. Laikov, J. Chem. Phys. 163, 024104 (2025),
 /// https://doi.org/10.1063/5.0275063. Both promise an absolute error, not a relative one. They need
 /// GCC on Linux for x86-64: exp(-x) comes from the vector library of glibc. For a CUDA device there
-/// is a version of the first one (benchmark/quick/vsr_boys.h) for the orders to 12.
+/// is a version of the first one (benchmark/quick/vsr_boys.h) for the orders to 12. This adapter is
+/// this repository's own code. The ports it calls are fetched separately with FABO under FABO's
+/// license (MPL-2.0 or LGPL-3.0-only) and no code from them is in this file.
 
 #include <boys/own_method.hpp>
 #include <cassert>

@@ -2,6 +2,8 @@
 
 /// \file
 /// The function of libcint (https://github.com/sunqm/libcint), compiled from its file src/fmt.c.
+/// This adapter is this repository's own code. libcint is fetched separately under Apache-2.0 and
+/// no code from it is in this file.
 
 #include <boys/own_method.hpp>
 

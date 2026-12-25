@@ -4,7 +4,8 @@
 /// FABO (https://github.com/LXYan2333/fabo) as a method for boys/own_method.hpp: its evaluator for
 /// Highway vectors, for one argument at a time its scalar one, and its CUDA evaluator. It has a
 /// table for each highest order from 0 to 24. The generated file compared.hpp includes those that
-/// are compared.
+/// are compared. This adapter is this repository's own code. FABO is fetched separately under
+/// MPL-2.0 or LGPL-3.0-only and no code from it is in this file.
 
 #include <algorithm>
 #include <boys/own_method.hpp>
