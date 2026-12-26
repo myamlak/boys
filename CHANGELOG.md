@@ -1,5 +1,12 @@
 # Changes
 
+## 6.0.2
+
+The calculations and results are unchanged; only the version and the contribution policy changed.
+
+- `CONTRIBUTING.md` explains fork pull requests, maintainer review and the BSD-3-Clause contribution terms.
+- Added `CODE_OF_CONDUCT.md`, `SECURITY.md`, GitHub issue forms and a pull request checklist.
+
 ## 6.0.1
 
 The calculations are those of 6.0.0 and give the same results to the last bit, so all bounds and errors stay valid.

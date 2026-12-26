@@ -1,0 +1,24 @@
+name: Question
+description: Ask about using, building or interpreting boys.
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What would you like to know? Link the documentation page or example you are following.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: e.g. 6.0.2
+
+  - type: input
+    id: environment
+    attributes:
+      label: Compiler and platform
+      description: If the question is about building or running the library.

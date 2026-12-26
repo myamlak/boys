@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a build failure, crash, wrong status or other defect.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not include security-sensitive details in a public issue; report security or memory-safety problems [privately](https://github.com/myamlak/boys/security/advisories/new).
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: The smallest code or command sequence that shows the problem.
+      render: cpp
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: e.g. 6.0.2 or a commit SHA
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Compiler, platform and processor
+      description: Compiler and version, operating system, and processor or instruction set.
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Logs, expected behaviour, or related details.
