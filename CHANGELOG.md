@@ -2,7 +2,7 @@
 
 ## 6.0.2
 
-Documentation and contribution policy only; the library and its results are unchanged.
+The calculations and results are unchanged; only the version and the contribution policy changed.
 
 - `CONTRIBUTING.md` explains fork pull requests, maintainer review and the BSD-3-Clause contribution terms.
 - Added `CODE_OF_CONDUCT.md`, `SECURITY.md`, GitHub issue forms and a pull request checklist.

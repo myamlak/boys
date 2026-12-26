@@ -25,6 +25,14 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: e.g. 6.0.2 or a commit SHA
+    validations:
+      required: true
+
   - type: textarea
     id: result
     attributes:

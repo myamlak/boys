@@ -4,7 +4,7 @@
 
 ## Checklist
 
-- [ ] Tests pass locally (`ctest --test-dir build --output-on-failure`).
+- [ ] Tests pass locally (`ctest --test-dir build --output-on-failure`, adding `-C Release` for Visual Studio generators).
 - [ ] Code is formatted with clang-format 18.1.3.
 - [ ] Documentation is updated and its checks pass (`python3 tools/check_documentation.py`).
 - [ ] The version is raised and `python3 tools/check_version.py origin/main` passes.
@@ -13,4 +13,4 @@
 - [ ] If speed changed, before/after `boys_probe` times are stated here.
 - [ ] I agree this contribution is licensed under the repository's BSD-3-Clause terms.
 
-Closes #
+Closes #N (delete this line if there is no issue).
