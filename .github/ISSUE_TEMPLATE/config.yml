@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: API reference and documentation
+    url: https://myamlak.github.io/boys/
+    about: Functions, options, accuracy bounds, and build and usage guides.
+  - name: Report a security vulnerability privately
+    url: https://github.com/myamlak/boys/security/advisories/new
+    about: Security or memory-safety problems. Please do not open a public issue for these.

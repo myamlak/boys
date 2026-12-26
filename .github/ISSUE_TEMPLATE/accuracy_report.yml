@@ -1,0 +1,47 @@
+name: Accuracy report
+description: Report a returned value that appears to exceed the documented bound.
+title: "[Accuracy]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The library states a proved bound for every option; [Accuracy](https://github.com/myamlak/boys/blob/main/docs/accuracy.md) explains the contract.
+        Quote the exact input `(n, x)`, the call and option, the platform, and how the error was measured.
+
+  - type: input
+    id: input
+    attributes:
+      label: Exact input
+      description: Exact n and x, for example as hexadecimal floating-point literals or full decimal values.
+    validations:
+      required: true
+
+  - type: input
+    id: call
+    attributes:
+      label: Call and option
+      description: Function, precision, option and instruction set used.
+    validations:
+      required: true
+
+  - type: textarea
+    id: result
+    attributes:
+      label: Returned and reference values
+      description: What was returned, what reference value or bound you compared against, and the difference.
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Compiler, flags and platform
+      description: Compiler and version, build type and flags, operating system and processor.
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Code, command or test that shows the discrepancy.
+      render: cpp

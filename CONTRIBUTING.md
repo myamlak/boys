@@ -3,11 +3,15 @@
 Bug reports, measurements from other machines, corrections of the documentation and new options are all welcome. For a
 question or an idea open an [issue](https://github.com/myamlak/boys/issues).
 
+You do not need to be a collaborator to contribute: open an issue or a pull request from a branch in your fork. The
+maintainer is the only merger, and every pull request needs the maintainer's approval and all required checks.
+
 - [Build and test](#build-and-test)
 - [Pull requests](#pull-requests)
 - [Structure of the repository](#structure-of-the-repository)
 - [Extending the library](#extending-the-library)
 - [Rules](#rules)
+- [License, conduct and security](#license-conduct-and-security)
 - [Releases](#releases)
 
 ## Build and test
@@ -46,6 +50,10 @@ ctest --test-dir build -R "calls_avx2_0|accuracy_avx2_0" --output-on-failure
 
 ## Pull requests
 
+Open a pull request from a branch in your fork. GitHub waits for the maintainer's approval before running workflows for a
+first-time contributor; later pull requests run automatically. Keep one logical change per pull request, and state what
+changed and why.
+
 1. The tests pass. On GitHub they run on every platform but a GPU. So if `boys/device.hpp`, `boys/function_table.hpp`,
    `boys/fits.hpp`, `boys/cuda.hpp` or a table changed, run `cuda_0` to `cuda_2` on a device and say so in the request.
 2. The code is formatted, the documentation is right, and the version is raised. These are quick:
@@ -73,6 +81,9 @@ ctest --test-dir build -R "calls_avx2_0|accuracy_avx2_0" --output-on-failure
 
 All jobs of `.github/workflows/ci.yml` have to pass. In the settings of the repository they are the required checks of
 the branch `main`. Whoever renames a job changes them there, too.
+
+The maintainer reviews every pull request and is the only person who merges. Address review comments and keep the branch
+up to date when asked; a new push dismisses an earlier approval.
 
 ## Structure of the repository
 
@@ -133,6 +144,14 @@ header of the library is compiled and run by `tools/check_documentation.py`.
 6. **Comments say what the code cannot say:** the formula, the reason, the bound. They are short, and in the present
    tense.
 7. **Every pull request raises the version** in `include/boys/version.hpp`, `CITATION.bib` and `CHANGELOG.md`.
+
+## License, conduct and security
+
+The library is released under the [BSD 3-Clause License](LICENSE). By submitting a pull request you agree that your
+contribution is licensed under the same terms; no contributor license agreement or sign-off is required.
+
+Participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md). Report a security or memory-safety problem
+privately as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 ## Releases
 
