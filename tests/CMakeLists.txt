@@ -47,6 +47,16 @@ target_sources(fast_math PRIVATE fast_math_calls.cpp)
 set_source_files_properties(fast_math_calls.cpp PROPERTIES COMPILE_OPTIONS
   $<IF:$<CXX_COMPILER_ID:MSVC>,/fp:fast,-ffast-math>)
 
+# Refined reciprocal without a fused multiply-add nor contraction.
+if(boys_x64)
+  boys_test(refined_reciprocal refined_reciprocal.cpp baseline)
+  if(MSVC)
+    target_compile_options(refined_reciprocal PRIVATE /fp:precise)
+  else()
+    target_compile_options(refined_reciprocal PRIVATE -ffp-contract=off -mno-fma)
+  endif()
+endif()
+
 # The code for CUDA devices, compiled for the processor. It is the same arithmetic.
 foreach(family RANGE 2)
   if(boys_x64)

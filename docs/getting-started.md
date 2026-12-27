@@ -11,7 +11,7 @@ built.
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.0.2)
+FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.0.3)
 FetchContent_MakeAvailable(boys)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
@@ -20,7 +20,7 @@ target_link_libraries(my_program PRIVATE boys::boys)
 
 ```
 git submodule add https://github.com/myamlak/boys.git external/boys
-git -C external/boys checkout v6.0.2
+git -C external/boys checkout v6.0.3
 ```
 
 ```cmake
