@@ -1,5 +1,10 @@
 # Changes
 
+## 6.0.3
+
+- The refined reciprocal division is accurate without a fused multiply-add, so its published bound holds on SSE2 and other processors without FMA. Results on processors with FMA are unchanged.
+- A test checks the refined reciprocal without FMA on one example and random quotients.
+
 ## 6.0.2
 
 The calculations and results are unchanged; only the version and the contribution policy changed.

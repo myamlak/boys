@@ -282,7 +282,19 @@ BOYS_BOTH_SIDES typename V::Value Divide(typename V::Value a, int l) noexcept {
             return q;
         } else
         {
-            return V::MulAdd(V::MulAdd(V::Sub(V::Set(0), q), V::Set(half), a), inverse, q);
+#if BOYS_FUSED
+            const typename V::Value rest = V::MulAdd(V::Sub(V::Set(0), q), V::Set(half), a);
+#else
+            // q in two parts, so that both products with half are exact.
+            constexpr Scalar split =
+                std::is_same_v<Scalar, float> ? Scalar(4097.0) : Scalar(134217729.0);
+            const typename V::Value s = V::Mul(V::Set(split), q);
+            const typename V::Value high = V::Sub(s, V::Sub(s, q));
+            const typename V::Value low = V::Sub(q, high);
+            const typename V::Value rest =
+                V::Sub(V::Sub(a, V::Mul(high, V::Set(half))), V::Mul(low, V::Set(half)));
+#endif
+            return V::MulAdd(rest, inverse, q);
         }
     }
 }
