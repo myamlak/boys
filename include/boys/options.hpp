@@ -30,14 +30,18 @@ inline constexpr double kFunctionTableBound = 3.6e-16;
 /// the same way.
 inline constexpr double kLargeArgumentBound = 7.5e-15;
 
-/// The bounds of \c Grid::kFine for x < 60 and of \c LargeArguments::kTable, which are settings for
-/// double precision on a CUDA device. tools/device_tables.py proves them.
+/// The bound of \c Grid::kFine for x < 60, a setting for double precision on a CUDA device.
+/// tools/device_tables.py proves it.
 inline constexpr double kFineTableBound = 1.1e-15;
+
+/// The bound of \c LargeArguments::kTable, a setting for double precision on a CUDA device.
+/// tools/device_tables.py proves it.
 inline constexpr double kLargeTableBound = 1.6e-15;
 
-/// The highest orders for which \c Grid::kFine, and \c LargeArguments::kTable with
-/// \c Grid::kEven, have tables.
+/// The highest order for which \c Grid::kFine has a table.
 inline constexpr int kFineTableOrder = 8;
+
+/// The highest order for which \c LargeArguments::kTable with \c Grid::kEven has a table.
 inline constexpr int kLargeTableOrder = 24;
 
 /// In single precision. On the CPU, where the arithmetic is that of double precision, the bound is
