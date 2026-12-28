@@ -30,7 +30,7 @@ Add the library to a CMake project:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.0.3)
+FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.1.0)
 FetchContent_MakeAvailable(boys)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```

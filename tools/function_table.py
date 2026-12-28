@@ -319,21 +319,21 @@ def far_bound(gamma: list[float], rest: list[float]) -> list[float]:
     return worst
 
 
-def short_far_bound(gamma: list[float]) -> list[float]:
-    """Per order, the largest relative error from 106 on of the plain products of powers of 1/x."""
+def short_far_bound(gamma: list[float], end: int = END, orders: int = ORDERS) -> list[float]:
+    """Per order, the largest relative error from `end` on of the plain products of powers of 1/x."""
     # 1/x is one rounding away. Its square root halves that and adds one, or, corrected from single
     # precision, has one and terms of third order below 2^-60. The same holds for 1/x there.
     by = (1 + UNIT) * (1 + arb(2) ** -59) - 1
     root = (1 + by) * (1 + UNIT / 2) - 1
     one = 1 + UNIT
     worst = []
-    point = arb(END)
+    point = arb(end)
     value = arb.pi().sqrt() / 2
     # The CUDA version multiplies by 1/x once for each order, the CPU by powers of it.
     by2 = (1 + by) ** 2 * one
     powers = [arb(1), (1 + by) * one, by2 * one, by2 * (1 + by) * one * one]
     by4 = by2**2 * one
-    for n in range(ORDERS):
+    for n in range(orders):
         if n > 0:
             value *= fmpq(2 * n - 1, 2)
         grouped = (1 + root) * powers[n % 4] * (by4 * one) ** (n // 4)

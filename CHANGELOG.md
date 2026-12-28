@@ -1,5 +1,19 @@
 # Changes
 
+## 6.1.0
+
+The defaults and their results are unchanged. Two new settings for double precision on a CUDA device can be faster
+for some calls. The option probe measures them with the other options.
+
+- `Grid::kFine`: a function table with points closer together and four instead of six corrections, for calls up to
+  order 8.
+- `LargeArguments::kTable`: large x with the same sum as small x and no branch, for calls that mix them. With the even grid it
+  is for orders up to 24, with the fine one up to 8.
+- `boys::WithGrid` and `boys::WithLargeArguments` change these settings of an option. Their tables are in
+  `boys/device_tables/`.
+- `tools/device_tables.py` writes these tables and proves their bounds: 1.1e-15 for the fine grid below x = 60, and 1.6e-15
+  for large x from a table.
+
 ## 6.0.3
 
 - The refined reciprocal division is accurate without a fused multiply-add, so its published bound holds on SSE2 and other processors without FMA. Results on processors with FMA are unchanged.

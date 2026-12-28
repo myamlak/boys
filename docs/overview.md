@@ -28,6 +28,7 @@ Headers, settings and limits of the library. Every function and type is describe
 | `compiled.hpp`, `boys.h` | the compiled library in C++ and in C | [Compiled library](compiled.md) |
 | `options.hpp` | the options and the guaranteed bounds | [Options](choosing-an-option.md) |
 | `fit_tables/*.hpp`, `all_options.hpp` | the coefficients of one option, and of all | [Options](choosing-an-option.md#manual-selection) |
+| `device_tables/*.hpp` | further tables of the function table for a CUDA device | [Options](choosing-an-option.md#settings-of-the-function-table-on-a-gpu) |
 | `every_option.hpp` | a loop over all options | [Measuring](measuring.md#a-complete-loop) |
 | `accuracy.hpp` | measuring errors, of the values and in integrals | [Measuring](measuring.md#errors) |
 | `reference.hpp` | values of 28 digits | [User-defined methods](your-own-method.md) |

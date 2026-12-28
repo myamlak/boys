@@ -6,6 +6,10 @@ You name an option other than the function table. Include the header with its nu
 (split Clenshaw) or `quotient` (rational). The same message comes if a file of defaults is included without CMake and
 lacks a header.
 
+**"include the tables of this option: its header in boys/device_tables/, or boys/all_options.hpp"**
+The option has `Grid::kFine` or `LargeArguments::kTable`. [Options](choosing-an-option.md#settings-of-the-function-table-on-a-gpu)
+says which header it needs.
+
 **"name boys::Default, a boys::Option, or a type with a function AllOrders(int, T, T*) for this precision"**
 The template argument is neither an option nor [your own method](your-own-method.md) for this
 precision. A method that has only `AllOrders(int, double, double*)` cannot compute in `float`.

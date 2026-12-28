@@ -8,6 +8,9 @@
 #include <boys/options.hpp>
 
 #if BOYS_TEST_FAMILY == 0
+#include <boys/device_tables/fp64_even_large.hpp>
+#include <boys/device_tables/fp64_fine.hpp>
+#include <boys/device_tables/fp64_fine_large.hpp>
 #include <boys/fit_tables/fp32_coarsest_powers.hpp>
 #include <boys/fit_tables/fp32_narrow_powers.hpp>
 #include <boys/fit_tables/fp32_uniform_powers.hpp>
@@ -75,7 +78,16 @@ template <typename Option, typename T, bool kDevice = false> double Bound(double
             return FitBound<Option, T, kDevice>();
         }
 
-        if constexpr (sizeof(T) == sizeof(double))
+        if constexpr (kDevice && boys::device_tables::Needed<T, Option>())
+        {
+            // Orders above the tables are those of the default.
+            const bool fine = boys::GridOf<Option>() == boys::Grid::kFine;
+            const bool formula =
+                fine ? from >= 32.0 : from >= 106.0; // from 60 on with the fine grid
+            return formula ? boys::kLargeArgumentBound
+                   : fine  ? boys::kFineTableBound
+                           : boys::kFunctionTableBound;
+        } else if constexpr (sizeof(T) == sizeof(double))
         {
             return from >= 106.0 && !most ? boys::kLargeArgumentBound : boys::kFunctionTableBound;
         } else if constexpr (kDevice)

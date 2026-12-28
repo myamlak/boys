@@ -132,7 +132,8 @@ inline int CurrentDevice() {
 /// all orders at many arguments; \c MemoryFor names the default of another kind of call.
 ///
 /// \tparam Real   \c double or \c float
-/// \tparam Option an option, with its header of boys/fit_tables/ included, or your own method
+/// \tparam Option an option, with its header of boys/fit_tables/ or boys/device_tables/
+///                included, or your own method
 template <typename Real,
           typename Option = typename DefaultOption<Target::kCuda, Real, Call::kAllN>::Type>
 class Memory {
@@ -160,6 +161,14 @@ public:
             using Table = fit_tables::For<Real, Option>;
             fits_ = detail::Buffer(Table::kValues, sizeof(Table::kValues));
             firstScaled_ = detail::Buffer(Table::kFirstScaled, sizeof(Table::kFirstScaled));
+        } else if constexpr (device_tables::Needed<Real, Option>())
+        {
+            static_assert(
+                device_tables::Included<Option>,
+                "include the tables of this option: its header in boys/device_tables/, or "
+                "boys/all_options.hpp");
+            const auto values = device_tables::Values<Option>();
+            fits_ = detail::Buffer(values.data(), values.size() * sizeof(double));
         }
     }
 
