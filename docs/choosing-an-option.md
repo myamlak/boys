@@ -105,8 +105,21 @@ decide, and the smaller table may be faster.
 
 The formula for large x has fewer operations than the sum. But the threads of a CUDA device compute in groups of 32, and a group with both
 small and large x computes both branches. So `kTable` can be faster if the calls mix them, and `kFormula` if most
-groups have one kind. [Measure](measuring.md#on-a-gpu) with the x of your program.
+groups have one kind.
+
+What was found on an NVIDIA Quadro T1000, which has slow double precision and 1 MB of second-level cache, with the order
+known at compile time and the calls of two molecules:
+
+| Calls | Fastest |
+| --- | --- |
+| small and large x mixed, little other data | both settings together: 36 and 48 percent less time than the default |
+| small x before large x | `kFine`, alone or with `kTable`: about a quarter less time |
+| the kernel also reads 1 MB of other data or more | the default; both settings together take up to 1.9 times as long |
+
+The larger tables need the cache for themselves, so other data can reverse the result.
+[Measure](measuring.md#on-a-gpu) with the x of your program and with the amount of other data that it reads.
 
 **Guidelines.** Small tables are preferable when the application fills the caches with other data. `kArguments` suits
-high orders. On GPUs in single precision the fits with a recursion are often much faster than the function
-table. A [measurement](measuring.md) is more reliable than any guideline.
+high orders. On a GPU the fits with a recursion (`kArguments`) can be faster than the function table for x below 32 if the
+order is known at compile time: in double precision at high orders, and in single precision already at low ones. If many x
+are larger, or if the order is known only at run time, the gain is small or absent. A [measurement](measuring.md) is more reliable than any guideline.

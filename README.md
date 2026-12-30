@@ -30,7 +30,7 @@ Add the library to a CMake project:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.1.0)
+FetchContent_Declare(boys GIT_REPOSITORY https://github.com/myamlak/boys.git GIT_SHALLOW ON GIT_TAG v6.1.1)
 FetchContent_MakeAvailable(boys)
 target_link_libraries(my_program PRIVATE boys::boys)
 ```
@@ -161,7 +161,9 @@ The bounds hold for all orders from 0 to 32. CI proves them again on every chang
 
 **Do I have to choose a method?**
 No. The default, a table of function values, is the fastest or close to it on the processors measured so far. On a GPU it is
-worth measuring: fits are often much faster there, above all in single precision.
+worth [measuring](docs/measuring.md#on-a-gpu). In double precision two [further forms of the
+table](docs/choosing-an-option.md#settings-of-the-function-table-on-a-gpu) can be faster at low orders, and fits at high ones.
+In single precision fits can be much faster if the order is known at compile time.
 
 **Can I use the results in integrals of high angular momentum?**
 In double precision, yes. Such integrals add and subtract large terms, which amplifies any error, even that of rounding.

@@ -1,5 +1,15 @@
 # Changes
 
+## 6.1.1
+
+The code and its results are unchanged; only the documentation and the version changed.
+
+- The advice for GPUs follows measurements with 6.1.0: when the settings `Grid::kFine` and `LargeArguments::kTable` help,
+  when the default is the better choice, and for which calls a fit is faster.
+- [Accuracy](docs/accuracy.md#conditions-of-the-proof) lists the conditions of the proof in one place, with the one for the
+  exponential function.
+- The [performance guide](docs/speed.md) has a section on GPUs.
+
 ## 6.1.0
 
 The defaults and their results are unchanged. Two new settings for double precision on a CUDA device can be faster

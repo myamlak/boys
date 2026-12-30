@@ -28,7 +28,7 @@ The works that this library rests on, other methods for the same function, and f
 - G. Beylkin, S. Sharma, *A fast algorithm for computing the Boys function*, The Journal of Chemical Physics 155, 174117 (2021), [doi:10.1063/5.0062444](https://doi.org/10.1063/5.0062444): sums of exponentials.
 - D. N. Laikov, *Global approximation to the Boys functions for vectorized computation*, The Journal of Chemical Physics 163, 024104 (2025), [doi:10.1063/5.0275063](https://doi.org/10.1063/5.0275063): one approximation for all x.
 - R. Vikhamar-Sandberg, M. Repisky, *Efficient Boys function evaluation using minimax approximation*, The Journal of Chemical Physics 164, 154111 (2026), [doi:10.1063/5.0316073](https://doi.org/10.1063/5.0316073): minimax quotients in intervals.
-- L. Yan, W. Wu, P. Su, *Fast and accurate Boys function evaluation using nonuniform gridded Taylor expansions*, [arXiv:2611.32943](https://arxiv.org/abs/2611.32943) (2026): Taylor series on a grid with intervals of different widths.
+- L. Yan, W. Wu, P. Su, *Fast and accurate Boys function evaluation using nonuniform gridded Taylor expansions*, [arXiv:2611.32943](https://arxiv.org/abs/2611.32943) (2026): Taylor series on a grid with intervals of different widths, and large x by powers of four.
 
 ## Graphics processors
 
