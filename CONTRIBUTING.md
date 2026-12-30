@@ -69,6 +69,7 @@ changed and why.
 
    ```
    python3 tools/function_table.py --check
+   python3 tools/device_tables.py --check
    python3 tools/fits.py --check
    python3 tools/published_bounds.py
    ```
@@ -94,6 +95,7 @@ up to date when asked; a new push dismisses an earlier approval.
 | `include/boys/function_table.hpp` | the arithmetic of the function table and of the formula for x ≥ 106 |
 | `include/boys/fits.hpp`, `fit_tables/` | the arithmetic of the fitted options, and their coefficients |
 | `include/boys/vector.hpp` | registers of every instruction set under one set of names |
+| `include/boys/device_tables.hpp`, `device_tables/` | further tables of the function table for CUDA |
 | `include/boys/device.hpp`, `cuda.hpp` | the calls in a kernel; tables on a device and array calls |
 | `include/boys/own_method.hpp`, `accuracy.hpp`, `reference.hpp` | user-defined methods, and measuring errors |
 | `src/` | the compiled library and the C interface |
@@ -134,7 +136,7 @@ header of the library is compiled and run by `tools/check_documentation.py`.
 
 1. **The guarantee holds for every option.** `boys::kRelativeBound` and `kRelativeBoundF32` state it, the tests measure
    it, and the programs in `tools/` prove it. A change of the arithmetic needs the matching change in the proof.
-2. **The tables are generated.** Change `tools/fits.py` or `tools/function_table.py` and run it with `--write`.
+2. **The tables are generated.** Change `tools/fits.py`, `tools/function_table.py` or `tools/device_tables.py` and run it with `--write`.
 3. **No cost for the caller.** What is known when compiling is a template argument, and code in the path of a call is
    `BOYS_FORCE_INLINE`. No call on the processor allocates, throws or keeps state. The host side of `boys/cuda.hpp`
    does: it owns device memory and throws on an error.

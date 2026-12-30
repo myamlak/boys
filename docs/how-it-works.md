@@ -36,6 +36,21 @@ With `Digits::kMost` it carries along what each rounding leaves out, with the ex
 nothing. On the CPU in single precision `kMost` uses all six corrections for every x below 106, and carries the
 roundings along from 106 on.
 
+## Settings for GPUs
+
+In double precision a CUDA device has two further ways to use the table ([Options](choosing-an-option.md#settings-of-the-function-table-on-a-gpu)).
+
+**`Grid::kFine`.** The points are closer together, so four corrections are enough. They are at c = z − 8, where z is a double of which only
+the 11 bits behind the leading one are used. The distance of such points doubles at every power of two: it is 1/256 at x = 0 and
+1/32 at x = 60. That suits F_n, which changes more slowly at large x. To find the nearest point the library rounds
+x + 8 to these bits with integer operations. Grids of this kind, for this function on GPUs, are the subject of
+[Yan and co-workers (2026)](https://arxiv.org/abs/2611.32943).
+
+**`LargeArguments::kTable`.** The function without its exponential part, G_n(u) = Γ(n + ½) / (2 u^(n+½)), obeys G_n(4^k u) =
+G_n(u) / 2^(k(2n+1)), and G_n' = −G_(n+1) as for F_n. So rows of G_n(u) for u from 26.5 to 106 and the same sum give every
+larger x = 4^k u, and the factor is a power of two, which changes only the exponent of the result. There is no
+branch.
+
 ## Vectorization over arguments
 
 With the function table and the fits that use `Pack::kOrders`, a call for all orders at one x puts neighbouring orders
@@ -86,6 +101,7 @@ instead of 7, 10 or 14. The quotients have 4, 5 or 8 in single precision and 7, 
 | `fits.hpp`, `fit_tables/` | the fits |
 | `vector.hpp` | vector registers of every kind under one set of names |
 | `device.hpp`, `cuda.hpp` | the same for CUDA |
+| `device_tables.hpp`, `device_tables/` | further tables for CUDA |
 
-The numbers in the tables come from `tools/function_table.py` and `tools/fits.py`, and the proofs of the error bounds
-from `tools/function_table.py` and `tools/fit_bounds.py`.
+The numbers in the tables come from `tools/function_table.py`, `tools/device_tables.py` and `tools/fits.py`, and the proofs
+of the error bounds from `tools/function_table.py`, `tools/device_tables.py` and `tools/fit_bounds.py`.

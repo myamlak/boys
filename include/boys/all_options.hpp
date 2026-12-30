@@ -1,9 +1,12 @@
 #pragma once
 
 /// \file
-/// Every option's coefficients. Include it where a program compares options; a program that has
-/// chosen one includes that option's header alone and compiles faster.
+/// Every option's coefficients and tables. Include it where a program compares options; a program
+/// that has chosen one includes that option's header alone and compiles faster.
 
+#include "boys/device_tables/fp64_even_large.hpp"
+#include "boys/device_tables/fp64_fine.hpp"
+#include "boys/device_tables/fp64_fine_large.hpp"
 #include "boys/fit_tables/fp32_coarsest_chebyshev.hpp"
 #include "boys/fit_tables/fp32_coarsest_powers.hpp"
 #include "boys/fit_tables/fp32_coarsest_quotient.hpp"

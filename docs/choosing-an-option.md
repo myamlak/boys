@@ -56,7 +56,7 @@ template <> struct boys::DefaultOption<boys::Target::kCpu, double, boys::Call::k
 
 | Setting | Choices | What it changes |
 | --- | --- | --- |
-| `Route` | `kFunctionTable` | a table of values and a short sum around the nearest one; only `Digits` applies |
+| `Route` | `kFunctionTable` | a table of values and a short sum around the nearest one. Of the other settings only `Digits` applies and, on a CUDA device, `Grid` and `LargeArguments` |
 | | `kChebyshev` | polynomials fitted to F_n |
 | | `kRational` | quotients of two shorter polynomials |
 | `Partition` | `kUniform` | intervals of 1/16: short polynomials, no exponential and no recursion, tables of about 1 MB in double precision |
@@ -69,9 +69,43 @@ template <> struct boys::DefaultOption<boys::Target::kCpu, double, boys::Call::k
 | `Exponential` | `kFast`, `kLibrary` | how exp(−x) is computed |
 | `Digits` | `kGuaranteed` | no more work than the guarantee needs |
 | | `kMost` | almost every digit the type has. In double precision it changes x ≥ 106. On the CPU in single precision it changes every x. On a CUDA device single precision has one way. It is never faster |
+| `Grid` (CUDA, double) | `kEven` | the points of the function table are 1/16 apart, and a value takes six corrections. For all orders |
+| | `kFine` | they are 1/256 to 1/32 apart, and a value takes four corrections. For calls up to order 8; higher ones use `kEven` |
+| `LargeArguments` (CUDA, double) | `kFormula` | a formula from x = 106 on, or from x = 60 on with `kFine`, in a branch of its own |
+| | `kTable` | the same sum as for small x with more rows of the table, and no branch. For calls up to order 24, or 8 with `kFine`; higher ones use the formula |
 
 `boys::MostDigits` is short for the function table with `Digits::kMost`. The probe measures it too on the CPU and for
 double precision on a CUDA device, so you see what the last digits cost.
+
+### Settings of the function table on a GPU
+
+`Grid` and `LargeArguments` belong to the function table in double precision on a CUDA device. Everywhere else they are
+ignored. The two are independent:
+
+```c++
+#include <boys/cuda.hpp>
+#include <boys/device_tables/fp64_fine_large.hpp>
+
+using Fine = boys::WithGrid<boys::Grid::kFine>;
+using Both = boys::WithLargeArguments<boys::LargeArguments::kTable, Fine>;
+
+const boys::cuda::Memory<double, Both> memory;
+```
+
+| `Grid` | `LargeArguments` | Header in `boys/device_tables/` | Tables on the device, with the function table |
+| --- | --- | --- | --- |
+| `kEven` | `kFormula` | none, the default | 543 kB |
+| `kEven` | `kTable` | `fp64_even_large.hpp` | 869 kB |
+| `kFine` | `kFormula` | `fp64_fine.hpp` | 1196 kB, of which calls up to order 8 read 652 kB |
+| `kFine` | `kTable` | `fp64_fine_large.hpp` | 1559 kB, of which calls up to order 8 read 1015 kB |
+
+For the orders 0 to 4 the fine grid takes 28 operations in double precision at small x instead of 42. It
+matters most on devices with slow double precision. On a device with fast double precision reading the table can
+decide, and the smaller table may be faster.
+
+The formula for large x has fewer operations than the sum. But the threads of a CUDA device compute in groups of 32, and a group with both
+small and large x computes both branches. So `kTable` can be faster if the calls mix them, and `kFormula` if most
+groups have one kind. [Measure](measuring.md#on-a-gpu) with the x of your program.
 
 **Guidelines.** Small tables are preferable when the application fills the caches with other data. `kArguments` suits
 high orders. On GPUs in single precision the fits with a recursion are often much faster than the function

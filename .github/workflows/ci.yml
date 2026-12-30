@@ -121,6 +121,8 @@ jobs:
         run: .venv/bin/python tools/reference_values.py --check
       - name: The function table and its bound
         run: .venv/bin/python tools/function_table.py --check
+      - name: The further tables for CUDA and their bounds
+        run: .venv/bin/python tools/device_tables.py --check
       - name: The coefficients of the fits
         run: .venv/bin/python tools/fits.py --check
       # Fails if a bound is above the guarantee, or if the README, docs/accuracy.md or the tests state another one.

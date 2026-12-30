@@ -10,6 +10,7 @@
 /// });
 /// \endcode
 
+#include "boys/device_tables.hpp"
 #include "boys/fits.hpp"
 #include "boys/options.hpp"
 
@@ -22,7 +23,11 @@ namespace boys {
 template <OptionLike Option> std::string NameOf() {
     if constexpr (Option::kRoute == Route::kFunctionTable)
     {
-        return Option::kDigits == Digits::kMost ? "function table, most digits" : "function table";
+        std::string s = "function table";
+        s += GridOf<Option>() == Grid::kFine ? ", fine grid" : "";
+        s += LargeArgumentsOf<Option>() == LargeArguments::kTable ? ", table for large x" : "";
+        s += Option::kDigits == Digits::kMost ? ", most digits" : "";
+        return s;
     } else
     {
         std::string s = Option::kPartition == Partition::kUniform  ? "uniform"
@@ -65,7 +70,20 @@ std::string NameOf() {
 template <OptionLike Option> std::string CodeOf() {
     if constexpr (Option::kRoute == Route::kFunctionTable)
     {
-        return Option::kDigits == Digits::kMost ? "boys::MostDigits" : "boys::FunctionTable";
+        std::string s =
+            Option::kDigits == Digits::kMost ? "boys::MostDigits" : "boys::FunctionTable";
+
+        if constexpr (GridOf<Option>() == Grid::kFine)
+        {
+            s = "boys::WithGrid<boys::Grid::kFine, " + s + ">";
+        }
+
+        if constexpr (LargeArgumentsOf<Option>() == LargeArguments::kTable)
+        {
+            s = "boys::WithLargeArguments<boys::LargeArguments::kTable, " + s + ">";
+        }
+
+        return s;
     } else
     {
         std::string s = "boys::Option<boys::Route::";
@@ -90,9 +108,16 @@ template <OptionLike Option> std::string CodeOf() {
 }
 
 /// The header with an option's coefficients, such as "boys/fit_tables/fp64_narrow_powers.hpp". It
-/// is empty for the function table, which needs none.
+/// is empty for the function table, which needs none unless it has a grid or a way for large x of
+/// its own.
 template <Value Real, OptionLike Option> std::string HeaderOf() {
-    if constexpr (Option::kRoute == Route::kFunctionTable)
+    if constexpr (device_tables::Needed<Real, Option>())
+    {
+        constexpr bool kLarge = LargeArgumentsOf<Option>() == LargeArguments::kTable;
+        return GridOf<Option>() == Grid::kEven ? "boys/device_tables/fp64_even_large.hpp"
+               : kLarge                        ? "boys/device_tables/fp64_fine_large.hpp"
+                                               : "boys/device_tables/fp64_fine.hpp";
+    } else if constexpr (Option::kRoute == Route::kFunctionTable)
     {
         return "";
     } else
@@ -156,6 +181,13 @@ void ForEachPartition(Visit&& visit) {
     ForEachAround<Real, kTarget, kCall, Option<kRoute, Partition::kCoarsest, kScheme>>(visit);
 }
 
+template <OptionLike Option, typename Visit> void ForDeviceTables(Visit&& visit) {
+    if constexpr (device_tables::Included<Option>)
+    {
+        visit.template operator()<Option>();
+    }
+}
+
 } // namespace detail
 
 /// \endcond
@@ -175,6 +207,14 @@ void ForEachOption(Visit&& visit) {
     if constexpr (std::same_as<Real, double> || kTarget == Target::kCpu)
     {
         visit.template operator()<MostDigits>();
+    }
+
+    if constexpr (std::same_as<Real, double> && kTarget == Target::kCuda)
+    {
+        using Fine = WithGrid<Grid::kFine>;
+        detail::ForDeviceTables<Fine>(visit);
+        detail::ForDeviceTables<WithLargeArguments<LargeArguments::kTable>>(visit);
+        detail::ForDeviceTables<WithLargeArguments<LargeArguments::kTable, Fine>>(visit);
     }
 
     detail::ForEachPartition<Real, kTarget, kCall, Route::kChebyshev, Scheme::kHorner>(visit);

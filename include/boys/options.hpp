@@ -30,6 +30,20 @@ inline constexpr double kFunctionTableBound = 3.6e-16;
 /// the same way.
 inline constexpr double kLargeArgumentBound = 7.5e-15;
 
+/// The bound of \c Grid::kFine for x < 60, a setting for double precision on a CUDA device.
+/// tools/device_tables.py proves it.
+inline constexpr double kFineTableBound = 1.1e-15;
+
+/// The bound of \c LargeArguments::kTable, a setting for double precision on a CUDA device.
+/// tools/device_tables.py proves it.
+inline constexpr double kLargeTableBound = 1.6e-15;
+
+/// The highest order for which \c Grid::kFine has a table.
+inline constexpr int kFineTableOrder = 8;
+
+/// The highest order for which \c LargeArguments::kTable with \c Grid::kEven has a table.
+inline constexpr int kLargeTableOrder = 24;
+
 /// In single precision. On the CPU, where the arithmetic is that of double precision, the bound is
 /// 6.9e-8.
 inline constexpr double kFunctionTableBoundF32 = 1.4e-7;
@@ -37,7 +51,8 @@ inline constexpr double kFunctionTableBoundF32 = 1.4e-7;
 /// Where a value comes from.
 enum class Route : std::uint8_t {
     /// A table of F_0 to F_39 at 1696 points and a short sum around the nearest one. No exponential
-    /// and no recursion. The other settings do not apply to it.
+    /// and no recursion. Of the other settings only \c Digits applies to it and, on a CUDA device,
+    /// \c Grid and \c LargeArguments.
     kFunctionTable,
     /// Polynomials fitted to F_n on intervals of x.
     kChebyshev,
@@ -95,6 +110,28 @@ enum class Digits : std::uint8_t {
     kMost,
 };
 
+/// How far apart the points of the function table are, in double precision on a CUDA device.
+enum class Grid : std::uint8_t {
+    /// Evenly spaced by 1/16, for every order, with six corrections in the sum.
+    kEven,
+    /// Closer together, by 1/256 at small x and up to 1/32 at large x, with four corrections: fewer
+    /// operations and a larger table. For calls whose highest order is at most \c kFineTableOrder;
+    /// the others use \c kEven and the formula for x >= 106.
+    kFine,
+};
+
+/// How the function table computes large x in double precision on a CUDA device: x >= 106, or
+/// x >= 60 with \c Grid::kFine.
+enum class LargeArguments : std::uint8_t {
+    /// The formula without the exponential: few operations, in a branch of its own. A group of
+    /// threads that has x on both sides computes both branches.
+    kFormula,
+    /// The same sum as for small x, with more rows of the table: no branch. With \c Grid::kEven for
+    /// calls whose highest order is at most \c kLargeTableOrder; the others use the formula.
+    /// \c Digits does not apply.
+    kTable,
+};
+
 /// One choice for each setting. \c WithPack and the others below change one setting of an option.
 ///
 /// Some settings mean nothing for some options. They are then ignored, and two options that differ
@@ -111,6 +148,7 @@ enum class Digits : std::uint8_t {
 /// - \c Digits applies wherever the function table computes, so to every option for x >= 32. In
 ///   double precision it makes a difference for x >= 106 only. On a CUDA device single precision
 ///   has one way.
+/// - \c Grid and \c LargeArguments apply to \c kFunctionTable in double precision on a CUDA device.
 ///
 /// \code
 /// using Mine = boys::WithPack<boys::Pack::kArguments,
@@ -122,7 +160,9 @@ template <Route kRouteChoice,
           Pack kPackChoice = Pack::kOrders,
           Division kDivisionChoice = Division::kReciprocal,
           Exponential kExponentialChoice = Exponential::kFast,
-          Digits kDigitsChoice = Digits::kGuaranteed>
+          Digits kDigitsChoice = Digits::kGuaranteed,
+          Grid kGridChoice = Grid::kEven,
+          LargeArguments kLargeArgumentsChoice = LargeArguments::kFormula>
 struct Option {
     static constexpr Route kRoute = kRouteChoice; ///< where a value comes from
     static constexpr Partition kPartition = kPartitionChoice; ///< the width of the intervals
@@ -131,9 +171,11 @@ struct Option {
     static constexpr Division kDivision = kDivisionChoice; ///< how the recursion divides
     static constexpr Exponential kExponential = kExponentialChoice; ///< how exp(-x) is computed
     static constexpr Digits kDigits = kDigitsChoice; ///< how many digits beyond the guarantee
+    static constexpr Grid kGrid = kGridChoice; ///< the points of the function table on a device
+    static constexpr LargeArguments kLargeArguments = kLargeArgumentsChoice; ///< large x there
 };
 
-/// Anything with the seven members of \c Option.
+/// Anything with the first seven members of \c Option. Without the last two it has their defaults.
 template <typename T>
 concept OptionLike = requires {
     { T::kRoute } -> std::convertible_to<Route>;
@@ -144,6 +186,28 @@ concept OptionLike = requires {
     { T::kExponential } -> std::convertible_to<Exponential>;
     { T::kDigits } -> std::convertible_to<Digits>;
 };
+
+/// The grid of an option.
+template <OptionLike T> consteval Grid GridOf() noexcept {
+    if constexpr (requires { T::kGrid; })
+    {
+        return T::kGrid;
+    } else
+    {
+        return Grid::kEven;
+    }
+}
+
+/// How an option computes large x on a device.
+template <OptionLike T> consteval LargeArguments LargeArgumentsOf() noexcept {
+    if constexpr (requires { T::kLargeArguments; })
+    {
+        return T::kLargeArguments;
+    } else
+    {
+        return LargeArguments::kFormula;
+    }
+}
 
 /// The function table, which needs no other setting.
 using FunctionTable = Option<Route::kFunctionTable>;
@@ -165,7 +229,9 @@ using WithRoute = Option<kNew,
                          Base::kPack,
                          Base::kDivision,
                          Base::kExponential,
-                         Base::kDigits>;
+                         Base::kDigits,
+                         GridOf<Base>(),
+                         LargeArgumentsOf<Base>()>;
 
 /// \p Base with another partition.
 template <Partition kNew, OptionLike Base>
@@ -175,7 +241,9 @@ using WithPartition = Option<Base::kRoute,
                              Base::kPack,
                              Base::kDivision,
                              Base::kExponential,
-                             Base::kDigits>;
+                             Base::kDigits,
+                             GridOf<Base>(),
+                             LargeArgumentsOf<Base>()>;
 
 /// \p Base with another scheme.
 template <Scheme kNew, OptionLike Base>
@@ -185,7 +253,9 @@ using WithScheme = Option<Base::kRoute,
                           Base::kPack,
                           Base::kDivision,
                           Base::kExponential,
-                          Base::kDigits>;
+                          Base::kDigits,
+                          GridOf<Base>(),
+                          LargeArgumentsOf<Base>()>;
 
 /// \p Base with another content of the vector registers.
 template <Pack kNew, OptionLike Base>
@@ -195,7 +265,9 @@ using WithPack = Option<Base::kRoute,
                         kNew,
                         Base::kDivision,
                         Base::kExponential,
-                        Base::kDigits>;
+                        Base::kDigits,
+                        GridOf<Base>(),
+                        LargeArgumentsOf<Base>()>;
 
 /// \p Base with another division.
 template <Division kNew, OptionLike Base>
@@ -205,7 +277,9 @@ using WithDivision = Option<Base::kRoute,
                             Base::kPack,
                             kNew,
                             Base::kExponential,
-                            Base::kDigits>;
+                            Base::kDigits,
+                            GridOf<Base>(),
+                            LargeArgumentsOf<Base>()>;
 
 /// \p Base with another exponential.
 template <Exponential kNew, OptionLike Base>
@@ -215,7 +289,9 @@ using WithExponential = Option<Base::kRoute,
                                Base::kPack,
                                Base::kDivision,
                                kNew,
-                               Base::kDigits>;
+                               Base::kDigits,
+                               GridOf<Base>(),
+                               LargeArgumentsOf<Base>()>;
 
 /// \p Base with another choice of digits.
 template <Digits kNew, OptionLike Base>
@@ -225,7 +301,33 @@ using WithDigits = Option<Base::kRoute,
                           Base::kPack,
                           Base::kDivision,
                           Base::kExponential,
-                          kNew>;
+                          kNew,
+                          GridOf<Base>(),
+                          LargeArgumentsOf<Base>()>;
+
+/// \p Base with another grid.
+template <Grid kNew, OptionLike Base = FunctionTable>
+using WithGrid = Option<Base::kRoute,
+                        Base::kPartition,
+                        Base::kScheme,
+                        Base::kPack,
+                        Base::kDivision,
+                        Base::kExponential,
+                        Base::kDigits,
+                        kNew,
+                        LargeArgumentsOf<Base>()>;
+
+/// \p Base with another way for large x.
+template <LargeArguments kNew, OptionLike Base = FunctionTable>
+using WithLargeArguments = Option<Base::kRoute,
+                                  Base::kPartition,
+                                  Base::kScheme,
+                                  Base::kPack,
+                                  Base::kDivision,
+                                  Base::kExponential,
+                                  Base::kDigits,
+                                  GridOf<Base>(),
+                                  kNew>;
 
 /// The kinds of call. Each has its own default option (boys/defaults.hpp).
 enum class Call : std::uint8_t {

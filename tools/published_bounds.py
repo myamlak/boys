@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keeps the published error bounds equal to the proved ones.
 
-It proves the bound of every option from the coefficients in the headers (function_table.py and
+It proves the bound of every option from the coefficients in the headers (function_table.py, device_tables.py and
 fit_bounds.py) and writes them, rounded upwards to two digits, into
 
     README.md                the bounds of each kind of option
@@ -23,6 +23,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import device_tables  # noqa: E402
 import fit_bounds  # noqa: E402
 import function_table  # noqa: E402
 
@@ -63,6 +64,7 @@ class Bounds:
         self.table = {name: max(column) for name, column in
                       function_table.bounds(function_table.HEADER.read_text(encoding="utf-8")).items()}
         self.fits = fit_bounds.bounds()
+        self.device = {name: max(column) for name, column in device_tables.bounds().items()}
 
     def fit(self, **wanted: str) -> float:
         """The largest bound of the fits that agree with what is given."""
@@ -85,6 +87,15 @@ class Bounds:
                  max(t["device float, x < 106"], t["device float, x >= 106"])]]
         return table(["Proved bound, relative to F_n(x)", "double", "float, CPU", "float, CUDA"],
                      [[row[0], *map(text_of, row[1:])] for row in rows])
+
+    def device_tables(self) -> str:
+        names = {"fine grid, x < 60": "`Grid::kFine`, x < 60",
+                 "fine grid, formula for x >= 60": "`Grid::kFine`, x ≥ 60",
+                 "fine grid, table for x >= 60": "`Grid::kFine` with `LargeArguments::kTable`, x ≥ 60",
+                 "even grid, table for x >= 106": "`Grid::kEven` with `LargeArguments::kTable`, x ≥ 106"}
+        orders = {name: 24 if name.startswith("even") else 8 for name in names}
+        return table(["Proved bound, relative to F_n(x)", "orders", "double, CUDA"],
+                     [[text, f"0 to {orders[name]}", text_of(self.device[name])] for name, text in names.items()])
 
     def every_fit(self) -> str:
         rows = []
@@ -179,7 +190,9 @@ def main() -> int:
             failed = True
     for name, value in (("kFunctionTableBound", function_table.PUBLISHED),
                         ("kLargeArgumentBound", function_table.PUBLISHED_LARGE),
-                        ("kFunctionTableBoundF32", function_table.PUBLISHED_F32)):
+                        ("kFunctionTableBoundF32", function_table.PUBLISHED_F32),
+                        ("kFineTableBound", device_tables.PUBLISHED_FINE),
+                        ("kLargeTableBound", device_tables.PUBLISHED_LARGE)):
         found = re.search(rf"{name} = ([0-9.e-]+);", options)
         if found is None or float(found[1]) != value:
             print(f"{name} in options.hpp is not the value in function_table.py ({value})", file=sys.stderr)
@@ -188,7 +201,9 @@ def main() -> int:
     readme, accuracy, header = REPO / "README.md", REPO / "docs" / "accuracy.md", REPO / "tests" / "option_bounds.hpp"
     new = {readme: with_block(readme, "bounds", proved.kinds(), readme.read_text(encoding="utf-8")),
            accuracy: with_block(accuracy, "bounds of every fit", proved.every_fit(),
-                                with_block(accuracy, "bounds", proved.kinds(), accuracy.read_text(encoding="utf-8"))),
+                                with_block(accuracy, "bounds of the device tables", proved.device_tables(),
+                                           with_block(accuracy, "bounds", proved.kinds(),
+                                                      accuracy.read_text(encoding="utf-8")))),
            header: proved.header()}
     for path, text in new.items():
         if path.is_file() and path.read_text(encoding="utf-8") == text:

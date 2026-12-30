@@ -21,14 +21,17 @@
 /// array.
 
 #include "boys/defaults.hpp"
+#include "boys/device_tables.hpp"
 #include "boys/fits.hpp"
 #include "boys/function_table.hpp"
 #include "boys/options.hpp"
 #include "boys/own_method.hpp"
 #include "boys/platform.hpp"
 
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <type_traits>
 #include <utility>
@@ -47,7 +50,8 @@ template <typename Real_, typename Option_> struct Tables {
     using Real = Real_; ///< the precision
     using Option = Option_; ///< the option
     const Real* function = nullptr; ///< the function table, which every option needs for large x
-    const Real* fits = nullptr; ///< the coefficients of a fitted option or of your own method
+    const Real* fits = nullptr; ///< the coefficients of a fitted option, the tables of
+                                ///< boys/device_tables/, or the values of your own method
     const int* firstScaled = nullptr; ///< kFirstScaled of the same coefficients
 };
 
@@ -280,6 +284,238 @@ BOYS_BOTH_SIDES Real TableSingle(const Real* values, int n, Real x) noexcept {
         TableFar<kDigits>(values, n, x, [&](int, Real v) { value = v; });
         return value;
     }
+}
+
+// The tables of Grid::kFine and LargeArguments::kTable, in double precision.
+
+// The upper 32 bits of a double: sign, exponent and the first 20 bits behind the leading one.
+BOYS_BOTH_SIDES int UpperHalf(double x) noexcept {
+#if defined(__CUDA_ARCH__)
+    return __double2hiint(x);
+#else
+    return static_cast<int>(std::bit_cast<std::uint64_t>(x) >> 32);
+#endif
+}
+
+BOYS_BOTH_SIDES double WithUpperHalf(double x, int upper) noexcept {
+#if defined(__CUDA_ARCH__)
+    return __hiloint2double(upper, __double2loint(x));
+#else
+    return std::bit_cast<double>((std::uint64_t{static_cast<std::uint32_t>(upper)} << 32) |
+                                 (std::bit_cast<std::uint64_t>(x) & 0xffffffffu));
+#endif
+}
+
+// x = 4^k u, where u is at least kLargeStart and below four times that; for small x k is 0 and u is
+// x. An infinite x gets a k with which every order becomes zero.
+struct Shifted {
+    double u;
+    int k;
+    bool large;
+};
+
+template <LargeArguments kLarge> BOYS_BOTH_SIDES Shifted ShiftedAt(double x, int end) noexcept {
+    if constexpr (kLarge == LargeArguments::kFormula)
+    {
+        return {x, 0, false};
+    } else
+    {
+        constexpr int kStart = 0x403a8000; // the upper half of kLargeStart
+        constexpr int kInfinite = 0x7ff00000;
+        const int upper = UpperHalf(x);
+        const bool large = upper >= end;
+        const int k = large ? (upper - kStart) >> 21 : 0;
+        return {WithUpperHalf(x, upper - (k << 21)), upper >= kInfinite ? 4096 : k, large};
+    }
+}
+
+// value / 2^(k (2 n + 1)), or zero where that is not a normal number. The mask is there because a
+// compiler makes a branch for each order out of a condition.
+template <LargeArguments kLarge>
+BOYS_BOTH_SIDES double ShiftedBack(double value, int n, int k) noexcept {
+    if constexpr (kLarge == LargeArguments::kFormula)
+    {
+        return value;
+    } else
+    {
+        const int upper = UpperHalf(value);
+        const int by = (2 * n + 1) * k;
+        const int mask = (by - (upper >> 20)) >> 31; // all bits, or none
+        const unsigned shifted = static_cast<unsigned>(upper) - (static_cast<unsigned>(by) << 20);
+#if defined(__CUDA_ARCH__)
+        return __hiloint2double(static_cast<int>(shifted) & mask, __double2loint(value) & mask);
+#else
+        const auto lower = static_cast<unsigned>(std::bit_cast<std::uint64_t>(value));
+        const auto bits = static_cast<unsigned>(mask);
+        return std::bit_cast<double>((std::uint64_t{shifted & bits} << 32) | (lower & bits));
+#endif
+    }
+}
+
+struct GridPlace {
+    const double* row;
+    double by[kSeriesSteps];
+    int k;
+};
+
+// For Grid::kFine: the nearest point is x + 8 rounded to a few bits, minus 8.
+template <typename Table, LargeArguments kLarge>
+BOYS_BOTH_SIDES GridPlace FinePlaceAt(const double* fine, double x) noexcept {
+    using namespace device_tables;
+    constexpr int kEnd = 0x404e0000; // the upper half of kFineEnd
+    constexpr int kUnused = 20 - kFineBits;
+    const Shifted at = ShiftedAt<kLarge>(x, kEnd);
+    const double z = at.u + kFineOffset;
+    const int key = (UpperHalf(z) + (1 << (kUnused - 1))) >> kUnused;
+    const double t = (WithUpperHalf(0.0, key << kUnused) - kFineOffset) - at.u;
+    const int first = at.large ? kFineLargeKey - kFineRows : kFineFirstKey;
+    constexpr double kStep1 = Table::kStep[0];
+    constexpr double kStep2 = Table::kStep[1];
+    constexpr double kStep3 = Table::kStep[2];
+    constexpr double kStep4 = Table::kStep[3];
+    return {fine + static_cast<std::ptrdiff_t>(key - first) * kFineRow,
+            {t * kStep1, t * kStep2, t * kStep3, t * kStep4},
+            at.k};
+}
+
+// For LargeArguments::kTable with Grid::kEven.
+BOYS_BOTH_SIDES GridPlace EvenPlaceAt(const double* function,
+                                      const double* large,
+                                      double x) noexcept {
+    using namespace device_tables;
+    constexpr int kEnd = 0x405a8000; // the upper half of kSeriesEnd
+    const Shifted at = ShiftedAt<LargeArguments::kTable>(x, kEnd);
+    const double y = at.u * 16.0;
+    const int i = static_cast<int>(y);
+    const double t = (static_cast<double>(i) + 0.5) - y;
+    const double* const row =
+        at.large ? large + static_cast<std::ptrdiff_t>(i - kEvenLargeFirst) * kEvenLargeRow
+                 : function + static_cast<std::ptrdiff_t>(i) * static_cast<int>(kSeriesRow);
+    return {row,
+            {t * StepOf<double>(0),
+             t * StepOf<double>(1),
+             t * StepOf<double>(2),
+             t * StepOf<double>(3),
+             t * StepOf<double>(4),
+             t * StepOf<double>(5)},
+            at.k};
+}
+
+template <int kCount> BOYS_BOTH_SIDES double GridSum(const double* f, const double* by) noexcept {
+    double a = f[kCount];
+
+    BOYS_UNROLL
+    for (int k = kCount - 1; k >= 0; --k)
+    {
+        a = std::fma(a, by[k], f[k]);
+    }
+
+    return a;
+}
+
+template <int kOrder, int kCount, LargeArguments kLarge, typename Sink>
+BOYS_BOTH_SIDES void GridSums(const GridPlace& at, int nmax, const Sink& sink) noexcept {
+    const auto one = [&](int n, const double* f) {
+        sink(n, ShiftedBack<kLarge>(GridSum<kCount>(f, at.by), n, at.k));
+    };
+
+    if constexpr (kOrder >= 0)
+    {
+        double f[kOrder + kCount + 1];
+
+        BOYS_UNROLL
+        for (int k = 0; k <= kOrder + kCount; ++k)
+        {
+            f[k] = at.row[k];
+        }
+
+        BOYS_UNROLL
+        for (int n = 0; n <= kOrder; ++n)
+        {
+            one(n, f + n);
+        }
+    } else
+    {
+        double f[kCount + 1];
+
+        BOYS_UNROLL
+        for (int k = 0; k <= kCount; ++k)
+        {
+            f[k] = at.row[k];
+        }
+
+        one(0, f);
+
+        for (int n = 1; n <= nmax; ++n)
+        {
+            BOYS_UNROLL
+            for (int k = 0; k < kCount; ++k)
+            {
+                f[k] = f[k + 1];
+            }
+
+            f[kCount] = at.row[n + kCount];
+            one(n, f);
+        }
+    }
+}
+
+// The highest order that an option's own tables serve.
+template <typename Option>
+inline constexpr int kGridOrder =
+    GridOf<Option>() == Grid::kFine ? kFineTableOrder : kLargeTableOrder;
+
+template <typename Option>
+inline constexpr int kGridSteps =
+    GridOf<Option>() == Grid::kFine ? device_tables::kFineSteps : kSeriesSteps;
+
+// Whether the formula computes x.
+template <typename Option> BOYS_BOTH_SIDES bool ByFormula(double x) noexcept {
+    if constexpr (LargeArgumentsOf<Option>() == LargeArguments::kFormula)
+    {
+        return !(x < device_tables::kFineEnd); // no other grid has tables and the formula
+    } else
+    {
+        return false;
+    }
+}
+
+template <typename Option>
+BOYS_BOTH_SIDES GridPlace PlaceIn(const Tables<double, Option>& tables, double x) noexcept {
+    if constexpr (GridOf<Option>() == Grid::kFine)
+    {
+        return FinePlaceAt<device_tables::For<Option>, LargeArgumentsOf<Option>()>(tables.fits, x);
+    } else
+    {
+        return EvenPlaceAt(tables.function, tables.fits, x);
+    }
+}
+
+template <int kOrder, typename Option, typename Sink>
+BOYS_BOTH_SIDES void GridOrders(const Tables<double, Option>& tables,
+                                int nmax,
+                                double x,
+                                const Sink& sink) noexcept {
+    if (ByFormula<Option>(x))
+    {
+        TableFar<Option::kDigits>(tables.function, nmax, x, sink);
+        return;
+    }
+
+    GridSums<kOrder, kGridSteps<Option>, LargeArgumentsOf<Option>()>(
+        PlaceIn(tables, x), nmax, sink);
+}
+
+template <typename Option>
+BOYS_BOTH_SIDES double GridSingle(const Tables<double, Option>& tables, int n, double x) noexcept {
+    if (ByFormula<Option>(x))
+    {
+        return table::SingleFar<Option::kDigits>(tables.function, n, x);
+    }
+
+    const GridPlace at = PlaceIn(tables, x);
+    return ShiftedBack<LargeArgumentsOf<Option>()>(
+        GridSum<kGridSteps<Option>>(at.row + n, at.by), n, at.k);
 }
 
 // The fits. A result is kept as a value and what its last roundings left out, which matters in
@@ -556,6 +792,16 @@ BOYS_BOTH_SIDES void Orders(const T& tables,
             FitOrders<kOrder>(tables, nmax, x, sink);
             return;
         }
+    } else if constexpr (device_tables::Needed<typename T::Real, typename T::Option>())
+    {
+        if constexpr (kOrder <= kGridOrder<typename T::Option>)
+        {
+            if (kOrder >= 0 || nmax <= kGridOrder<typename T::Option>)
+            {
+                GridOrders<kOrder>(tables, nmax, x, sink);
+                return;
+            }
+        }
     }
 
     TableOrders<kOrder, DigitsOf<typename T::Option>()>(tables.function, nmax, x, sink);
@@ -592,6 +838,12 @@ BOYS_BOTH_SIDES Real Single(const Tables<Real, Option>& tables,
         if (x < static_cast<Real>(fits::kFitEnd))
         {
             return detail::FitSingle(tables, n, x);
+        }
+    } else if constexpr (device_tables::Needed<Real, Option>())
+    {
+        if (n <= detail::kGridOrder<Option>)
+        {
+            return detail::GridSingle(tables, n, x);
         }
     }
 

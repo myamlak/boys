@@ -7,6 +7,7 @@
 
 #include <boys/accuracy.hpp>
 #include <boys/device.hpp>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <iterator>
@@ -56,6 +57,15 @@ template <typename T> bool Run() {
             using Table = boys::fit_tables::For<T, Option>;
             tables.fits = Table::kValues;
             tables.firstScaled = Table::kFirstScaled;
+        }
+
+        // The tables of Grid::kFine and LargeArguments::kTable.
+        std::vector<T> own;
+
+        if constexpr (boys::device_tables::Needed<T, Option>())
+        {
+            own = boys::device_tables::Values<Option>();
+            tables.fits = own.data();
         }
 
         std::printf("%-52s", boys::NameOf<Option>().c_str());
@@ -109,6 +119,76 @@ template <typename T> bool Run() {
     return good;
 }
 
+// Calls that the tables of Grid::kFine and LargeArguments::kTable serve, against the bounds of
+// these tables, which are smaller than those of the higher orders.
+bool DeviceTables() {
+    bool good = true;
+    std::printf("tables for a device, orders they serve\n");
+    boys::ForEachOption<double, boys::Target::kCuda>([&]<typename Option>() {
+        if constexpr (boys::device_tables::Needed<double, Option>())
+        {
+            constexpr bool kFine = boys::GridOf<Option>() == boys::Grid::kFine;
+            constexpr bool kTable =
+                boys::LargeArgumentsOf<Option>() == boys::LargeArguments::kTable;
+            constexpr int kHighest = kFine ? boys::kFineTableOrder : boys::kLargeTableOrder;
+            const std::vector<double> own = boys::device_tables::Values<Option>();
+            boys::device::Tables<double, Option> tables;
+            tables.function = boys::kSeriesTable;
+            tables.fits = own.data();
+            const double small = kFine ? boys::kFineTableBound : boys::kFunctionTableBound;
+            const double large = kTable ? boys::kLargeTableBound : boys::kLargeArgumentBound;
+            const double from = kFine ? 60.0 : 106.0;
+            accuracy::Worst<double> near(small);
+            accuracy::Worst<double> far(large);
+            const auto one = [&](double x, const reference::Pair* f) {
+                double known[kHighest + 1];
+                double unknown[kHighest + 1];
+                boys::device::AllOrders<kHighest>(tables, x, known);
+                boys::device::AllOrders(tables, kHighest, x, unknown);
+
+                for (int n = 0; n <= kHighest; ++n)
+                {
+                    accuracy::Worst<double>& worst = x < from ? near : far;
+                    worst.See(known[n], f[n]);
+                    worst.See(unknown[n], f[n]);
+                    worst.See(boys::device::Single(tables, n, x), f[n]);
+                }
+            };
+
+            for (const accuracy::Range& range : accuracy::kRanges)
+            {
+                const accuracy::Samples<double> s = accuracy::Make<double>(range, kPerRange);
+
+                for (std::size_t i = 0; i < kPerRange; ++i)
+                {
+                    one(s.x[i], s.f.data() + i * kRow);
+                }
+            }
+
+            // Where large x begin, and where they get another power of four.
+            for (double end = 26.5; end < 1e300; end *= 4.0)
+            {
+                for (const double at : {60.0, end})
+                {
+                    for (const double x : {std::nextafter(at, 0.0), at, std::nextafter(at, 1e301)})
+                    {
+                        reference::Pair f[reference::kTop + 1];
+                        reference::AllOrders(x, f);
+                        one(x, f);
+                    }
+                }
+            }
+
+            std::printf("%-52s %8.1e %8.1e\n",
+                        boys::NameOf<Option>().c_str(),
+                        near.Largest(),
+                        far.Largest());
+            good = good && near.Good() && far.Good();
+        }
+    });
+    return good;
+}
+
 } // namespace
 
 int main() {
@@ -119,6 +199,7 @@ int main() {
 
     const bool fp64 = Run<double>();
     const bool fp32 = Run<float>();
-    std::puts(fp64 && fp32 ? "PASS" : "FAIL");
-    return fp64 && fp32 ? 0 : 1;
+    const bool own = DeviceTables();
+    std::puts(fp64 && fp32 && own ? "PASS" : "FAIL");
+    return fp64 && fp32 && own ? 0 : 1;
 }

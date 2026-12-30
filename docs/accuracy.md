@@ -31,6 +31,20 @@ x = 32 on, and one formula from x = 106 on.
 
 The highest orders decide here. For the orders 0 to 8 the bound for x ≥ 106 is 2.1·10⁻¹⁵.
 
+Two settings of the function table exist only in double precision on a CUDA device
+([Options](choosing-an-option.md#settings-of-the-function-table-on-a-gpu)):
+
+<!-- bounds of the device tables: written by tools/published_bounds.py -->
+
+| Proved bound, relative to F_n(x) | orders | double, CUDA |
+| --- | --- | --- |
+| `Grid::kFine`, x < 60 | 0 to 8 | 1.1·10⁻¹⁵ |
+| `Grid::kFine`, x ≥ 60 | 0 to 8 | 2.2·10⁻¹⁵ |
+| `Grid::kFine` with `LargeArguments::kTable`, x ≥ 60 | 0 to 8 | 8.3·10⁻¹⁶ |
+| `Grid::kEven` with `LargeArguments::kTable`, x ≥ 106 | 0 to 24 | 1.6·10⁻¹⁵ |
+
+<!-- end of bounds of the device tables -->
+
 ### Every fitted option
 
 The proved bounds for x < 32, the range in which the fitted options have methods of their own. They hold for all orders from
@@ -100,7 +114,7 @@ Two numbers belong to every option, and they come from independent sources:
 | Meaning | no error can be larger | shows that the program does what the proof assumes |
 | Depends on the machine | no | slightly |
 
-**Proof.** `tools/function_table.py` and `tools/fit_bounds.py` go through every interval and every order. They read the
+**Proof.** `tools/function_table.py`, `tools/device_tables.py` and `tools/fit_bounds.py` go through every interval and every order. They read the
 coefficients from the headers and add up the error of the approximation, of the stored numbers and of every rounding, in
 interval arithmetic of 60 digits with [Arb](https://doi.org/10.1109/TC.2017.2690633). The result holds for every x and not only for samples.
 

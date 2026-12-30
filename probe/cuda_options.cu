@@ -5,6 +5,9 @@
 #include "cuda.hpp"
 
 #if BOYS_PROBE_FAMILY == 0
+#include <boys/device_tables/fp64_even_large.hpp>
+#include <boys/device_tables/fp64_fine.hpp>
+#include <boys/device_tables/fp64_fine_large.hpp>
 #include <boys/fit_tables/fp32_coarsest_powers.hpp>
 #include <boys/fit_tables/fp32_narrow_powers.hpp>
 #include <boys/fit_tables/fp32_uniform_powers.hpp>
@@ -229,6 +232,11 @@ void Add(const Work& work,
             if constexpr (!kTable)
             {
                 bytes = sizeof(boys::fit_tables::For<Real, Option>::kValues);
+            } else if constexpr (boys::device_tables::Needed<Real, Option>())
+            {
+                // The rows for large x of the even grid come in addition to the function table.
+                bytes = (boys::GridOf<Option>() == boys::Grid::kEven ? bytes : 0) +
+                        boys::device_tables::Values<Option>().size() * sizeof(double);
             }
 
             AddOne<kCall, Option>(work,

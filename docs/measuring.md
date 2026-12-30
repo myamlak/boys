@@ -162,6 +162,10 @@ build-cuda/probe/boys_probe_cuda --write boys_own_defaults.hpp
 
 The order known when compiling matters more here than on a processor, so build the probe with the order you use most.
 
+The function table has [two settings](choosing-an-option.md#settings-of-the-function-table-on-a-gpu) for a GPU, and which one is
+fastest depends on how the calls mix small and large x. So give the probe the calls of your program with `--calls-file`,
+in the sequence in which the threads get them.
+
 The times are those of complete kernels: their start, reading x, the library, and writing the results.
 
 - For `fixed-n`, `all-n` and `all-n-at-orders` it is the kernel of the library.
