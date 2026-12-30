@@ -49,7 +49,7 @@ x + 8 to these bits with integer operations. Grids of this kind, for this functi
 **`LargeArguments::kTable`.** The function without its exponential part, G_n(u) = Γ(n + ½) / (2 u^(n+½)), obeys G_n(4^k u) =
 G_n(u) / 2^(k(2n+1)), and G_n' = −G_(n+1) as for F_n. So rows of G_n(u) for u from 26.5 to 106 and the same sum give every
 larger x = 4^k u, and the factor is a power of two, which changes only the exponent of the result. There is no
-branch.
+branch. Yan and co-workers use the same relation.
 
 ## Vectorization over arguments
 

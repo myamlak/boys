@@ -63,6 +63,10 @@ With Visual Studio as the host compiler add `-Xcompiler=/Zc:preprocessor`. Do no
 The fastest option depends more strongly on the hardware than on a CPU and should be measured on the device used for
 production. `boys_probe_cuda` does this in half a minute and writes the defaults: [Measuring on a GPU](measuring.md#on-a-gpu).
 
+In double precision the default has [two settings for a GPU](choosing-an-option.md#settings-of-the-function-table-on-a-gpu),
+`Grid::kFine` and `LargeArguments::kTable`. They can save time at low orders and for calls that mix small and large x, and
+they need larger tables.
+
 An option can also be named explicitly: `boys::cuda::Memory<float, Mine>`. `boys::cuda::MemoryFor<double, boys::Call::kSingle>`
 takes your build's default for one kind of call. **Name the kind of call that your kernel makes.** The fastest option for
 arrays can be several times slower than another one inside a kernel, and `boys::cuda::Memory<double>` without a second

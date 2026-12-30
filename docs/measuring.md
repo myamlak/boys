@@ -164,7 +164,8 @@ The order known when compiling matters more here than on a processor, so build t
 
 The function table has [two settings](choosing-an-option.md#settings-of-the-function-table-on-a-gpu) for a GPU, and which one is
 fastest depends on how the calls mix small and large x. So give the probe the calls of your program with `--calls-file`,
-in the sequence in which the threads get them.
+in the sequence in which the threads get them. It also depends on the cache: name the amount of other data that your kernel
+reads with `--other-data`.
 
 The times are those of complete kernels: their start, reading x, the library, and writing the results.
 
@@ -172,7 +173,8 @@ The times are those of complete kernels: their start, reading x, the library, an
 - For `single` and `all-orders` it is a kernel of the probe, which calls the library as your own kernel does. With
   `all-orders` it adds up the orders and writes one number.
 - `--other-data` works for these two. The extra time that reading the data adds is measured with empty kernels and
-  subtracted.
+  subtracted. A device can compute while it waits for data, so these times can be too short. Use them to compare options with
+  each other, and not with times without other data.
 
 ## A complete loop
 

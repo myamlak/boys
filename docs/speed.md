@@ -25,6 +25,16 @@ The following factors determine the speed of an application that uses the librar
 8. **Headers instead of the compiled library.** Functions of [`boys::compiled`](compiled.md) and of the C interface are not
    inlined. They should be called with many arguments at a time.
 
+## On a GPU
+
+- **Order known at compile time.** The effect is larger than on a processor. Sort the work by its highest order and use one
+  kernel for each.
+- **Small and large x.** The threads compute in groups of 32, and a group with x on both sides of 106 computes both ways.
+  Place the small x before the large ones, or use [`LargeArguments::kTable`](choosing-an-option.md#settings-of-the-function-table-on-a-gpu).
+- **Other data.** The tables share the second-level cache with the data of the kernel. If the cache is full, a smaller table
+  is better than fewer operations.
+- **Option.** Measure it on the device: [Measuring on a GPU](measuring.md#on-a-gpu).
+
 ## Notes
 
 **Overhead.** A release build performs no checks. No function allocates memory or initializes tables, and the option is
@@ -33,7 +43,7 @@ selected at compile time.
 **AVX-512.** It is not faster on every processor. The macro `BOYS_NO_AVX512`, defined for the whole program, restricts the
 library to AVX2.
 
-**Sorting the arguments.** This is not necessary. `FixedN`, and `AllN` with `ByOrder`, group arguments by kind: below
+**Sorting the arguments.** On a processor this is not necessary. `FixedN`, and `AllN` with `ByOrder`, group arguments by kind: below
 32 for a fitted option, below 106 for the table, and large arguments. In calls for one argument, a random sequence of
 small and large arguments causes some mispredicted branches.
 

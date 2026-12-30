@@ -151,6 +151,18 @@ on other processors and with other compilers. They are examples, and the proved 
 
 The same measurement can be made on any machine: [Measuring errors](measuring.md#errors).
 
+## Conditions of the proof
+
+The proof is about the formulas that the library evaluates. It holds under these conditions:
+
+- The arithmetic follows the IEEE standard and rounds to nearest, with or without fused multiply-add.
+- The compiler does not change the calculation (see [Compiler options](#compiler-options)).
+- The exponential function of the system has an error of at most two units in the last place. This concerns only fitted
+  options with `kNarrow` or `kCoarsest`: on the CPU those with `Exponential::kLibrary`, and on a CUDA device all of them. The
+  default needs no exponential.
+
+The tests check the compiled program.
+
 ## Compiler options
 
 `-ffast-math` and `/fp:fast` are tested, too, and the errors stay below 10⁻¹⁴ in double and 3·10⁻⁷ in single
@@ -170,7 +182,7 @@ four f functions L = 12), the factor is at most
 
 | L | 2 | 4 | 6 | 8 | 10 | 12 | 14 | 16 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| largest amplification | 3 | 16 | 76 | 380 | 1900 | 9900 | 5.2·10⁴ | 2.8·10⁵ |
+| largest amplification | 3 | 16 | 76 | 380 | 1900 | 9800 | 5.2·10⁴ | 2.8·10⁵ |
 
 **This is a property of the integral and not of a method.** Exact values, rounded to double precision, are amplified, too.
 A method is good enough if it does not add much to that. The relative guarantee of this library makes sure of it: an error
